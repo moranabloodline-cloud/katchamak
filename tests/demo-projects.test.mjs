@@ -25,7 +25,7 @@ const edition = structuredClone(prepared.novel);
 edition.sections.timeline[0].hidden = true;
 const scene = {...note('curated-event','A question crosses the water'),event:edition.sections.timeline[0].children[0].event,links:['declan']};
 edition.sections.timeline.push(note('curated-root','Morrigan’s Ocean · Story Chronology',[scene]));
-edition.sections.codex[0].children.push(note('ciaran','Ciarán'),{...note('aisling','Aisling'),hidden:true});
+edition.sections.codex[0].children.push(note('ciaran','Ciarán'),{...note('morrigan','Morrigan'),hidden:true});
 const linkedEdition = prepareMorriganDemo(edition,2);
 assert.deepEqual(linkedEdition.novel.sections.timeline[1].children[0].links,['declan','ch1','ciaran']);
 assert.deepEqual(scene.links,['declan'],'Publishing leaves input untouched and excludes hidden targets');

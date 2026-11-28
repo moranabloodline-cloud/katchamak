@@ -38,18 +38,18 @@ function demoTimelineSection(novel) {
 // The curated demo is a separate Timeline branch. Resolve against the source
 // book so the links survive copying, even when the project uses different IDs.
 const chronologyDestinations = new Map([
-  ['A question crosses the water', [[1], ['Ciarán', 'Aisling']]],
-  ['The cost of crossing', [[2], ['Eoin the Driver', 'Aisling']]],
-  ['Rack B-7', [[3], ['Aisling', 'Declan', 'Eamonn Roche']]],
-  ['The silver connection', [[4, 5], ['Aisling', 'Aunt Mairead', 'Ciarán']]],
-  ['The console’s offer', [[6], ['Aisling', 'Declan']]],
-  ['Into the cardiac ward', [[7], ['Aisling', 'Darragh', 'Aunt Mairead']]],
+  ['A question crosses the water', [[1], ['Ciarán', 'Morrigan']]],
+  ['The cost of crossing', [[2], ['Eoin', 'Morrigan']]],
+  ['Rack B-7', [[3], ['Morrigan', 'Declan', 'Eamonn Roche']]],
+  ['The silver connection', [[4, 5], ['Morrigan', 'Mairead', 'Ciarán']]],
+  ['The console’s offer', [[6], ['Morrigan', 'Declan']]],
+  ['Into the cardiac ward', [[7], ['Morrigan', 'Darragh', 'Mairead']]],
   ['A ledger begins to spool', [[8], ['Declan', 'Eamonn Roche']]],
-  ['03:11 in the ward', [[9, 10], ['Mr. Hennessey', 'Aisling', 'Declan']]],
+  ['03:11 in the ward', [[9, 10], ['Mr. Hennessey', 'Morrigan', 'Declan']]],
   ['The legacy vault', [[13, 14], ['Declan', 'Eamonn Roche', 'Arawn']]],
   ['A breach at B-7', [[16, 17], ['Declan', 'Eamonn Roche']]],
-  ['Through the seam', [[18, 19], ['Morrigan', 'Aisling', 'Declan']]],
-  ['At the threshold', [[20, 21], ['Morrigan', 'Aisling', 'Ciarán']]],
+  ['Through the seam', [[18, 19], ['Morrigan', 'Declan']]],
+  ['At the threshold', [[20, 21], ['Morrigan', 'Ciarán']]],
 ]);
 function visibleDemoNotes(nodes) {
   return nodes.filter(node=>!node.hidden).flatMap(node=>[node,...visibleDemoNotes(node.children)]);
