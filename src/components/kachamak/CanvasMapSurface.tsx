@@ -47,7 +47,7 @@ export function CanvasMapSurface({block,image,open,openLabel='Open map',onPoint,
       if(f.kind!=='pin')return null;
       const Icon=pinIcons[f.category],style={left:(f.point.x*100)+'%',top:(f.point.y*100)+'%'};
       return open||drawing&&tool!=='measure'?<span key={f.id} className="atlas-pin" data-active={selected===f.id||undefined} style={style} aria-hidden="true"><Icon/></span>:
-        <button key={f.id} type="button" className="atlas-pin" data-feature-id={f.id} data-active={selected===f.id||undefined} style={style} title={f.name+' · '+f.category}
+        <button key={f.id} type="button" className="atlas-pin" data-demo-view-action data-feature-id={f.id} data-active={selected===f.id||undefined} style={style} title={f.name+' · '+f.category}
           aria-label={f.name+' · '+f.category} onClick={e=>{e.stopPropagation();if(tool==='measure')onPoint?.(f.point);else onSelect?.(f.id);}}><Icon/></button>;
     })}
     {points.map((p,i)=><i key={i} className="atlas-vertex" style={{left:p.x*100+'%',top:p.y*100+'%'}}/>)}

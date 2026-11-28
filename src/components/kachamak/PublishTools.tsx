@@ -11,12 +11,12 @@ const input='min-w-0 max-w-full rounded border border-white/15 bg-background px-
 function Field({label,children}:{label:string;children:ReactNode}){
   return <label className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] items-center gap-2 text-xs text-muted-foreground"><span>{label}</span>{children}</label>;
 }
-function Pick<T extends string>({label,value,options,change}:{label:string;value:T;options:readonly T[];change:(v:T)=>void}){
-  return <Field label={label}><select className={input} value={value} onChange={e=>change(e.target.value as T)}>{options.map(v=><option key={v}>{v}</option>)}</select></Field>;
+function Pick<T extends string>({label,value,options,change,viewOnly=false}:{label:string;value:T;options:readonly T[];change:(v:T)=>void;viewOnly?:boolean}){
+  return <Field label={label}><select data-demo-edit-action={!viewOnly || undefined} className={input} value={value} onChange={e=>change(e.target.value as T)}>{options.map(v=><option key={v}>{v}</option>)}</select></Field>;
 }
 function Amount({label,value,change,min,max,step=.1}:{label:string;value:number;min:number;max:number;step?:number;change:(v:number)=>void}){
   const [text,setText]=useState(String(value));useEffect(()=>setText(String(value)),[value]);
-  return <Field label={label}><input type="number" min={min} max={max} step={step} className={input} value={text}
+  return <Field label={label}><input data-demo-edit-action type="number" min={min} max={max} step={step} className={input} value={text}
     onBlur={()=>setText(String(value))} onChange={e=>{setText(e.target.value);const n=e.target.valueAsNumber;if(Number.isFinite(n)&&n>=min&&n<=max)change(n);}}/></Field>;
 }
 function Check({label,value,change}:{label:string;value:boolean;change:(v:boolean)=>void}){
@@ -51,7 +51,7 @@ export function PublishTools({novel,name,style:s,change,save,inspect,print}:{nov
       <Amount label="Title offset (%)" min={0} max={30} step={1} value={s.sink} change={v=>patch('sink',v)}/>
       <Pick label="Chapter ornament" options={ornaments} value={s.ornament} change={v=>patch('ornament',v)}/>
       <Amount label="After title (em)" min={.3} max={4} value={s.chapterGap} change={v=>patch('chapterGap',v)}/>
-      <GalleryImagePicker novel={novel} onPick={ref=>patch('chapterImage',ref)}><button className={input}>{s.chapterImage?'Change chapter image':'Choose chapter image'}</button></GalleryImagePicker>
+      <GalleryImagePicker novel={novel} onPick={ref=>patch('chapterImage',ref)}><button data-demo-edit-action className={input}>{s.chapterImage?'Change chapter image':'Choose chapter image'}</button></GalleryImagePicker>
       {s.chapterImage&&<button className={input} onClick={()=>patch('chapterImage',undefined)}>Remove image</button>}
     </Group>
     <Group title="First paragraph">
@@ -61,7 +61,7 @@ export function PublishTools({novel,name,style:s,change,save,inspect,print}:{nov
     </Group>
     <Group title="Scene breaks"><Pick label="Divider" options={ornaments} value={s.divider} change={v=>patch('divider',v)}/>
       <Amount label="Divider spacing (em)" value={s.dividerGap} min={.25} max={4} step={.25} change={v=>patch('dividerGap',v)}/></Group>
-    <Group title="Special blocks"><Pick label="Block" options={blockNames} value={block} change={v=>{setBlock(v);inspect('Special blocks');}}/>
+    <Group title="Special blocks"><Pick viewOnly label="Block" options={blockNames} value={block} change={v=>{setBlock(v);inspect('Special blocks');}}/>
       <Amount label="Size multiplier" value={b.size} min={.7} max={2} change={size=>blockPatch({size})}/>
       <Pick label="Block alignment" options={alignments} value={b.align} change={align=>blockPatch({align})}/>
       <Check label="Italic" value={b.italic} change={italic=>blockPatch({italic})}/><Check label="Side rule" value={b.rule} change={rule=>blockPatch({rule})}/>
@@ -75,12 +75,12 @@ export function PublishTools({novel,name,style:s,change,save,inspect,print}:{nov
     <Group title="Colors">{([['Body text','ink'],['Headings','heading'],['Accents','accent']] as const).map(([label,k])=>
       <div key={k} className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>{label}</span>
-        <PresetColourPicker label={label+' color'} value={s[k]} onChange={color=>patch(k,color)} allowClear={false} resetValue={baseStyle[k]}/>
+        <span data-demo-edit-action><PresetColourPicker label={label+' color'} value={s[k]} onChange={color=>patch(k,color)} allowClear={false} resetValue={baseStyle[k]}/></span>
       </div>
     )}</Group>
     <Group title="Special pages">{specialPages.map(p=><div key={p} className="grid gap-2">
       <Check label={p} value={s.pages.includes(p)} change={v=>patch('pages',specialPages.filter(key=>key===p?v:s.pages.includes(key)))}/>
-      {s.pages.includes(p)&&matter.filter(([page])=>page===p).map(([,k])=><textarea key={k} aria-label={p+' text'} rows={3} maxLength={10000} className={input} value={s[k]} onChange={e=>patch(k,e.target.value)}/>)}
+      {s.pages.includes(p)&&matter.filter(([page])=>page===p).map(([,k])=><textarea data-demo-edit-action key={k} aria-label={p+' text'} rows={3} maxLength={10000} className={input} value={s[k]} onChange={e=>patch(k,e.target.value)}/>)}
     </div>)}</Group>
   </div>;
 }

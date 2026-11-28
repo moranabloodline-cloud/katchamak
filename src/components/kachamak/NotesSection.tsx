@@ -153,7 +153,7 @@ function SaveInfoButton() {
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label="Save information"
+          data-demo-view-action aria-label="Save information"
           title="Save information"
           className="rounded-full p-1 text-amber-400/90 transition-colors hover:bg-amber-400/10 hover:text-amber-300"
         >
@@ -211,7 +211,7 @@ function NoteMetaBar({ section, node }: { section: SectionKey; node: NoteNode })
       >
         <SelectTrigger
           className="h-7 max-w-full min-w-0 border-white/10 bg-black/20 text-xs"
-          aria-label="Status"
+          data-demo-edit-action aria-label="Status"
         >
           <SelectValue placeholder="No Status" />
         </SelectTrigger>
@@ -231,7 +231,7 @@ function NoteMetaBar({ section, node }: { section: SectionKey; node: NoteNode })
         <PopoverTrigger asChild>
           <button
             type="button"
-            aria-label="Document colour"
+            data-demo-edit-action aria-label="Document colour"
             title="Document colour"
             className="flex h-7 w-8 shrink-0 items-center justify-center rounded-md border border-white/10 bg-black/20 transition-colors hover:bg-white/5"
           >

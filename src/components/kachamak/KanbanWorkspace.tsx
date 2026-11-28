@@ -4,6 +4,7 @@ import {useState, type DragEvent} from 'react';
 import {ArrowLeft, ArrowRight, CalendarDays, CircleCheck, ListChecks, MessageSquare, Users, ChevronRight, Columns3, Ellipsis, Flag, FolderTree, GripVertical, Layers2, Pencil, Plus, SquareKanban, Trash2} from 'lucide-react';
 import {KanbanCardDetails} from './KanbanCardDetails';
 import {useAccountPreferences} from '@/lib/kachamak/account-preferences';
+import {isDemoWorkspace} from '@/lib/kachamak/demo-workspace';
 import {projectImageSrc} from '@/lib/kachamak/project-image';
 import {Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter} from '@/components/ui/dialog';
 import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger} from '@/components/ui/dropdown-menu';
@@ -23,6 +24,7 @@ const cardDrag = 'application/x-kachamak-kanban-card';
 export function KanbanWorkspace({novel, rootId, selected, zoom, onShowTree}:{
   novel:Novel; rootId?:string; selected:NoteNode|null; zoom:number; onShowTree:()=>void;
 }) {
+  const demo = isDemoWorkspace();
   const roots = novel.sections.kanban ?? [];
   const scope = rootId ? findNode(roots, rootId) : null;
   const node = (selected && (!scope || findNode([scope], selected.id)) ? selected : null) ?? scope ?? roots.find(n=>!n.hidden);
@@ -140,17 +142,17 @@ export function KanbanWorkspace({novel, rootId, selected, zoom, onShowTree}:{
         <SquareKanban size={15}/><span>Kanban</span>
         {ancestors.map(ancestor=><span className={css.crumb} key={ancestor.id}><ChevronRight size={12}/><button onClick={()=>select(ancestor.id)}>{ancestor.title}</button></span>)}
       </div>
-      {node && <button className={css.smallButton} onClick={creatingBoard}><Plus size={14}/>{rootId?'New board in this tab':'New board'}</button>}
+      {node && <button className={css.smallButton} disabled={demo} onClick={creatingBoard}><Plus size={14}/>{rootId?'New board in this tab':'New board'}</button>}
     </header>
     {!node ? <div className={css.empty}>
       <SquareKanban size={38} strokeWidth={1.35}/><h1>Kanban boards</h1>
       <p>Create a board to organize your cards into columns.</p>
-      <button className={css.primary} onClick={creatingBoard}><Plus size={15}/>New board</button>
+      <button className={css.primary} disabled={demo} onClick={creatingBoard}><Plus size={15}/>New board</button>
     </div> : <>
       <div className={css.heading}>
         <div className={css.title}><h1>{node.title}</h1><p>{board.columns.length} {board.columns.length===1?'column':'columns'}<span>·</span>{cardCount} {cardCount===1?'card':'cards'}</p></div>
-        <div className={css.actions}><button className={css.smallButton} onClick={()=>setForm({kind:'board',parent:node.id,title:''})}><Layers2 size={14}/>New sub-board</button>
-          <button className={css.primary} onClick={newColumn}><Plus size={15}/>Add column</button></div>
+        <div className={css.actions}><button className={css.smallButton} disabled={demo} onClick={()=>setForm({kind:'board',parent:node.id,title:''})}><Layers2 size={14}/>New sub-board</button>
+          <button className={css.primary} disabled={demo} onClick={newColumn}><Plus size={15}/>Add column</button></div>
       </div>
       <div className={css.scroller+' kachamak-scroll'}><div className={css.lanes}>
         {board.columns.map((col,index)=><section key={col.id} aria-label={col.title+' column'} className={css.lane}
@@ -159,7 +161,7 @@ export function KanbanWorkspace({novel, rootId, selected, zoom, onShowTree}:{
           onDragLeave={e=>{if(!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)))setDrop(null);}}
           onDrop={e=>dropCard(e,col)}>
           <header className={css.laneHead}><i/><h2>{col.title}</h2><span className={css.count}>{col.cards.length}</span>
-            <DropdownMenu><DropdownMenuTrigger asChild><button className={css.icon} aria-label={col.title+' column actions'}><Ellipsis size={16}/></button></DropdownMenuTrigger>
+            <DropdownMenu><DropdownMenuTrigger asChild><button className={css.icon} disabled={demo} aria-label={col.title+' column actions'}><Ellipsis size={16}/></button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={()=>setForm({kind:'column',id:col.id,title:col.title})}><Pencil/>Rename column</DropdownMenuItem>
                 <DropdownMenuItem disabled={!index} onSelect={()=>commit(b=>moveKanbanColumn(b,col.id,-1))}><ArrowLeft/>Move left</DropdownMenuItem>
@@ -170,8 +172,8 @@ export function KanbanWorkspace({novel, rootId, selected, zoom, onShowTree}:{
           <div className={css.stack}>
             {col.cards.map((card,i)=><article key={card.id} data-kanban-card={card.id}
               className={[css.card,dragging===card.id?css.dragging:'',drop?.column===col.id&&drop.before===card.id?css.insert:''].join(' ')}
-              draggable={typeof window !== 'undefined' && window.location.pathname !== '/demo'} onDragStart={e=>{e.dataTransfer.setData(cardDrag,JSON.stringify([novel.id,node.id,card.id]));e.dataTransfer.effectAllowed='move';setDragging(card.id);}} onDragEnd={finishDrag}>
-              <button className={css.cardBody} onClick={()=>editCard(col,card)} aria-label={(typeof window !== 'undefined' && window.location.pathname === '/demo' ? 'View ' : 'Edit ')+card.title}>
+              draggable={!demo} onDragStart={e=>{e.dataTransfer.setData(cardDrag,JSON.stringify([novel.id,node.id,card.id]));e.dataTransfer.effectAllowed='move';setDragging(card.id);}} onDragEnd={finishDrag}>
+              <button className={css.cardBody} onClick={()=>editCard(col,card)} aria-label={(demo ? 'View ' : 'Edit ')+card.title}>
                 {card.cover&&<img className={css.tileCover} alt="" loading="lazy" draggable={false} src={projectImageSrc(novel.gallery,card.cover)}/>}
                 {!!card.labels?.length&&<span className={css.tileLabels}>{card.labels.map(label=><span key={label.name} style={{borderColor:label.color}}>{label.name}</span>)}</span>}
                 <strong>{card.complete&&<CircleCheck size={14} className={css.doneIcon} aria-label="Complete"/>}{card.title}</strong>{card.description && <span className={css.excerpt}>{card.description}</span>}
@@ -182,17 +184,17 @@ export function KanbanWorkspace({novel, rootId, selected, zoom, onShowTree}:{
                   {card.feed?.some(e=>e.kind==='comment')&&<span title="Comments"><MessageSquare size={12}/>{card.feed.filter(e=>e.kind==='comment').length}</span>}
                 </span>}
               </button>
-              <DropdownMenu><DropdownMenuTrigger asChild><button className={css.cardMenu} aria-label={card.title+' card actions'}><GripVertical size={14}/></button></DropdownMenuTrigger>
+              <DropdownMenu><DropdownMenuTrigger asChild><button className={css.cardMenu} disabled={demo} aria-label={card.title+' card actions'}><GripVertical size={14}/></button></DropdownMenuTrigger>
                 <DropdownMenuContent align="end"><DropdownMenuItem onSelect={()=>editCard(col,card)}>Edit card</DropdownMenuItem>
                   <DropdownMenuItem disabled={i===0} onSelect={()=>commit(b=>moveKanbanCard(b,card.id,col.id,col.cards[i-1]?.id,author))}>Move up</DropdownMenuItem>
                   <DropdownMenuItem disabled={i===col.cards.length-1} onSelect={()=>commit(b=>moveKanbanCard(b,card.id,col.id,col.cards[i+2]?.id??null,author))}>Move down</DropdownMenuItem>
                   <DropdownMenuSeparator/><DropdownMenuItem variant="destructive" onSelect={()=>setForm({kind:'delete-card',id:card.id,title:card.title})}>Delete card</DropdownMenuItem>
                 </DropdownMenuContent></DropdownMenu>
             </article>)}
-            <button className={[css.addCard,drop?.column===col.id&&!drop.before?css.insert:''].join(' ')} onClick={()=>editCard(col)} aria-label={'Add card to '+col.title}><Plus size={14}/>Add card</button>
+            <button className={[css.addCard,drop?.column===col.id&&!drop.before?css.insert:''].join(' ')} disabled={demo} onClick={()=>editCard(col)} aria-label={'Add card to '+col.title}><Plus size={14}/>Add card</button>
           </div>
         </section>)}
-        {!board.columns.length&&<button className={css.addLane} onClick={newColumn}><Columns3 size={19}/>Add first column</button>}
+        {!board.columns.length&&<button className={css.addLane} disabled={demo} onClick={newColumn}><Columns3 size={19}/>Add first column</button>}
       </div></div>
     </>}
     {form?.kind==='card' && openedCard && openedColumn && <KanbanCardDetails key={openedCard.id} novel={novel} board={board} card={openedCard}

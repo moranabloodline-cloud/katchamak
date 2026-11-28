@@ -299,7 +299,7 @@ export function GalleryCanvas({novel,folderId,openFolder,setDrag}:Location & {no
             </span>
             <span className="block truncate py-2.5 pl-3 pr-9 text-sm" title={item.name}>{item.name}</span>
           </button>
-          <DropdownMenu><DropdownMenuTrigger asChild><button type="button" aria-label={'Actions for '+item.name}
+          <DropdownMenu><DropdownMenuTrigger asChild><button type="button" data-demo-edit-action aria-label={'Actions for '+item.name}
             className="absolute bottom-1.5 right-1 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"><MoreHorizontal className="size-4"/></button></DropdownMenuTrigger>
             <DropdownMenuContent align="end"><DropdownMenuItem onSelect={()=>edit({type:'rename',item})}>Rename</DropdownMenuItem>
               {item.kind==='image'&&<DropdownMenuItem disabled={uploading} onSelect={()=>{replacement.current=item;replacementInput.current?.click();}}>Replace image…</DropdownMenuItem>}

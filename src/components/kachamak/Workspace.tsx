@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
-import { ChevronLeft, EyeOff, Minimize2, Trash2 } from "lucide-react";
+import { ChevronLeft, EyeOff, LockKeyhole, Minimize2, Trash2 } from "lucide-react";
 import { AutoLinkReview, requestLinkReview } from "./AutoLinkReview";
 import { inspectorOpen, inspectorWidth } from "@/lib/kachamak/inspector-tabs";
 import { resetZoomUnderPointer } from "@/lib/kachamak/workspace-zoom";
@@ -118,7 +118,7 @@ export function Workspace() {
             onMouseDown={event=>event.preventDefault()} onClick={enterFocus} className="workspace-action text-sky-300">
             <EyeOff aria-hidden="true"/>
           </button>
-          {demo ? <span className="col-span-3 whitespace-nowrap px-2 text-xs text-amber-200">Read-only demo</span> : <>
+          {demo ? <span className="col-span-3 flex items-center gap-1.5 whitespace-nowrap px-2 text-xs text-amber-200"><LockKeyhole aria-hidden="true" className="h-3.5 w-3.5 shrink-0"/>Read-only demo</span> : <>
           <PageFormatMenu key={novel.id+':'+formatTab} projectId={novel.id} tab={formatTab==='trash'||formatTab==='gallery'||formatTab==='maps'||folder?.section==='maps'||formatTab==='publish'||folder?.section==='publish'||formatTab==='kanban'||folder?.section==='kanban'?null:formatTab} label={formatLabel}/>
           <button type="button" aria-label="Trash" title="Trash" aria-current={trashOpen?'page':undefined}
             onClick={()=>openTab('trash')} className="workspace-action text-rose-300">

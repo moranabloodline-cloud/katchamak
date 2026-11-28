@@ -167,7 +167,7 @@ export function EditorToolbar({node,inspectorId}: {node?: NoteNode | null; inspe
   },[node?.id,inspectorId,font,size]);
 
   return (
-    <div data-editor-toolbar role="toolbar" aria-label="Text formatting" className="col-start-1 row-start-1 flex h-10 min-w-0 shrink-0 items-center gap-1 overflow-x-auto kachamak-scroll border-b border-white/10 px-4 [&>*]:shrink-0">
+    <div data-editor-toolbar data-demo-edit-action role="toolbar" aria-label="Text formatting" className="col-start-1 row-start-1 flex h-10 min-w-0 shrink-0 items-center gap-1 overflow-x-auto kachamak-scroll border-b border-white/10 px-4 [&>*]:shrink-0">
       <ToolBtn title="Undo (Ctrl+Z)" disabled={!history.canUndo} onClick={()=>history.run('undo')}><Undo2 className="h-4 w-4" /></ToolBtn>
       <ToolBtn title="Redo (Ctrl+Y)" disabled={!history.canRedo} onClick={()=>history.run('redo')}><Redo2 className="h-4 w-4" /></ToolBtn>
       <span className="mx-1 h-5 w-px bg-white/10" />
@@ -224,7 +224,7 @@ export function EditorToolbar({node,inspectorId}: {node?: NoteNode | null; inspe
               <ChevronDown size={12} aria-hidden="true"/>
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent data-editor-toolbar-popup aria-label="Font sizes in points" align="end"
+          <DropdownMenuContent data-editor-toolbar-popup data-demo-edit-action aria-label="Font sizes in points" align="end"
             onCloseAutoFocus={event=>{if(editorForRange(marked())===document.activeElement)event.preventDefault();}}
             className="max-h-52 min-w-16 overflow-y-auto p-1 tabular-nums">
             {FONT_POINTS.map(points=><DropdownMenuItem key={points} onSelect={()=>setPointSize(points)}
@@ -311,7 +311,7 @@ export function EditorToolbar({node,inspectorId}: {node?: NoteNode | null; inspe
             <ClipboardPaste className="size-4"/>
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent data-editor-toolbar-popup="" align="end" onCloseAutoFocus={event=>{
+        <DropdownMenuContent data-editor-toolbar-popup data-demo-edit-action="" align="end" onCloseAutoFocus={event=>{
           const request=requestedPaste.current;
           requestedPaste.current=null;
           if(!request)return;

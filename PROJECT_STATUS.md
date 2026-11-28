@@ -1,3 +1,5 @@
+> **2026-11-28 — Zaključane kontrole u demou.** Dugmad za dodavanje, uređivanje, premeštanje i čuvanje imaju prigušen izgled i izostavljena su iz redosleda fokusa. Svih 14 tabova zadržava navigaciju i pregled sadržaja.
+>
 > **2026-11-28 — Projektni API ključevi.** U podešavanjima otvorenog projekta vlasnik može da napravi, kopira i opozove ključ za čitanje naslova i vidljivih Binder i Codex beležaka iz poslednje sinhronizovane kopije. Uputstvo je na `/docs/project-api`.
 >
 > **2026-11-28 — Javni ulaz u aplikaciju.** Na app.draftopus.com posetilac može da pročita opis i cene, registruje nalog ili otvori prijavu. Prijavljeni korisnik na istoj adresi dobija radni prostor ili demo prema svojoj licenci.
@@ -839,6 +841,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-28 — Zaključane kontrole u demou.** Dugmad za dodavanje, uređivanje, premeštanje i čuvanje imaju prigušen izgled i izostavljena su iz redosleda fokusa. Svih 14 tabova zadržava navigaciju i pregled sadržaja.
 
 - **2026-11-28 — Radni prostor za čitanje.** Ruta `/demo` koristi postojeći radni prostor i zaseban GET endpoint za objavljeni projekat. Demo ne pokreće učitavanje i čuvanje korisničke biblioteke. Raniji čitač je dostupan preko `/demo?reader=1`.
 

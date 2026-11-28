@@ -16,9 +16,9 @@ export function PublishManuscript({book,rows,change}:{book:Novel;rows:Manuscript
   return <section aria-label="Manuscript contents">
     <div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-semibold">Export order</h2><span className="text-xs text-muted-foreground" aria-live="polite">{selected} of {rows.length} included</span></div>
     <div className="mb-3 flex flex-wrap gap-1">
-      <button className={action} disabled={!book.publishManuscript?.included} onClick={()=>change({type:'all'})}>Select all</button>
-      <button className={action} disabled={!selected} onClick={()=>change({type:'none'})}>Select none</button>
-      <button className={action} disabled={!book.publishManuscript?.order} onClick={()=>change({type:'binderOrder'})}>Use Binder order</button>
+      <button data-demo-edit-action className={action} disabled={!book.publishManuscript?.included} onClick={()=>change({type:'all'})}>Select all</button>
+      <button data-demo-edit-action className={action} disabled={!selected} onClick={()=>change({type:'none'})}>Select none</button>
+      <button data-demo-edit-action className={action} disabled={!book.publishManuscript?.order} onClick={()=>change({type:'binderOrder'})}>Use Binder order</button>
     </div>
     {!rows.length&&<p className="text-xs text-muted-foreground">Add chapters or notes to Binder to assemble the manuscript.</p>}
     <ol className="space-y-0.5">{rows.map(({node,parentPath,included},i)=>{

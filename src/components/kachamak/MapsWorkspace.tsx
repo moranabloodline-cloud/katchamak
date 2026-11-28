@@ -21,7 +21,7 @@ export function MapsWorkspace({novel,selected,host,showTree,showTools,onToolPick
     <header className="flex min-h-10 shrink-0 items-center gap-2 border-b border-border px-3">
       <button className="md:hidden" type="button" aria-label="Show maps tree" onClick={showTree}><ListTree size={17}/></button>
       <MapIcon size={17} className="text-emerald-300"/><h2 className="mr-auto truncate font-semibold">{selected?.kind==='folder'?selected.title:'Maps'}</h2>
-      <button className={controls} type="button" onClick={()=>create('folder')}><FolderPlus size={14}/>Folder</button>
+      <button className={controls} type="button" data-demo-edit-action onClick={()=>create('folder')}><FolderPlus size={14}/>Folder</button>
       <button className={controls} type="button" onClick={()=>create('doc')}><Plus size={14}/>New map</button>
     </header>
     {map&&image?<div className="relative min-h-0 flex-1">

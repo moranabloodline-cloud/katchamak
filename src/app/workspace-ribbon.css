@@ -81,3 +81,13 @@
     border-top: 1px solid var(--border);
   }
 }
+
+[data-demo-locked],
+[data-demo-locked]:hover,
+[data-demo-locked]:active {
+  opacity: 0.42 !important;
+  cursor: not-allowed !important;
+  pointer-events: auto !important;
+  filter: saturate(0.3);
+  box-shadow: none !important;
+}
