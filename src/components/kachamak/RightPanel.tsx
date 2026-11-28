@@ -1,5 +1,8 @@
 "use client";
 
+import {closestCenter, DndContext, PointerSensor, useSensor, useSensors, type Modifier} from '@dnd-kit/core';
+import {horizontalListSortingStrategy, SortableContext, useSortable} from '@dnd-kit/sortable';
+import {CSS} from '@dnd-kit/utilities';
 import {usePanelZoom} from './CtrlZoom';
 import {
   useEffect,
@@ -114,6 +117,29 @@ const manuscriptTab = {key:'manuscript',label:'Manuscript'} as const;
 type RibbonTab = InspectorTabKey | 'tools' | 'manuscript';
 type RibbonLayout = {order?:RibbonTab[];hidden?:RibbonTab[];selected?:RibbonTab};
 
+const horizontalOnly: Modifier = ({transform})=>({...transform,y:0});
+
+function SortableInspectorTrigger({id,label,className,enabled,onSelect}: {
+  id:RibbonTab; label:string; className:string; enabled:boolean; onSelect:()=>void;
+}) {
+  const {listeners,setNodeRef,transform,transition,isDragging}=useSortable({id,disabled:!enabled});
+  return <ContextMenuTrigger asChild>
+    <TabsTrigger ref={setNodeRef} value={id} {...listeners}
+      className={className+(enabled?' relative cursor-grab select-none active:cursor-grabbing':'')+(isDragging?' z-10 bg-background shadow-lg ring-1 ring-amber-400/40':'')}
+      style={enabled?{transform:CSS.Transform.toString(transform),transition}:undefined}
+      onMouseDown={event=>{
+        // Wait for a click before selecting. A drag must preserve the active tab.
+        if(event.button===0&&!event.ctrlKey)event.preventDefault();
+      }}
+      onClick={event=>{
+        if(event.ctrlKey)return;
+        event.currentTarget.focus();
+        onSelect();
+      }}
+    >{label}</TabsTrigger>
+  </ContextMenuTrigger>;
+}
+
 export function RightPanel({
   novel,
   node,
@@ -153,6 +179,7 @@ export function RightPanel({
   const inspectorNoteId = canvas || infoOnly || mapTools || publishTools ? undefined : node?.id;
   const settings = useNoteInspectorSettings(novel, workspace, inspectorNoteId);
   const demo=isDemoWorkspace();
+  const tabSensors=useSensors(useSensor(PointerSensor,{activationConstraint:{distance:5}}));
   const emptyKanban=workspace==='kanban'&&!node;
   const localOnly = !!(canvas || mapTools || publishTools || infoOnly || emptyKanban);
   const layoutKey='draftopus-inspector-ribbon-v1:'+JSON.stringify([novel.id,canvas?'canvas':workspace,demo]);
@@ -209,6 +236,7 @@ export function RightPanel({
     focusTabs();
   };
   const moveTab=(key:RibbonTab,target:RibbonTab)=>{
+    if(key===target||!visibleTabs.includes(key)||!visibleTabs.includes(target))return;
     const reordered=[...rememberedOrder], from=reordered.indexOf(key), to=reordered.indexOf(target);
     reordered.splice(from,1);
     reordered.splice(to,0,key);
@@ -243,22 +271,28 @@ export function RightPanel({
       {/* traka 2 (desno) — ista donja linija kao header stabla i editor toolbar;
           „Hide panel“ skroz desno u istom redu, ne zalepljen uz tabove */}
       <div ref={toolbarRef} className="flex h-10 min-w-0 shrink-0 items-center gap-1 border-b border-white/10 px-2">
-        <TabsList aria-label={mapTools?"Maps inspector":publishTools?"Publish inspector":canvas?"Canvas inspector":timelineTools?"Timeline inspector":"Note inspector"} className={"h-auto min-w-0 justify-start gap-1 overflow-x-auto rounded-none bg-transparent p-0 "+(visibleTabs.length>3?"[&>[role=tab]]:px-2 [&>[role=tab]]:text-xs":"")}>
-          {visibleTabs.map((key,index)=>{
-            const label=byKey.get(key)!.label;
-            const trigger=<TabsTrigger key={key} value={key} className={tabCls}>{label}</TabsTrigger>;
-            if(demo)return trigger;
-            const left=visibleTabs[index-1],right=visibleTabs[index+1];
-            return <ContextMenu key={key}>
-              <ContextMenuTrigger asChild>{trigger}</ContextMenuTrigger>
-              <ContextMenuContent aria-label={label+' tab actions'}>
-                <ContextMenuItem onSelect={()=>hideTab(key)}>Hide tab</ContextMenuItem>
-                <ContextMenuItem disabled={!left} onSelect={()=>moveTab(key,left)}>Move left</ContextMenuItem>
-                <ContextMenuItem disabled={!right} onSelect={()=>moveTab(key,right)}>Move right</ContextMenuItem>
-              </ContextMenuContent>
-            </ContextMenu>;
-          })}
-        </TabsList>
+        <DndContext key={layoutKey} sensors={tabSensors} collisionDetection={closestCenter}
+          modifiers={[horizontalOnly]} onDragEnd={({active,over})=>{
+            if(over)moveTab(active.id as RibbonTab,over.id as RibbonTab);
+          }}>
+          <TabsList aria-label={mapTools?"Maps inspector":publishTools?"Publish inspector":canvas?"Canvas inspector":timelineTools?"Timeline inspector":"Note inspector"} className={"h-auto min-w-0 justify-start gap-1 overflow-x-auto rounded-none bg-transparent p-0 "+(visibleTabs.length>3?"[&>[role=tab]]:px-2 [&>[role=tab]]:text-xs":"")}>
+            <SortableContext items={visibleTabs} strategy={horizontalListSortingStrategy}>
+              {visibleTabs.map((key,index)=>{
+                const label=byKey.get(key)!.label;
+                if(demo)return <TabsTrigger key={key} value={key} className={tabCls}>{label}</TabsTrigger>;
+                const left=visibleTabs[index-1],right=visibleTabs[index+1];
+                return <ContextMenu key={key}>
+                  <SortableInspectorTrigger id={key} label={label} enabled={visibleTabs.length>1} onSelect={()=>selectTab(key)} className={tabCls}/>
+                  <ContextMenuContent aria-label={label+' tab actions'}>
+                    <ContextMenuItem onSelect={()=>hideTab(key)}>Hide tab</ContextMenuItem>
+                    <ContextMenuItem disabled={!left} onSelect={()=>moveTab(key,left)}>Move left</ContextMenuItem>
+                    <ContextMenuItem disabled={!right} onSelect={()=>moveTab(key,right)}>Move right</ContextMenuItem>
+                  </ContextMenuContent>
+                </ContextMenu>;
+              })}
+            </SortableContext>
+          </TabsList>
+        </DndContext>
         <DropdownMenu>
           <DropdownMenuTrigger asChild><button type="button" disabled={!hiddenTabs.length||demo} aria-label="Show hidden inspector tabs" title={hiddenTabs.length?'Show hidden tabs':'All tabs are visible'} className="shrink-0 rounded p-1 text-muted-foreground hover:bg-white/10 disabled:opacity-40"><Plus className="size-4"/></button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" aria-label="Hidden inspector tabs" onCloseAutoFocus={event=>{
