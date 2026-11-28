@@ -1,4 +1,5 @@
 import { formatDate as formatStoryDate, TIMELINE_LIMIT, validCalendar } from '../src/lib/kachamak/story-calendar.ts';
+import { paragraphs } from './note-paragraphs.mjs';
 
 const demoKey = 'morrigans-ocean';
 const reader = 'https://draftopus.com/reader';
@@ -8,7 +9,6 @@ const maxNotes = 2000;
 const catalogPath = /^shared-demos\/morrigans-ocean\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/project\.json$/;
 const sections = { binder: 'Binder', codex: 'Codex', timeline: 'Timeline', canvas: 'Canvas' };
 const escapes = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const entities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const text = value => typeof value === 'string' ? value : '';
 const escapeHtml = value => text(value).replace(/[&<>"']/g, char => escapes[char]);
 
@@ -45,26 +45,6 @@ const styles = `
   .reader{display:inline-flex;padding:.6rem .85rem;border:1px solid var(--line);border-radius:.5rem;color:var(--gold);margin-top:.7rem}
   @media (max-width:42rem){.surface{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line)}.notes{max-height:12rem}}
 `;
-
-function decodeEntity(entity, key) {
-  if (Object.hasOwn(entities, key)) return entities[key];
-  if (!key.startsWith('#')) return entity;
-  const hex = key.toLowerCase().startsWith('#x');
-  const code = Number.parseInt(key.slice(hex ? 2 : 1), hex ? 16 : 10);
-  return code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) ? String.fromCodePoint(code) : entity;
-}
-
-function paragraphs(html) {
-  // Treat the published note as text and emit only our own paragraph markup.
-  return text(html)
-    .replace(/<!--[\s\S]*?(?:-->|$)/g, '')
-    .replace(/<(script|style|iframe|object|template)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, '')
-    .replace(/<br\b[^>]*>|<\/(?:blockquote|div|h[1-6]|li|p|pre|tr)>/gi, '\n')
-    .replace(/<\/(?:td|th)>/gi, ' ')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, decodeEntity)
-    .split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-}
 
 function image(gallery, source) {
   const ref = text(source);

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Project API · Draftopus</title>
+  <style>
+    :root { color-scheme: light dark; --bg: #faf9f6; --fg: #232120; --muted: #54514d; --line: #d8d3cb; --panel: #f1efe9; --accent: #875014 }
+    @media (prefers-color-scheme: dark) { :root { --bg: #141414; --fg: #f4f0e9; --muted: #c3bdb3; --line: #403b36; --panel: #201e1c; --accent: #efad61 } }
+    * { box-sizing: border-box } body { background: var(--bg); color: var(--fg); margin: 0; font: 1rem/1.6 system-ui,sans-serif }
+    main { max-width: 50rem; padding: 2rem clamp(1rem,4vw,3rem) 4rem; margin: auto }
+    nav { border-bottom: 1px solid var(--line); padding: 0 0 1rem } a { color: var(--accent); text-underline-offset: .2em }
+    h1, h2 { line-height: 1.2 } h1 { margin: 2.25rem 0 .5rem; font-size: clamp(2rem,6vw,3rem) } h2 { margin: 2rem 0 .6rem; font-size: 1.35rem }
+    p { margin: .5rem 0; color: var(--muted) } li { margin: .35rem 0 }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--panel); border: 1px solid var(--line); padding: 1rem; border-radius: .5rem }
+    code { font-family: ui-monospace,monospace; font-size: .92em }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Application"><a href="/">Draftopus</a></nav>
+    <h1>Project API</h1>
+    <p>Use a project key to read a synced project’s title and visible Binder and Codex notes from your own tool. The API returns the last saved server copy.</p>
+    <h2>Create a key</h2>
+    <ol>
+      <li>Open the project you own in Draftopus, then open <strong>Settings → Project settings → Developers</strong>.</li>
+      <li>Select <strong>Create API Key</strong> and give it a name that identifies your integration.</li>
+      <li>Copy the key when it appears and store it as a secret on your server. The full key is shown once. Use the project endpoint shown in Developers.</li>
+    </ol>
+    <h2>Read the project</h2>
+    <p>Send a GET request with the key in the Authorization header. Replace PROJECT_ID with the project identifier and set DRAFTOPUS_PROJECT_KEY to your saved key.</p>
+    <pre><code>curl --header "Authorization: Bearer ${DRAFTOPUS_PROJECT_KEY}" \
+  "https://app.draftopus.com/api/v1/projects/PROJECT_ID"</code></pre>
+    <p>The JSON response contains a project object. Each note includes its ID, section, parent ID, title and plain text. This example shows a project with no notes.</p>
+    <pre><code>{
+  "project": {
+    "id": "PROJECT_ID",
+    "title": "My novel",
+    "notes": []
+  }
+}</code></pre>
+    <h2>Access and storage</h2>
+    <p>Each key grants read access to one project. The API omits account details and original attachments. Projects saved only on your device become available after you choose to sync them. The key does not start a sync.</p>
+    <p>You can keep up to 20 active keys per project. Each key supports 30 reads per minute. If you receive HTTP 429, wait for the interval in the Retry-After header. If you receive HTTP 401, check that the active key belongs to the project in the URL.</p>
+    <p>Revoke a key in Developers to stop future requests. To rotate it, create a replacement, update your integration and revoke the old key. Anyone holding an active key can read the project, so keep it out of public links and browser code.</p>
+  </main>
+</body>
+</html>

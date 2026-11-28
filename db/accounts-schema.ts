@@ -1,4 +1,5 @@
-import { sqliteTable, text, integer, primaryKey } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
+import { sqliteTable, text, integer, primaryKey, index, check } from 'drizzle-orm/sqlite-core';
 export const accounts = sqliteTable('accounts', {
   id: text('id').primaryKey(), email: text('email').notNull(), displayName: text('display_name').notNull().default(''),
   avatar: text('avatar').notNull().default(''), preferences: text('preferences').notNull().default('{}'),
@@ -23,6 +24,23 @@ export const cloudLibraries = sqliteTable('cloud_libraries', {
   snapshotKey: text('snapshot_key'),
   updatedAt: integer('updated_at').notNull().default(0),
 });
+export const projectApiKeys = sqliteTable('project_api_keys', {
+  id: text('id').primaryKey(),
+  accountId: text('account_id').notNull().references(() => accounts.id),
+  projectId: text('project_id').notNull(),
+  source: text('source', {enum:['legacy','cloud']}).notNull(),
+  ownerKind: text('owner_kind', {enum:['legacy','independent']}).notNull(),
+  name: text('name').notNull(),
+  prefix: text('prefix').notNull(),
+  keyHash: text('key_hash').notNull().unique(),
+  createdAt: integer('created_at').notNull(),
+  readWindow: integer('read_window').notNull().default(0),
+  readCount: integer('read_count').notNull().default(0),
+}, table => [
+  index('project_api_keys_owner_project').on(table.accountId, table.projectId, table.createdAt),
+  check('project_api_key_source', sql`${table.source} in ('legacy', 'cloud')`),
+  check('project_api_key_owner_kind', sql`${table.ownerKind} in ('legacy', 'independent')`),
+]);
 export const adminMailOauth=sqliteTable('admin_mail_oauth',{
   state:text('state').primaryKey(),actor:text('actor').notNull(),verifier:text('verifier').notNull(),expiresAt:integer('expires_at').notNull(),
 });

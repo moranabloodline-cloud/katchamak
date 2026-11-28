@@ -4,7 +4,7 @@ import {paddleBilling} from './paddle-billing.mjs';
 import {commerceAvailable, commerceBilling, commerceReadiness, readCloudEntitlement, readCommerceLifetime} from './paddle-commerce.mjs';
 import {cloudCapacityCanSell} from './project-cloud-runtime.mjs';
 const accountJson = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' } });
-export async function accountApi(request, env, measure, principal) {
+export async function accountApi(request, env, measure, principal, readOnlyProfile = false) {
   const url = new URL(request.url);
   const id = principal === undefined ? request.headers.get('oai-authenticated-user-id') : principal?.id;
   const email = ((principal === undefined ? request.headers.get('oai-authenticated-user-email') : principal?.email) ?? '').trim().toLowerCase();
@@ -16,7 +16,8 @@ export async function accountApi(request, env, measure, principal) {
   // The D1 migrations provision account_access and its indexes before serving requests.
   const readUser = () => q('SELECT a.*,x.status AS access_status,l.plan AS license_plan,l.expires_at AS license_expires_at,l.updated_at AS license_updated_at FROM accounts a LEFT JOIN account_access x ON x.email=? LEFT JOIN licenses l ON l.email=? WHERE a.id=?', email,email,id).first();
   let user = await readUser();
-  if (!user || user.email !== email || user.last_seen < now - 60000) {
+  if (readOnlyProfile && (!user || user.email !== email)) return accountJson({ error: 'Account unavailable' }, 403);
+  if (!readOnlyProfile && (!user || user.email !== email || user.last_seen < now - 60000)) {
     await q('INSERT INTO accounts (id,email,created_at,last_seen) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET email=excluded.email,last_seen=excluded.last_seen', id,email,now,now).run();
     if (!user) user = await readUser();
   }
@@ -36,7 +37,7 @@ export async function accountApi(request, env, measure, principal) {
     const readPurchase = () => q('SELECT * FROM membership_purchases WHERE account_id=?',id).first();
     try { return await readPurchase(); }
     catch (error) {
-      if (!/no such table:\s*(?:main\.)?membership_purchases\b/i.test(String(error))) throw error;
+      if (readOnlyProfile || !/no such table:\s*(?:main\.)?membership_purchases\b/i.test(String(error))) throw error;
       await q(membershipMigration).run();
       return readPurchase();
     }

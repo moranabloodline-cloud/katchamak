@@ -19,6 +19,7 @@ import {useAccountPreferences} from '@/lib/kachamak/account-preferences';
 import {saveWebLibrary} from '@/lib/kachamak/cloud-library';
 import {AdminMailConnection} from './AdminMailConnection';
 import {ProjectSettings} from './ProjectSettings';
+import {ProjectApiKeys} from './ProjectApiKeys';
 import {SettingsNavigation, type SettingsPage} from './SettingsNavigation';
 import {MembershipSettings} from './MembershipSettings';
 type Account = { id: string; email: string; role: 'admin'|'member'; displayName: string; avatar: string; preferences: Record<string,boolean>; signOutUrl?: '/auth/logout' };
@@ -174,9 +175,13 @@ export function WebAccountDialog({open,onOpenChange,trigger}:{open:boolean;onOpe
             {!account && projectSection==='hidden' && (error
               ? <button className={button} onClick={()=>setAccountAttempt(attempt=>attempt+1)}>Retry</button>
               : <p role="status" className="text-sm text-muted-foreground">Loading account…</p>)}
-            {projectSection!=='hidden'&&<h2 className={heading}>{tab==='project'?'Project settings':'Backups & export'}</h2>}
+            {projectSection!=='hidden'&&<div className="flex items-center justify-between gap-2">
+              <h2 className={heading}>{tab==='project'?'Project settings':'Backups & export'}</h2>
+              {tab==='project'&&novel&&<button type="button" className={button} disabled={locked} onClick={()=>changePage('developers')}>Developers</button>}
+            </div>}
             {open && <ProjectSettings key={activeBook} open={open} onOpenChange={onOpenChange} section={projectSection} onBusyChange={setProjectBusy}/>}
             {account&&<>
+              {open&&tab==='developers'&&novel&&<ProjectApiKeys key={account.id+':'+novel.id} accountId={account.id} projectId={novel.id} projectTitle={novel.title} onBusyChange={setProjectBusy}/>}
               {tab==='profile'&&<section aria-labelledby="personal-details-title" className="mx-auto max-w-[28rem]">
                 <h2 id="personal-details-title" className="text-base font-semibold">Personal details</h2>
                 <p className="mt-0.5 text-xs text-muted-foreground">Manage your profile and author identity.</p>

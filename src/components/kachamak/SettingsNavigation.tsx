@@ -1,9 +1,9 @@
 'use client';
 
 import {useState} from 'react';
-import {Archive, BookOpen, CircleHelp, Database, Fingerprint, Mail, Palette, Plug, Search, ShieldCheck, Ticket, UserRound, type LucideIcon} from 'lucide-react';
+import {Archive, BookOpen, CircleHelp, CodeXml, Database, Fingerprint, Mail, Palette, Plug, Search, ShieldCheck, Ticket, UserRound, type LucideIcon} from 'lucide-react';
 
-export type SettingsPage = 'profile' | 'security' | 'membership' | 'admin' | 'appearance' | 'project' | 'notifications' | 'about' | 'storage' | 'backups' | 'integrations';
+export type SettingsPage = 'profile' | 'security' | 'membership' | 'admin' | 'appearance' | 'project' | 'developers' | 'notifications' | 'about' | 'storage' | 'backups' | 'integrations';
 type SettingsEntry = {id: SettingsPage; label: string; icon: LucideIcon; search?: string; project?: true; admin?: true};
 
 const sections: {label: string; pages: SettingsEntry[]}[] = [
@@ -18,6 +18,7 @@ const sections: {label: string; pages: SettingsEntry[]}[] = [
   {label:'App', pages:[
     {id:'appearance', label:'Appearance', icon:Palette, search:'theme dark light interface size'},
     {id:'project', label:'Project settings', icon:BookOpen, project:true, search:'book novel title author series cover archive delete'},
+    {id:'developers', label:'Developers', icon:CodeXml, project:true, search:'project API keys access integration documentation'},
     {id:'notifications', label:'Notifications', icon:Mail, search:'email preferences tips'},
     {id:'about', label:'About Draftopus', icon:CircleHelp, search:'version updates'},
   ]},

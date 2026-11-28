@@ -5,6 +5,7 @@ import {legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccou
 import {readOnlyDemo} from "./read-only-demo.mjs";
 import {paddleCommerceWebhook, commerceAvailable, readCloudEntitlement} from "./paddle-commerce.mjs";
 import {projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell} from "./project-cloud-runtime.mjs";
+import {manageProjectApiKeys, readProjectWithApiKey} from "./project-api-keys.mjs";
 import {acknowledgeRecovery, cloudNoticeState, maintainCloudRecoveryNotices, notifyCloudCapacity, authorizeCloudMaintenance} from "./cloud-recovery-notices.mjs";
 
 // Web adaptation of desktop 0.2.3: invalidate older remote application packages.
@@ -65,8 +66,30 @@ export default {
     if (url.pathname === "/api/paddle/webhook") return paddleCommerceWebhook(request, env);
     if (url.pathname === "/api/github-release" && request.method === "POST") return publishRelease(request, env.BUCKET, DEPLOY_CONFIG);
     if (url.pathname === "/api/deploy-capabilities") return Response.json({ protocol: 1, runtimeHash: DEPLOY_CONFIG.runtimeHash, storageReady: Boolean(env.BUCKET) }, { headers: { "Cache-Control": "no-store" } });
-    const publicProtocol = ["/mcp", "/api/app-version", "/app-version.json"].includes(url.pathname);
+    const publicProtocol = ["/mcp", "/api/app-version", "/app-version.json", "/docs/project-api", "/docs/project-api.html"].includes(url.pathname);
     const legacyEmails = legacyDraftopusEmails(env);
+    const keyOwnerAccess = async (principal, checkCloud) => {
+      const profileResponse = await accountApi(new Request(new URL("/api/account", url)), env, undefined, principal, true);
+      if (!profileResponse.ok) {
+        if (profileResponse.status >= 500) throw new Error("Could not verify project owner access.");
+        return null;
+      }
+      const profile = await profileResponse.json();
+      const cloudAccess = checkCloud && profile.applicationAccess &&
+        (await readCloudEntitlement(env.DB, principal.id, env, Date.now(), request)).active;
+      return { accountId: principal.id, applicationAccess: profile.applicationAccess, libraryPersistence: profile.libraryPersistence, cloudAccess };
+    };
+    if (url.pathname.startsWith("/api/v1/projects/")) {
+      return readProjectWithApiKey(request, env, async (accountId, source, ownerKind) => {
+        const owner = await env.DB.prepare(`SELECT a.id,a.email,EXISTS (
+          SELECT 1 FROM draftopus_identity_accounts i WHERE i.account_id=a.id
+        ) AS linked FROM accounts a WHERE a.id=?`).bind(accountId).first();
+        if (!owner) return null;
+        const independent = ownerKind === "independent";
+        if (independent ? !owner.linked : legacyEmails && !legacyEmails.has(owner.email)) return null;
+        return keyOwnerAccess({ id: owner.id, email: owner.email, independent }, source === "cloud");
+      });
+    }
     const config = legacyEmails?.size && env.DB ? draftopusAuthConfig(request, env) : null;
     const appOrigin = config?.origin === "https://app.draftopus.com";
     const readPage = request.method === "GET" || request.method === "HEAD";
@@ -114,6 +137,15 @@ export default {
       ? user && await independentDraftopusAccount(env.DB, config.providerOrigin, user, legacyEmails)
       : legacyDraftopusAccount(request, legacyEmails);
     const accountRequest = ["/api/account", "/api/account/billing"].includes(url.pathname) || url.pathname.startsWith("/api/admin/");
+    if (/^\/api\/projects\/[^/]+\/api-keys(?:\/|$)/.test(url.pathname)) {
+      if (!account) return withSession(Response.json({error:"Sign in required."},{status:401,headers:privateHeaders}));
+      try {
+        const access = request.method === "DELETE" ? null : await keyOwnerAccess(account, true);
+        return withSession(await manageProjectApiKeys(request, env, access ?? {accountId:account.id, applicationAccess:false}));
+      } catch {
+        return withSession(Response.json({error:"Could not verify project access. Try again shortly."},{status:503,headers:privateHeaders}));
+      }
+    }
     if (url.pathname === "/api/admin/cloud-usage" || url.pathname === "/api/admin/cloud-capacity") {
       if (!account) return new Response(null, {status:401, headers:privateHeaders});
       const {profile, error} = await getProfile(account);
