@@ -1,0 +1,211 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash,randomUUID} from 'node:crypto';
+import {readFile,mkdtemp} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import net from 'node:net';
+import {projectCloudApi,maintainProjectCloud,projectCloudUsage} from '../scripts/project-cloud-runtime.mjs';
+
+const site = 'https://workspace.invalid';
+const owner = {accountId:'legacy-account',applicationAccess:true,cloudAccess:true,recoveryAccess:true};
+const env = {SUPABASE_URL:'https://storage.invalid',DRAFTOPUS_CLOUD_STORAGE_ENABLED:'1',
+  DRAFTOPUS_CLOUD_SERVICE_KEY:'sb_secret_test',DRAFTOPUS_CLOUD_HISTORY_VERSIONS:'3'};
+function request(path,method='GET',body,account=owner,headers={}) {
+  const options = {method,headers:{Origin:site,'X-Draftopus-Account':account.accountId,...headers}};
+  if (body!==undefined) options.body = body instanceof Uint8Array ? body : JSON.stringify(body);
+  return new Request(site+'/api/project-cloud'+path,options);
+}
+test('Cloud requires a verified account and write permission, including from stale tabs',async()=>{
+  assert.equal((await projectCloudApi(request(''),env,null)).status,401);
+  assert.equal((await projectCloudApi(request('/projects/book/prepare','POST',{}),env,{...owner,cloudAccess:false})).status,403);
+  assert.equal((await projectCloudApi(request('/projects/book/prepare','POST',{},owner,{'X-Draftopus-Account':'previous'}),env,owner)).status,403);
+  assert.equal((await projectCloudApi(request('/projects/book/prepare','POST',{},owner,{Origin:'https://elsewhere.invalid'}),env,owner)).status,403);
+  const state=await (await projectCloudApi(request(''),{},owner)).json();
+  assert.equal(state.configured,false); assert.equal(state.canWrite,false);
+});
+
+// Set this path to an isolated npm prefix containing embedded-postgres@17.12.0-beta.19.
+// Real PostgreSQL connections (including concurrent transactions); Storage HTTP is simulated in this test.
+const pgPrefix=process.env.DRAFTOPUS_TEST_POSTGRES_PACKAGES;
+test('Cloud migration, quota, ownership, immutable content, recovery, expiry and physical cleanup',
+  {skip:!pgPrefix,timeout:180_000},async t=>{
+  const {default:EmbeddedPostgres}=await import(pathToFileURL(join(pgPrefix,'node_modules/embedded-postgres/dist/index.js')));
+  const listener=net.createServer(); await new Promise(resolve=>listener.listen(0,'127.0.0.1',resolve));
+  const {port}=listener.address(); await new Promise(resolve=>listener.close(resolve));
+  const pg=new EmbeddedPostgres({databaseDir:await mkdtemp(join(tmpdir(),'draftopus-project-cloud-')),port,
+    user:'postgres',password:randomUUID(),persistent:false,autoRehydrateSymlinks:true,onLog:()=>{},onError:()=>{},
+    postgresFlags:['-c','listen_addresses=127.0.0.1']});
+  await pg.initialise(); await pg.start(); t.after(()=>pg.stop());
+  async function query(sql,values=[],role='postgres') {
+    const c=pg.getPgClient(); await c.connect();
+    try { if(role!=='postgres') await c.query('set role '+role); return await c.query(sql,values); } finally {await c.end();}
+  }
+  await query(`create role anon; create role authenticated; create role service_role bypassrls;
+    create schema storage; create table storage.buckets(id text primary key,name text,public boolean);
+    create table storage.objects(bucket_id text,name text primary key,metadata jsonb,created_at timestamptz default now(),body bytea);
+    alter table storage.objects enable row level security;
+    create policy other_bucket on storage.objects to anon,authenticated using(true) with check(true);
+    grant usage on schema storage to anon,authenticated,service_role;
+    grant select,insert,update,delete on storage.objects to anon,authenticated,service_role;`);
+  const migration=await readFile(new URL('../supabase/migrations/20261128184402_draftopus_project_cloud.sql',import.meta.url),'utf8');
+  await query("insert into storage.buckets values('draftopus-project-cloud','unrelated-existing-fixture',false)");
+  await assert.rejects(query(migration),/already belongs to another installation/);
+  assert.equal((await query("select name from storage.buckets")).rows[0].name,'unrelated-existing-fixture');
+  await query("delete from storage.buckets where name='unrelated-existing-fixture'");
+  await query(migration); await query(migration);
+  await assert.rejects(query("select public.draftopus_cloud_op('user-a','status','{}')",[],'authenticated'),/permission denied/i);
+  await assert.rejects(query("insert into storage.objects(bucket_id,name) values('draftopus-project-cloud','x')",[],'authenticated'),/row-level security/i);
+  const allowance=1100;
+  const recoveryOwner={...owner,accountId:'real-reference-project'};
+  const oldFetch=globalThis.fetch; t.after(()=>{globalThis.fetch=oldFetch;});
+  globalThis.fetch=async(url,options)=>{
+    if(typeof url==='string' && url.startsWith('/api/project-cloud/')){
+      const headers=new Headers(options.headers);headers.set('Origin',site);
+      return projectCloudApi(new Request(site+url,{...options,headers}),env,recoveryOwner);
+    }
+    const parsed=new URL(url); assert.equal(parsed.hostname,'storage.invalid');
+    assert.equal(options.headers.apikey,'sb_secret_test');
+    if(parsed.pathname.startsWith('/rest/v1/rpc/')){
+      const args=JSON.parse(options.body);
+      if(args.params?.quotaBytes) args.params.quotaBytes=args.owner_id===recoveryOwner.accountId?16_384:allowance;
+      try {
+        const result=parsed.pathname.endsWith('maintenance')
+          ? await query('select public.draftopus_cloud_maintenance($1) as payload',[args.acknowledged],'service_role')
+          : await query('select public.draftopus_cloud_op($1,$2,$3) as payload',[args.owner_id,args.operation,args.params],'service_role');
+        return Response.json(result.rows[0].payload);
+      } catch(error) {return Response.json({message:error.message},{status:400});}
+    }
+    const path=parsed.pathname.split('draftopus-project-cloud/')[1];
+    if(options.method==='DELETE') {
+      await query('delete from storage.objects where name=any($1)',[JSON.parse(options.body).prefixes]);
+      return Response.json([]);
+    }
+    if(options.method==='POST') {
+      const result=await query("insert into storage.objects(bucket_id,name,metadata,body) values('draftopus-project-cloud',$1,$2,$3) on conflict do nothing",
+        [path,{size:options.body.length},Buffer.from(options.body)]);
+      return result.rowCount ? Response.json({}) : Response.json({code:'ResourceAlreadyExists'},{status:409});
+    }
+    const row=(await query('select body from storage.objects where name=$1',[path])).rows[0];
+    return row ? new Response(row.body) : new Response('',{status:404});
+  };
+  const input=(str)=>new TextEncoder().encode(str);
+  const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
+  const image=Uint8Array.of(137,80,78,71,13,10,26,10,102,64);
+  const content1=input(JSON.stringify({id:'book',title:'The tide',nodes:[{title:'Manuscript',content:'The first version'}],cover:'cover'}));
+  const content2=input(JSON.stringify({id:'book',title:'The tide',nodes:[{title:'Manuscript',content:'The second version'}],cover:'cover'}));
+  function root(projectId,content,withCover=false){
+    return input(JSON.stringify({version:1,projectId,content:[digest(content)],files:withCover
+      ?[{id:'cover',name:'cover.png',type:'image/png',chunks:[digest(image)]}]:[]}));
+  }
+  const manifest1=root('book',content1,true),manifest2=root('book',content2,true);
+  const transaction=(baseRevision,manifest,assets=[])=>({baseRevision,writeId:randomUUID(),title:'The tide',manifestHash:digest(manifest),
+    blobs:[manifest,...assets].map(bytes=>({hash:digest(bytes),size:bytes.length}))});
+  const call=(p,m='GET',b,a=owner)=>projectCloudApi(request(p,m,b,a),env,a);
+  async function ok(...args) {
+    const response=await call(...args); const body=await response.json(); assert.equal(response.status,200,JSON.stringify(body)); return body;
+  }
+  const first=transaction(0,manifest1,[content1,image]);
+  const other=transaction(0,manifest1,[content1,image]);
+  const pair=await Promise.all([first,other].map(tx=>call('/projects/book/prepare','POST',tx)));
+  assert.deepEqual(pair.map(r=>r.status).sort(),[200,409]); const winner=pair[0].ok?first:other;
+  assert.equal((await (await call('/projects/book/commit','POST',winner)).json()).code,'incomplete');
+  assert.equal((await call('/uploads/'+winner.writeId+'/'+digest(image),'PUT',Uint8Array.from(image,()=>9))).status,400);
+  for(const bytes of [manifest1,content1,image]) await ok('/uploads/'+winner.writeId+'/'+digest(bytes),'PUT',bytes);
+  const metadataPath=(await query('select object_path from draftopus_cloud.chunks where account=$1 and hash=$2',
+    [owner.accountId,digest(image)])).rows[0].object_path;
+  await query('update storage.objects set metadata=$2 where name=$1',[metadataPath,{size:0}]);
+  assert.equal((await (await call('/projects/book/commit','POST',winner)).json()).code,'incomplete');
+  await query('update storage.objects set metadata=$2 where name=$1',[metadataPath,{size:image.length}]);
+  assert.equal((await ok('/projects/book/commit','POST',winner)).revision,1);
+  assert.equal((await ok('/projects/book/commit','POST',winner)).revision,1);
+  let state=await ok(''); assert.equal(state.usedBytes,manifest1.length+content1.length+image.length);
+  const intruder={...owner,accountId:'different'};
+  assert.equal((await call('/blobs/'+digest(image),'GET',undefined,intruder)).status,404);
+  assert.equal((await call('/projects/book/revisions/1','GET',undefined,intruder)).status,404);
+  const second=transaction(1,manifest2,[image,content2]); assert.deepEqual((await ok('/projects/book/prepare','POST',second)).missing.sort(),[digest(manifest2),digest(content2)].sort());
+  assert.equal((await ok('/projects/book/revisions/1')).revision,1);
+  for(const bytes of [manifest2,content2]) await ok('/uploads/'+second.writeId+'/'+digest(bytes),'PUT',bytes);
+  await ok('/projects/book/commit','POST',second);
+  assert.equal((await ok('/projects/book/prepare','POST',second)).revision,2);
+  assert.equal((await (await call('/projects/book/prepare','POST',{...winner,writeId:randomUUID()})).json()).code,'conflict');
+  state=await ok(''); assert.equal(state.usedBytes,manifest2.length+content2.length+image.length); assert.equal(state.historyBytes,manifest1.length+content1.length);
+  const fill=new Uint8Array(allowance-state.usedBytes-root('second',input('x')).length);
+  const lastRoot=root('second',fill);
+  const last=transaction(0,lastRoot,[fill]); await ok('/projects/second/prepare','POST',last);
+  for(const bytes of [lastRoot,fill]) await ok('/uploads/'+last.writeId+'/'+digest(bytes),'PUT',bytes);
+  await ok('/projects/second/commit','POST',last);
+  assert.equal((await ok('')).usedBytes,allowance);
+  assert.equal((await (await call('/projects/third/prepare','POST',transaction(0,input('full')))).json()).code,'quota');
+  const old=await ok('/projects/book/revisions/1'); const index=JSON.parse(await (await call('/blobs/'+old.manifestHash)).text());
+  const recovered=JSON.parse(await (await call('/blobs/'+index.content[0])).text());
+  assert.equal(recovered.nodes[0].content,'The first version');
+  const cover=index.files.find(f=>f.id===recovered.cover);
+  assert.deepEqual(new Uint8Array(await (await call('/blobs/'+cover.chunks[0])).arrayBuffer()),image);
+  const expired={...owner,cloudAccess:false};
+  assert.equal((await call('/projects/book/prepare','POST',second,expired)).status,403);
+  assert.equal((await ok('/projects/book/history','GET',undefined,expired)).versions.length,2);
+  await ok('/projects/second','DELETE',{baseRevision:1},expired); assert.ok((await ok('')).usedBytes<allowance);
+  const abandon=transaction(0,input('incomplete')); await ok('/projects/third/prepare','POST',abandon);
+  await ok('/uploads/'+abandon.writeId+'/'+abandon.manifestHash,'PUT',input('incomplete'));
+  await query("update draftopus_cloud.pending set expires=now()-interval '1 hour' where account=$1",[owner.accountId]);
+  await maintainProjectCloud(env);
+  assert.equal((await query('select count(*)::int n from storage.objects')).rows[0].n,5);
+  const brokenRoot=root('third',content1,true);
+  const broken=transaction(0,brokenRoot,[content1]);
+  assert.equal((await ok('/projects/third/prepare','POST',broken)).missing.length,1);
+  await ok('/uploads/'+broken.writeId+'/'+digest(brokenRoot),'PUT',brokenRoot);
+  assert.equal((await (await call('/projects/third/commit','POST',broken)).json()).code,'incomplete');
+  assert.equal((await ok('')).projects.find(p=>p.projectId==='book').title,'The tide');
+  const adminUsage=await projectCloudUsage(env,owner.accountId);
+  assert.equal(adminUsage.projectCount,1); assert.equal(adminUsage.usedBytes,state.usedBytes);
+  assert.deepEqual(Object.keys(adminUsage).sort(),['configured','usedBytes','historyBytes','projectCount','lastCommitAt'].sort());
+  // Both different projects individually fit, but they must not concurrently overspend the same owner's quota.
+  const racingOwner={...owner,accountId:'race-test'};
+  const projects=['one','two'].map((id,i)=>{
+    const content=new Uint8Array(700).fill(i+1); const manifest=root(id,content);
+    return {id,content,manifest,tx:transaction(0,manifest,[content])};
+  });
+  const results=await Promise.all(projects.map(p=>call('/projects/'+p.id+'/prepare','POST',p.tx,racingOwner)));
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+  const [won,lost]=results[0].ok?projects:projects.slice().reverse();
+  for(const bytes of [won.content,won.manifest]) await ok('/uploads/'+won.tx.writeId+'/'+digest(bytes),'PUT',bytes,racingOwner);
+  await ok('/projects/'+won.id+'/commit','POST',{writeId:won.tx.writeId},racingOwner);
+  assert.equal((await (await call('/projects/'+lost.id+'/prepare','POST',lost.tx,racingOwner)).json()).code,'quota');
+  // Replace a full-size project multiple times. Old content remains until the bounded history limit.
+  for(let revision=1;revision<4;revision++){
+    const text=input('revision '+revision);const manifest=root(won.id,text);const tx=transaction(revision,manifest,[text]);
+    const path='/projects/'+won.id;
+    await ok(path+'/prepare','POST',tx,racingOwner);
+    for(const bytes of [manifest,text]) await ok('/uploads/'+tx.writeId+'/'+digest(bytes),'PUT',bytes,racingOwner);
+    await ok(path+'/commit','POST',{writeId:tx.writeId},racingOwner);
+  }
+  assert.deepEqual((await ok('/projects/'+won.id+'/history','GET',undefined,racingOwner)).versions.map(v=>v.revision),[4,3,2]);
+  // Run the application's own format, serializer, decoder and import validation through the same Worker and database.
+  const {tsImport}=await import('tsx/esm/api');
+  const {newNovel}=await tsImport('../src/lib/kachamak/seed.ts',import.meta.url);
+  const {packProject,restoreProject}=await tsImport('../src/lib/kachamak/project-sync.ts',import.meta.url);
+  const {useKachamak,isUsableBackup}=await tsImport('../src/lib/kachamak/store.ts',import.meta.url);
+  const novel=newNovel('Recovery fixture','Test Author');
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMwdW0HAAG0AQIxPO6aAAAAAElFTkSuQmCC','base64');
+  novel.cover.image='data:image/png;base64,'+png.toString('base64');
+  novel.sections.binder=[{id:'opening',kind:'doc',title:'Opening',synopsis:'A coastal scene',content:'<p>Incoming tide.</p>',
+    notes:'An author note',status:'First Draft',label:'',children:[],createdAt:1,updatedAt:2}];
+  const files=[{id:'map',name:'coast.png',blob:new Blob([png],{type:'image/png'})}];
+  for(let base=0;base<2;base++){
+    const packed=await packProject(novel,files);const writeId=randomUUID();
+    const path='/projects/'+encodeURIComponent(novel.id);
+    const prep=await ok(path+'/prepare','POST',{writeId,baseRevision:base,title:novel.title,manifestHash:packed.manifestHash,
+      blobs:[...packed.blobs].map(([hash,blob])=>({hash,size:blob.size}))},recoveryOwner);
+    for(const hash of prep.missing) await ok('/uploads/'+writeId+'/'+hash,'PUT',new Uint8Array(await packed.blobs.get(hash).arrayBuffer()),recoveryOwner);
+    await ok(path+'/commit','POST',{writeId},recoveryOwner);
+    novel.sections.binder[0].content='<p>Edited after the first commit.</p>';
+  }
+  const project=await restoreProject(recoveryOwner.accountId,novel.id,1);
+  assert.ok(isUsableBackup(project.novel));assert.equal(project.novel.sections.binder[0].content,'<p>Incoming tide.</p>');
+  assert.equal(project.novel.cover.image,novel.cover.image);assert.equal(project.files[0].name,'coast.png');
+  assert.deepEqual(Buffer.from(await project.files[0].blob.arrayBuffer()),png);
+  useKachamak.setState({novels:[project.novel],activeNovelId:project.novel.id});
+  assert.equal(useKachamak.getState().novels.find(n=>n.id===useKachamak.getState().activeNovelId).title,'Recovery fixture');
+});

@@ -5,9 +5,9 @@ import {Award, Check, Crown, Ticket} from 'lucide-react';
 import {requestJson} from '@/lib/kachamak/request-json';
 
 type Membership = {
-  edition: 'founder' | 'standard' | 'administrator' | 'manual' | 'none';
+  edition: 'founder' | 'standard' | 'lifetime' | 'administrator' | 'manual' | 'none';
   status: 'active' | 'expired' | 'refunded' | 'revoked' | 'none';
-  plan: 'lifetime' | 'timed' | 'none';
+  plan: 'lifetime' | 'timed' | 'granted' | 'none';
   expiresAt: number | null;
   founderNumber?: number | null;
   invoiceAvailable?: boolean;
@@ -18,11 +18,57 @@ const card = 'rounded-xl border border-border bg-card/60 p-3.5 text-xs';
 const statuses = {active:'Active', expired:'Expired', refunded:'Refunded', revoked:'Revoked', none:'No license'};
 const dateLabel = (timestamp:number) => new Intl.DateTimeFormat(undefined,{dateStyle:'medium'}).format(timestamp);
 
+type CloudMembership = {
+  status: string;
+  active: boolean;
+  paidThrough: number | null;
+  scheduledCancelAt: number | null;
+  manageAvailable: boolean;
+};
+
+function CloudBilling({cloud,canPurchase}:{cloud:CloudMembership;canPurchase:boolean}) {
+  const [opening,setOpening]=useState(false);
+  const [message,setMessage]=useState('');
+  async function openPortal() {
+    if (opening) return;
+    setOpening(true);
+    setMessage('');
+    try {
+      const {response,data}=await requestJson('/api/account/billing',{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'portal'}),
+      });
+      if (!response.ok || typeof data.url!=='string') throw new Error();
+      const url=new URL(data.url);
+      if (url.protocol!=='https:' || !['customer-portal.paddle.com','sandbox-customer-portal.paddle.com'].includes(url.hostname)) throw new Error();
+      window.location.assign(url.href);
+    } catch {
+      setMessage('Could not open Paddle. Try again in a moment.');
+      setOpening(false);
+    }
+  }
+  const statusLabels:Record<string,string>={active:'Active',past_due:'Payment past due',paused:'Paused',canceled:'Canceled',expired:'Expired',none:'No subscription',refunded:'Refunded',disputed:'Payment under review',unavailable:'Temporarily unavailable'};
+  return <div className={card}>
+    <h3 className="font-semibold">Draftopus Cloud</h3>
+    <p className="mt-1 text-muted-foreground">Optional 10 GB of project storage. €5 per month plus applicable taxes.</p>
+    <dl className="mt-2 space-y-1">
+      <div className="flex justify-between gap-3"><dt>Subscription</dt><dd>{statusLabels[cloud.status]??'Checking subscription'}</dd></div>
+      {cloud.paidThrough!=null&&<div className="flex justify-between gap-3"><dt>Paid through</dt><dd>{dateLabel(cloud.paidThrough)}</dd></div>}
+      {cloud.scheduledCancelAt!=null&&<div className="flex justify-between gap-3"><dt>Cancellation takes effect</dt><dd>{dateLabel(cloud.scheduledCancelAt)}</dd></div>}
+    </dl>
+    {cloud.manageAvailable&&<button className="mt-3 underline underline-offset-2" type="button" disabled={opening} onClick={()=>void openPortal()}>{opening?'Opening Paddle…':'Manage subscription in Paddle'}</button>}
+    {canPurchase&&<a href="/checkout?offer=cloud" className="mt-3 inline-block underline underline-offset-2">Add Draftopus Cloud</a>}
+    {!cloud.manageAvailable&&!canPurchase&&cloud.status==='none'&&<p className="mt-2 text-muted-foreground">Cloud subscriptions are not yet on sale for this account.</p>}
+    {message&&<p role="alert" className="mt-2">{message}</p>}
+  </div>;
+}
+
 export function MembershipSettings() {
   const [record,setRecord]=useState<Membership|null>(null);
   const [error,setError]=useState(false);
   const [attempt,setAttempt]=useState(0);
   const [billingAvailable,setBillingAvailable]=useState(false);
+  const [cloud,setCloud]=useState<CloudMembership|null>(null);
+  const [cloudPurchaseAvailable,setCloudPurchaseAvailable]=useState(false);
   useEffect(()=>{
     const controller=new AbortController();
     async function load(){
@@ -31,6 +77,8 @@ export function MembershipSettings() {
       if(!response.ok||!data.membership)throw new Error();
       setRecord(data.membership);
       setBillingAvailable(data.billingAvailable===true);
+      setCloud(data.cloud??null);
+      setCloudPurchaseAvailable(data.cloudPurchaseAvailable===true);
       if(!data.billingAvailable||data.membership.purchase||data.membership.status==='active')return;
       // Resume confirmations when a buyer returns after closing checkout.
       const confirmation=await requestJson('/api/account/billing',{
@@ -52,6 +100,7 @@ export function MembershipSettings() {
     </header>
     {record ? <>
       <MembershipCards record={record}/>
+      {cloud&&<CloudBilling cloud={cloud} canPurchase={cloudPurchaseAvailable}/>}
       {billingAvailable&&!record.purchase&&['none','expired','revoked'].includes(record.status)&&
         <a href="/checkout" target="_blank" rel="noopener noreferrer" className="inline-flex rounded-md bg-[var(--settings-action)] px-3 py-2 text-xs font-semibold text-[var(--settings-action-text)]">View lifetime license</a>}
       {record.invoiceAvailable&&<div className={card}>
@@ -69,15 +118,14 @@ function MembershipCards({record}:{record:Membership}) {
   const {edition,status,plan,expiresAt,founderNumber,purchase}=record;
   const founder=edition==='founder', standard=edition==='standard', active=status==='active';
   const lifetime=plan==='lifetime';
-  const title=founder?"Founder's Edition":standard?'Standard Edition':edition==='administrator'?'Administrator access':edition==='manual'&&plan!=='none'?'Manually granted license':'No active membership';
-  const Icon=founder?Crown:standard?Award:Ticket;
+  const title=founder?"Founder's Edition":standard?'Standard Edition':edition==='lifetime'?'Draftopus Lifetime':edition==='administrator'?'Administrator access':edition==='manual'&&plan!=='none'?'Manually granted access':'No active membership';
+  const Icon=founder?Crown:standard||edition==='lifetime'?Award:Ticket;
   const details=[
     ['Product','Draftopus'],
-    ['Edition',founder?'Founder':standard?'Standard':edition==='administrator'?'Administrator':edition==='manual'?'Manual grant':'—'],
+    ...(edition==='lifetime'?[]:[['Edition',founder?'Founder':standard?'Standard':edition==='administrator'?'Administrator':edition==='manual'?'Manual grant':'—']]),
     ['License type',lifetime?'Lifetime':plan==='timed'?'Time-limited':'—'],
     ...(purchase?[
       ['Payment type','One-time purchase'],
-      ['Launch price',founder?'€14.99':'€24.99'],
       ['Purchase price',purchasePrice(purchase)],
       ['Purchase date',dateLabel(purchase.date)],
       ...(purchase.licenseId?[['License ID',purchase.licenseId]]:[]),
@@ -89,7 +137,7 @@ function MembershipCards({record}:{record:Membership}) {
   const subtitle=lifetime?'Lifetime membership':plan==='timed'?'Time-limited license':'';
   const message=active
     ? founder?'Thank you for being one of the first 500 writers to support Draftopus.'
-      : standard?'Your writing workspace, yours for life.'
+      : standard||edition==='lifetime'?'Your lifetime license includes the full Draftopus writing workspace.'
       : edition==='administrator'?'Lifetime access through your administrator account.'
       : lifetime?'Lifetime access granted by the Draftopus administrator.':'Access granted by the Draftopus administrator.'
     : status==='none'?'Contact the Draftopus administrator for membership support.'

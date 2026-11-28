@@ -70,7 +70,7 @@ export function AutoLinkReview() {
         const outcome=await persisted;
         if(!outcome.ok)throw outcome.error;
         const latest=useKachamak.getState(),sameNote=latest.activeNovelId===projectId&&latest.selectedNodeId===noteId;
-        if(!disposed&&attempt===manualAttempt.current&&!found)toast.success(unavailable?`Saved. Removed ${unavailable} unavailable links; their text is unchanged.`:reviewed&&sameNote?'Saved. No new note links to review.':'Saved to your account.',{id:SAVE_TOAST});
+        if(!disposed&&attempt===manualAttempt.current&&!found)toast.success(unavailable?`Saved. Removed ${unavailable} unavailable links; their text is unchanged.`:reviewed&&sameNote?'Saved. No new note links to review.':'Project saved.',{id:SAVE_TOAST});
       }catch(error){if(!disposed&&attempt===manualAttempt.current)toast.error(error instanceof Error?error.message:String(error),{id:SAVE_TOAST});}
       finally{if(preparing.current===attempt)preparing.current=null;if(!disposed&&attempt===manualAttempt.current)manualContext.current=null;}
     };
@@ -115,7 +115,7 @@ export function AutoLinkReview() {
       // an earlier request is in flight; network latency must not lock the review.
       const attempt=++saveAttempt.current;
       void saveWebLibrary().then(()=>{
-        if(attempt===saveAttempt.current&&!sessionRef.current&&useKachamak.getState().activeNovelId===session.projectId)toast.success('Link choices saved to your account.');
+        if(attempt===saveAttempt.current&&!sessionRef.current&&useKachamak.getState().activeNovelId===session.projectId)toast.success('Link choices saved.');
       }).catch(error=>{
         if(attempt===saveAttempt.current)toast.error((error instanceof Error?error.message:String(error))+' Your link choices remain in this window. Retry Save.');
       });

@@ -67,7 +67,7 @@ export function Dashboard() {
             try {
               await createWebProject(title, newAuthor.trim(), selectedCollection);
               setCreateOpen(false);
-              toast.success("Project saved to your account.");
+              toast.success("Project saved.");
             } catch (error) { toast.error(String(error)); }
             finally { setCreating(false); }
           }}>

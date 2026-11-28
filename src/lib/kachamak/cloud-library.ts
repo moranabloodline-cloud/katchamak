@@ -21,12 +21,14 @@ import { draftStorage, lockLocalRecovery, recoveryStorageError, useLocalRecovery
 import {runWorkspaceAction,setHistoryOwner,historyStoreChanged,flushBookHistories,discardBookHistory} from './workspace-history';
 import { cloneWorkspaceTab } from './clone-workspace-tab';
 import { cloneLayout, withExistingTexts } from './clone-text-recovery';
+import {deviceLibrary, deviceRevision, initializeDevice, saveDevice, deviceFiles, storeDeviceFiles, syncJobs, updateJob, enableSync, disableSync, acceptRemote, LocalConflict, type DeviceFile} from './device-library';
+import {cloudStatus, projectHistory, restoreProject, drainSync, deleteCloudCopy} from './project-sync';
 
 type Navigation = Pick<ReturnType<typeof useKachamak.getState>, 'activeNovelId' | 'activeTab' | 'selectedNodeId' | 'paneAId' | 'paneBId' | 'activePane'> & {activeHomePageId?: string};
 type LibraryLocation = { selectedCollection: string | null; expanded: string[] };
 type LibraryContent = { novels: Novel[]; collections: Collection[]; editorAppearance?: EditorAppearance };
 type Snapshot = LibraryContent & { view?: ViewMode; navigation?: Navigation; location?: LibraryLocation };
-export const useWebLibrary = create<{ email: string; ready: boolean; busy: boolean; pending: boolean; retrying: boolean; error: string | null; conflict: boolean }>(() => ({ email: '', ready: false, busy: false, pending: false, retrying: false, error: null, conflict: false }));
+export const useWebLibrary = create<{ email: string; onDevice:boolean; ready: boolean; busy: boolean; pending: boolean; retrying: boolean; error: string | null; conflict: boolean }>(() => ({ email: '', onDevice:false, ready: false, busy: false, pending: false, retrying: false, error: null, conflict: false }));
 let revision = 0, saved = '', applying = false, subscribed = false;
 let initializing: Promise<void> | null = null, running: Promise<void> | null = null, refreshing: Promise<void> | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -36,6 +38,9 @@ type WriteReceipt = { payload: string } | { writeId: string };
 type PendingWrite = WriteReceipt & { value: string; draft: LocalDraft | null };
 let unconfirmedWrite: PendingWrite | null = null;
 let accountId='';
+let deviceMode=false,hasSyncJobs=false,lastSessionCheck=0;
+let cloudRetryAt=0,cloudRetryDelay=1500;
+let syncing:Promise<void>|undefined;
 let gzipLibrarySave = false;
 let notePatchEnabled = false, exactServerBaseline = false;
 let accountEpoch = 0, writerId = crypto.randomUUID();
@@ -80,7 +85,7 @@ function snapshotWithNavigation(value: string) {
 }
 // Check a whole upload before changing the book, including the other books in its cloud save.
 export function checkGalleryUploadSize(entries:import('./gallery').GalleryEntry[],replaced?:import('./gallery').GalleryEntry) {
-  if (!isWebSession()) return;
+  if (!isWebSession() || deviceMode) return;
   const bytes = new Blob([snapshotWithNavigation(snapshot()),JSON.stringify(entries)]).size-(replaced?new Blob([JSON.stringify(replaced)]).size:0);
   if (bytes + 128 > 20 * 1024 * 1024) throw new Error('These images would exceed the 20 MB library save limit. Choose fewer or smaller images.');
 }
@@ -211,7 +216,7 @@ class UnsupportedLibraryEncodingError extends Error {}
 class UnsupportedNotePatchError extends Error {}
 const GZIP_LIBRARY_TYPE = 'application/vnd.katchamak.snapshot+gzip';
 const NOTE_PATCH_TYPE = 'application/vnd.katchamak.notes+json';
-async function api(path: string, init?: RequestInit) {
+async function serverApi(path: string, init?: RequestInit) {
   const epoch = accountEpoch;
   const headers=new Headers(init?.headers);
   if(path.startsWith('/api/library')&&accountId)headers.set('X-Katchamak-Account',accountId);
@@ -242,6 +247,27 @@ async function api(path: string, init?: RequestInit) {
     throw new Error(message);
   }
   return data;
+}
+async function api(path:string,init?:RequestInit) {
+  if (!deviceMode || path.split('?')[0]!=='/api/library') return serverApi(path,init);
+  const owner=accountId,epoch=accountEpoch;
+  if (!owner || useLocalRecovery.getState().owner!==owner)throw new Error('Sign in again to access this device library.');
+  if(!init?.method || init.method==='GET'){
+    const known=new URLSearchParams(path.split('?')[1]).get('revision');
+    const rev=known===null?undefined:await deviceRevision(owner);
+    if(rev!==undefined&&known===String(rev)&&epoch===accountEpoch)return {revision:rev,unchanged:true};
+    const data=await deviceLibrary(owner);
+    if(epoch!==accountEpoch || !data)throw new Error('The device library could not be opened.');
+    return data;
+  }
+  const input=JSON.parse(String(init.body));
+  try {
+    const next=await saveDevice(owner,input.revision,input.snapshot);
+    return {revision:next.revision};
+  } catch(error) {
+    if(error instanceof LocalConflict)throw new LibraryConflictError(error.message);
+    throw new Error('Could not save on this device. Keep the window open and export a backup. '+(error instanceof Error?error.message:''));
+  }
 }
 async function writeLibrarySnapshot(value: string, baseRevision: number) {
   if (gzipLibrarySave && value.length >= 256 * 1024 && typeof CompressionStream !== 'undefined') {
@@ -366,11 +392,15 @@ export async function initializeWebLibrary() {
     }
     if (accountId !== account.id) { writerId = crypto.randomUUID(); activeDraft = null; }
     accountId=account.id;
-    gzipLibrarySave = account.librarySaveEncoding === 'gzip';
-    notePatchEnabled = account.libraryNotePatch === 1;
+    deviceMode=account.libraryPersistence==='local';
+    if(deviceMode && account.license?.active!==true){lockAccount();throw new Error('An active Draftopus license is required for this device library.');}
+    hasSyncJobs=false;
+    lastSessionCheck=Date.now();
+    gzipLibrarySave = !deviceMode && account.librarySaveEncoding === 'gzip';
+    notePatchEnabled = !deviceMode && account.libraryNotePatch === 1;
     useLocalRecovery.setState({ owner: account.id, drafts: [], error: null });
     await loadLocalDrafts();
-    useWebLibrary.setState({ email: account.email });
+    useWebLibrary.setState({ email: account.email, onDevice:deviceMode });
     useAccountPreferences.setState({displayName: account.displayName, photo: account.avatar || null});
     useAppearancePreferences.setState({theme: account.preferences?.lightTheme?'light':'dark',interfaceSize:account.preferences?.smallInterface?'small':account.preferences?.largeInterface?'large':'normal'});
     useKachamak.setState({ defaultAuthor: account.displayName || '' });
@@ -382,7 +412,16 @@ export async function initializeWebLibrary() {
       useWebLibrary.setState({ready:true,busy:false,conflict:true,error:'Unsaved changes were kept after sign-in. Choose Retry save to save them, or export backups.'});
       return;
     }
-    const confirmed = await openLibraryWithDemo();
+    let confirmed:LibraryResponse;
+    if(deviceMode) {
+      const existing=await deviceLibrary(accountId);
+      if(existing)confirmed=existing;
+      else{
+        const previous=await serverApi('/api/library');
+        if(!validCloudLibrary(previous.snapshot))throw new Error('Your previous library could not be verified. Retry to open it on this device.');
+        confirmed=await initializeDevice(accountId,previous.snapshot);
+      }
+    } else confirmed=await openLibraryWithDemo();
     if (!subscribed) {
       subscribed = true;
       const changed = () => {
@@ -407,6 +446,10 @@ export async function initializeWebLibrary() {
     }
     setHistoryOwner(account.id);
     apply(confirmed);
+    const owner=accountId;
+    if(typeof indexedDB!=='undefined')void syncJobs(owner).then(jobs=>{
+      if(owner===accountId){hasSyncJobs=jobs.some(j=>j.enabled);if(hasSyncJobs)void runProjectSync();}
+    }).catch(()=>{});
     writeWorkspaceRoute();
     if (confirmed.demoUnavailable) toast.info(confirmed.demoUnavailable);
     if (useLocalRecovery.getState().drafts.some(d => d.retryClone)) await loadLocalDrafts(confirmed);
@@ -490,11 +533,13 @@ export async function flushWebLibrary() {
         await reconcileRevision();continue;
       }
       revision = data.revision; saved = value;
+      if(!deviceMode&&hasSyncJobs)await mirrorLegacySyncProjects(accountId,JSON.parse(value).novels);
       exactServerBaseline = true;
       await removeAcknowledgedDraft(checkpoint, value);
     }
     retryDelay = 1000;
     useWebLibrary.setState({ busy: false, pending: false, retrying: false, error: null });
+    if(hasSyncJobs)void runProjectSync();
   })().catch(error => {
     fail(error);
     const state = useWebLibrary.getState();
@@ -589,7 +634,9 @@ export async function refreshWebLibrary() {
   if (refreshing) return refreshing;
   if (running) return;
   if (!useWebLibrary.getState().ready) { if (useLocalRecovery.getState().owner) await verifyRecoveryOwner(); return; }
-  if (useWebLibrary.getState().pending || useWebLibrary.getState().error) { await verifyRecoveryOwner(); return; }
+  if(deviceMode && Date.now()-lastSessionCheck>30000){lastSessionCheck=Date.now();await verifyRecoveryOwner();}
+  if(hasSyncJobs)void runProjectSync();
+  if (useWebLibrary.getState().pending || useWebLibrary.getState().error) { await verifyRecoveryOwner(true); return; }
   const before = snapshot();
   const controller = new AbortController(); refreshController = controller;
   refreshing = (async () => {
@@ -600,13 +647,18 @@ export async function refreshWebLibrary() {
   })().catch(error => { if (!controller.signal.aborted && !(error instanceof TemporaryCloudError)) lockAccount(); throw error; }).finally(() => { refreshing = null; refreshController = null; });
   return refreshing;
 }
-async function verifyRecoveryOwner() {
+async function verifyRecoveryOwner(openWindow=false) {
   const owner = useLocalRecovery.getState().owner;
   if (!owner || owner !== accountId) throw new Error('Sign in again to access local recovery.');
+  if((openWindow||deviceMode) && useWebLibrary.getState().ready && typeof navigator!=='undefined' && navigator.onLine===false)return owner;
   let account;
   try { account = await api('/api/account'); }
-  catch (error) { if (!(error instanceof TemporaryCloudError)) lockAccount(); throw error; } // No offline unlock from a remembered identity.
+  catch (error) {
+    if (error instanceof TemporaryCloudError && (openWindow||deviceMode) && useWebLibrary.getState().ready) return owner;
+    lockAccount(); throw error;
+  } // Only a window that previously verified this account can keep working offline.
   if (account.id !== owner) { lockAccount(); throw new Error('Your signed-in account changed. Sign in again to access local recovery.'); }
+  if(deviceMode && account.license?.active!==true){lockAccount();throw new Error('An active application license is required. Sign in to your Draftopus account.');}
   return owner;
 }
 async function selectedDraft(summary: DraftSummary) {
@@ -622,7 +674,7 @@ function readDraft(draft: LocalDraft): Snapshot {
   return value;
 }
 export async function exportPendingBackups() {
-  await verifyRecoveryOwner();
+  await verifyRecoveryOwner(true);
   for (const novel of useKachamak.getState().novels) exportNovelJson(novel);
 }
 export async function exportLocalDraft(summary: DraftSummary) {
@@ -756,19 +808,165 @@ export async function importWebProject(file: string | Blob, collectionId: string
   addNovel(migrateBookArtwork(novel), collectionId); await flushWebLibrary();
 }
 function filesPath(id: string | null) { if (!id) throw new Error('Open a project first.'); return '/api/library/files/' + encodeURIComponent(id); }
+function signedOwner() {
+  if(!accountId||!useWebLibrary.getState().ready||useLocalRecovery.getState().owner!==accountId)throw new Error('Sign in again to access your projects.');
+  return accountId;
+}
+function sameOwner(owner:string) { if(signedOwner()!==owner)throw new Error('Your signed-in account changed.'); }
+async function copyLegacyFiles(owner:string,id:string) {
+  const path=filesPath(id);
+  const {files}=await serverApi(path);
+  const cached=await deviceFiles(owner,id),additions:DeviceFile[]=[];
+  for(const item of files){
+    if(cached.some(f=>f.id===item.id&&f.blob.size===item.size))continue;
+    sameOwner(owner);
+    const r=await fetch(path+'/'+encodeURIComponent(item.id),{credentials:'same-origin',cache:'no-store',headers:{'X-Katchamak-Account':owner},signal:AbortSignal.timeout(60000)});
+    if(!r.ok)throw new Error('An existing project attachment could not be copied to this device. Retry while online.');
+    const blob=await r.blob();
+    if(blob.size!==item.size)throw new Error('An existing attachment was incomplete. Retry while online.');
+    additions.push({id:item.id,name:item.name,blob});
+  }
+  sameOwner(owner);
+  if(deviceMode||additions.length)await storeDeviceFiles(owner,id,additions,deviceMode);
+}
+async function ensureFiles(owner:string,id:string){
+  if(!deviceMode || (await deviceLibrary(owner))?.legacyFiles.includes(id))await copyLegacyFiles(owner,id);
+}
 export async function projectAttachments(projectId = useKachamak.getState().activeNovelId): Promise<{ id: string; name: string; size: number }[]> {
+  if(deviceMode && projectId) {
+    const owner=signedOwner();await ensureFiles(owner,projectId);sameOwner(owner);
+    return (await deviceFiles(owner,projectId)).map(f=>({id:f.id,name:f.name,size:f.blob.size}));
+  }
   return (await api(filesPath(projectId))).files;
 }
 export async function addProjectAttachment(file: File, projectId = useKachamak.getState().activeNovelId) {
   const path = filesPath(projectId), epoch = accountEpoch;
   await flushWebLibrary();
   if (epoch !== accountEpoch || !useWebLibrary.getState().ready) throw new Error('Sign in again before adding a file.');
+  if(deviceMode && projectId){
+    const owner=signedOwner();await storeDeviceFiles(owner,projectId,[{id:crypto.randomUUID(),name:file.name,blob:file}]);
+    if(hasSyncJobs)void runProjectSync();return;
+  }
   const data = new FormData();
   data.set('file', file);
   await api(path, { method: 'POST', body: data });
+  if(projectId&&hasSyncJobs&&(await syncJobs(accountId)).some(j=>j.enabled&&j.projectId===projectId)){
+    const owner=signedOwner();await copyLegacyFiles(owner,projectId);
+    const novel=useKachamak.getState().novels.find(n=>n.id===projectId);
+    if(novel){await enableSync(owner,novel);void runProjectSync(true);}
+  }
 }
 export function attachmentUrl(id: string, projectId = useKachamak.getState().activeNovelId) {
   return filesPath(projectId) + '/' + encodeURIComponent(id);
+}
+export async function downloadAttachment(id:string,name:string,projectId:string){
+  if(!deviceMode){const a=document.createElement('a');a.href=attachmentUrl(id,projectId);a.download=name;a.click();return;}
+  const owner=signedOwner(),file=(await deviceFiles(owner,projectId)).find(f=>f.id===id);
+  if(!file)throw new Error('This attachment is unavailable on this device.');
+  const url=URL.createObjectURL(file.blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function mirrorLegacySyncProjects(owner:string,novels:Novel[]) {
+  for(const job of await syncJobs(owner)){
+    if(!job.enabled)continue;
+    const novel=novels.find(n=>n.id===job.projectId);
+    if(!novel){await disableSync(owner,job.projectId);continue;}
+    const hash=await fingerprint(JSON.stringify(novel));
+    if(hash===job.localFingerprint)continue;
+    await updateJob(owner,novel.id,j=>j?.enabled?{...j,novel,title:novel.title,writeId:crypto.randomUUID(),localFingerprint:hash}:j);
+  }
+}
+export async function projectCloudView(){
+  const owner=signedOwner(),jobs=await syncJobs(owner);
+  try{const status=await cloudStatus(owner);sameOwner(owner);return {status,jobs,error:null};}
+  catch(error){sameOwner(owner);return {status:null,jobs,error:error instanceof Error?error.message:'Cloud status unavailable.'};}
+}
+export async function selectCloudProject(id:string,enable:boolean){
+  const owner=signedOwner();
+  if(enable){
+    const status=await cloudStatus(owner);if(!status.canWrite)throw new Error('An active Draftopus Cloud subscription is required to synchronize.');
+    await flushWebLibrary();await ensureFiles(owner,id);sameOwner(owner);
+    const novel=useKachamak.getState().novels.find(n=>n.id===id);if(!novel)throw new Error('Open an existing local project.');
+    const tombstone=status.projects.find(p=>p.projectId===id&&p.deleted);
+    await enableSync(owner,novel,tombstone?.revision,deviceMode?undefined:await fingerprint(JSON.stringify(novel)));
+    hasSyncJobs=true;await runProjectSync(true);
+  }else{await disableSync(owner,id);hasSyncJobs=(await syncJobs(owner)).some(j=>j.enabled);}
+}
+export async function runProjectSync(force=false):Promise<void>{
+  if(syncing)return syncing;
+  if(!hasSyncJobs||(!force&&Date.now()<cloudRetryAt)||!useWebLibrary.getState().ready)return;
+  const owner=signedOwner();
+  syncing=(async()=>{
+    if(!deviceMode){
+      // Include attachments newly added through another window of the existing library.
+      for(const j of await syncJobs(owner))if(j.enabled&&j.writeId&&!j.paused&&!j.inFlight) {
+        try{await copyLegacyFiles(owner,j.projectId);}
+        catch(e){
+          await updateJob(owner,j.projectId,job=>job&&{...job,error:'Could not read all project files. '+(e instanceof Error?e.message:'Retry when online.')});
+          throw e;
+        }
+      }
+    }
+    await drainSync(owner);
+    const jobs=(await syncJobs(owner)).filter(j=>j.enabled);sameOwner(owner);
+    const transient=jobs.some(j=>j.error&&!j.paused);
+    cloudRetryDelay=transient?Math.min(120000,cloudRetryDelay*2):1500;
+    cloudRetryAt=Date.now()+(jobs.some(j=>j.writeId&&!j.paused)?cloudRetryDelay:30000);
+    if(!deviceMode || jobs.every(j=>j.writeId) || useWebLibrary.getState().pending)return;
+    const status=await cloudStatus(owner);
+    for(const job of jobs){
+      const head=status.projects.find(p=>p.projectId===job.projectId);
+      if(!head || job.writeId || head.revision<=job.revision || useWebLibrary.getState().pending)continue;
+      if(head.deleted){await disableSync(owner,job.projectId);continue;}
+      const localRev=revision, before=snapshot();
+      let restored:Awaited<ReturnType<typeof restoreProject>>;
+      try{restored=await restoreProject(owner,job.projectId,head.revision);}
+      catch(e){
+        await updateJob(owner,job.projectId,j=>j&&!j.writeId&&j.revision===job.revision?{...j,error:'Could not download the newer revision. '+(e instanceof Error?e.message:'Retry when online.')}:j);
+        throw e;
+      }
+      sameOwner(owner);if(snapshot()!==before || useWebLibrary.getState().pending)continue;
+      const updated=await acceptRemote(owner,job.projectId,localRev,job.revision,head.revision,head.updatedAt,restored.novel,restored.files);
+      if(updated && snapshot()===before && !useWebLibrary.getState().pending){sameOwner(owner);apply(updated);}
+    }
+  })().catch(()=>{cloudRetryDelay=Math.min(120000,cloudRetryDelay*2);cloudRetryAt=Date.now()+cloudRetryDelay;}).finally(()=>{syncing=undefined;});
+  return syncing;
+}
+export function readCloudHistory(id:string){return projectHistory(signedOwner(),id);}
+export async function removeCloudVersionHistory(id:string,head:number){
+  const owner=signedOwner();await disableSync(owner,id);await deleteCloudCopy(owner,id,head);
+}
+export async function restoreCloudCopy(id:string,rev:number,asOriginal=false){
+  const owner=signedOwner(),restored=await restoreProject(owner,id,rev);
+  await flushWebLibrary();sameOwner(owner);
+  const existing=useKachamak.getState().novels.some(n=>n.id===id);
+  const sameId=asOriginal && !existing && deviceMode;
+  const novel:Novel={...restored.novel,id:sameId?id:crypto.randomUUID(),title:sameId?restored.novel.title:restored.novel.title+' (Recovered)'};
+  if(deviceMode){
+    const before=snapshot();
+    const next=await saveDevice(owner,revision,{...JSON.parse(before),novels:[...useKachamak.getState().novels,novel]}, {projectId:novel.id,files:restored.files});
+    if(sameId)await updateJob(owner,id,()=>({owner,projectId:id,title:novel.title,revision:rev,updatedAt:restored.updatedAt,enabled:true,writeId:null,novel:null,error:null,paused:false}));
+    sameOwner(owner);if(snapshot()!==before)throw new Error('A recovered copy was saved on this device while the editor changed. Export open edits before reloading.');
+    apply(next);
+    if(sameId)hasSyncJobs=true;
+  } else {
+    addNovel(novel,null);await flushWebLibrary();
+    for(const file of restored.files){sameOwner(owner);await addProjectAttachment(new File([file.blob],file.name),novel.id);}
+  }
+  return novel.id;
+}
+export async function keepBothCloudVersions(id:string){
+  const owner=signedOwner();
+  if(!deviceMode)throw new Error('Restore the Cloud version as a separate project in this library.');
+  await flushWebLibrary();await ensureFiles(owner,id);
+  const job=(await syncJobs(owner)).find(j=>j.projectId===id),head=(await cloudStatus(owner)).projects.find(p=>p.projectId===id&&!p.deleted);
+  if(!job?.paused||!job.writeId||!head||head.revision<=job.revision)throw new Error('Refresh the Cloud status and choose the current conflict.');
+  const before=snapshot(),base=revision,restored=await restoreProject(owner,id,head.revision);
+  sameOwner(owner);if(snapshot()!==before)throw new Error('The editor changed during recovery. Save and retry.');
+  const next=await acceptRemote(owner,id,base,job.revision,head.revision,head.updatedAt,restored.novel,restored.files,crypto.randomUUID());
+  if(!next)throw new Error('Another window changed this project. Refresh the library and retry.');
+  sameOwner(owner);
+  if(snapshot()===before)apply(next);
+  else throw new Error('Both versions were saved while the editor changed. Export open edits before reloading.');
 }
 registerFolderStorage(() => useWebLibrary.getState().ready && !useWebLibrary.getState().error && !useWebLibrary.getState().pending && snapshot() === saved, flushWebLibrary);
 

@@ -6,12 +6,6 @@ const lifetimePrice = 2000;
 const transactionIdPattern = /^txn_[a-z0-9]{26}$/;
 const priceIdPattern = /^pri_[a-z0-9]{26}$/;
 const productIdPattern = /^pro_[a-z0-9]{26}$/;
-const reservationAge = 30 * 60 * 1000;
-const offerInventory = `SELECT
-  (SELECT COUNT(*) FROM membership_purchases WHERE edition='founder') AS sold,
-  (SELECT COUNT(*) FROM paddle_checkouts c WHERE edition='founder'
-    AND NOT EXISTS (SELECT 1 FROM membership_purchases p WHERE p.account_id=c.account_id)) AS held`;
-
 export function paddleConfig(env) {
   if (env.PADDLE_BILLING_ENABLED !== '1' || !env.PADDLE_API_KEY || !env.PADDLE_CLIENT_TOKEN?.startsWith('live_')) return null;
   const config = { key:env.PADDLE_API_KEY, token:env.PADDLE_CLIENT_TOKEN };
@@ -61,14 +55,6 @@ function lifetimeTotalsMatch(totals) {
     Number(totals.grand_total) === subtotal + tax;
 }
 
-function lifetimeItem(product) {
-  return { quantity:1, price:{
-    product_id:product, name:'Draftopus lifetime license', description:'One-time lifetime license for Draftopus',
-    billing_cycle:null, trial_period:null, tax_mode:'external', unit_price:{amount:String(lifetimePrice),currency_code:'EUR'},
-    quantity:{minimum:1,maximum:1},
-  }};
-}
-
 async function confirmPaddleCheckout(q, row, transaction) {
   if(transaction.id!==row.transaction_id || !transactionMatchesCheckout(row, transaction) ||
       productIdPattern.test(row.price_id) && !lifetimeTotalsMatch(transaction.details?.totals)) {
@@ -114,6 +100,7 @@ async function reconcilePaddleCheckout(q, config, row, cancel=false) {
 }
 
 export async function paddleBilling({request,env,q,account,active,admin,now,readMembershipPurchase,json,body}) {
+  if (env.PADDLE_ENVIRONMENT==='sandbox') return json({state:'unavailable'});
   const action=new URL(request.url).searchParams.get('action');
   if(request.method==='GET'&&action==='invoice') {
     if(!env.PADDLE_API_KEY)return json({error:'Paddle invoices are temporarily unavailable.'},503);
@@ -143,67 +130,5 @@ export async function paddleBilling({request,env,q,account,active,admin,now,read
     return json(state==='pending'?checkoutState(row,config):{state});
   }
   if(row?.transaction_id)return json(checkoutState(row,config));
-  if(row) {
-    // A transaction cannot be opened before its ID is committed and returned.
-    if(now-row.created_at<reservationAge||request.method!=='POST')return json({state:'preparing'});
-    await q('DELETE FROM paddle_checkouts WHERE id=? AND transaction_id IS NULL',row.id).run();
-  }
-  if(request.method==='POST'&&body.action==='start'){
-    if (config.product ? body.edition !== 'lifetime' : !['founder','standard'].includes(body.edition)) {
-      return json({error:'Choose the available offer.'},400);
-    }
-    if (!config.product) {
-      await q('DELETE FROM paddle_checkouts WHERE transaction_id IS NULL AND created_at<=?',now-reservationAge).run();
-      // Check the provider before freeing an expired checkout that could have paid.
-      const stale=await q("SELECT * FROM paddle_checkouts WHERE edition='founder' AND transaction_id IS NOT NULL AND created_at<=? ORDER BY created_at LIMIT 1",now-reservationAge).first();
-      if(stale)await reconcilePaddleCheckout(q,config,stale,true);
-    }
-    const id=crypto.randomUUID();
-    // Existing rows store a catalog price ID. A one-time lifetime checkout
-    // stores its product ID in the same column and uses the standard ledger edition.
-    const reservation = config.product
-      ? q(`INSERT INTO paddle_checkouts (id,account_id,edition,price_id,created_at)
-        SELECT ?,?,'standard',?,? WHERE NOT EXISTS (SELECT 1 FROM membership_purchases WHERE account_id=?)
-        ON CONFLICT(account_id) DO NOTHING`,id,account,config.product,now,account)
-      : q(`INSERT INTO paddle_checkouts (id,account_id,edition,price_id,created_at)
-        SELECT ?,?,CASE WHEN sold>=500 THEN 'standard' ELSE 'founder' END,?,?
-        FROM (${offerInventory}) WHERE
-        ((?='standard' AND sold>=500) OR (?='founder' AND sold+held<500))
-        AND NOT EXISTS (SELECT 1 FROM membership_purchases WHERE account_id=?)
-        ON CONFLICT(account_id) DO NOTHING`,id,account,config[body.edition],now,body.edition,body.edition,account);
-    const result=await reservation.run();
-    row=await readCheckout();
-    if(result.meta.changes===1&&row?.id===id){
-      let transaction;
-      try {
-        const lifetime=productIdPattern.test(row.price_id);
-        if (!lifetime) {
-          const price=await paddle(config,'/prices/'+row.price_id);
-          if(price.id!==row.price_id||price.status!=='active'||price.billing_cycle!==null||
-             price.unit_price?.currency_code!=='EUR'||price.unit_price?.amount!==String(row.edition==='founder'?founderPrice:standardPrice)) {
-            throw new Error('The Paddle price does not match this edition.');
-          }
-        }
-        transaction=await paddle(config,'/transactions','POST',{
-          items:[lifetime?lifetimeItem(row.price_id):{price_id:row.price_id,quantity:1}], collection_mode:'automatic', currency_code:'EUR',
-          custom_data:{draftopus_checkout:id},
-        });
-        if(!transactionIdPattern.test(transaction.id)||(lifetime&&!transactionMatchesCheckout(row,transaction))) {
-          throw new Error('Paddle did not create the expected checkout.');
-        }
-        const saved=await q('UPDATE paddle_checkouts SET transaction_id=? WHERE id=? AND transaction_id IS NULL',transaction.id,id).run();
-        if(saved.meta.changes!==1)throw new Error('The checkout reservation is no longer active.');
-      } catch(error){
-        await q('DELETE FROM paddle_checkouts WHERE id=? AND transaction_id IS NULL',id).run();
-        throw error;
-      }
-      return json(checkoutState({...row,transaction_id:transaction.id},config));
-    }
-    if(row)return json(checkoutState(row,config));
-  } else if(request.method!=='GET')return json({error:'Invalid checkout action.'},400);
-  if (config.product) return json({state:'offer',edition:'lifetime',amountMinor:lifetimePrice});
-  const {sold,held}=await q(offerInventory).first();
-  const edition=sold>=500?'standard':'founder';
-  if(edition==='founder'&&sold+held>=500)return json({state:'reserved'});
-  return json({state:'offer',edition,amountMinor:edition==='founder'?founderPrice:standardPrice});
+  return json({state:'unavailable'});
 }

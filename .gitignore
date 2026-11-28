@@ -71,6 +71,7 @@ backups/
 .git-credentials
 
 /.tools/
+/supabase/.temp/
 /src-tauri/icons/android/
 /src-tauri/icons/ios/
 

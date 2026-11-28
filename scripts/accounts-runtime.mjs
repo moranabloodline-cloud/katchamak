@@ -1,6 +1,7 @@
 import { measuredQuery, measuredBatch } from './request-trace.mjs';
 import membershipMigration from '../drizzle/0006_membership_purchases.sql' with { type: 'text' };
-import {paddleBilling, paddleConfig} from './paddle-billing.mjs';
+import {paddleBilling} from './paddle-billing.mjs';
+import {commerceAvailable, commerceBilling, readCloudEntitlement, readCommerceLifetime} from './paddle-commerce.mjs';
 const accountJson = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' } });
 export async function accountApi(request, env, measure, principal) {
   const url = new URL(request.url);
@@ -38,22 +39,40 @@ export async function accountApi(request, env, measure, principal) {
       return readPurchase();
     }
   };
+  const legacyGrant = principal && !principal.independent && !license && !user.license_plan &&
+    Boolean(env.DRAFTOPUS_LEGACY_EMAILS) && user.status==='active';
+  const hasHistoricalPurchase = p => p?.status==='paid' && /^paddle:txn_[a-z0-9]+$/i.test(p.payment_ref) && Boolean(p.license_id);
   if (route === '/api/account/billing') {
-    return paddleBilling({request,env,q,account:id,active,admin,now,readMembershipPurchase,json:accountJson,body});
+    const oldPurchase=await readMembershipPurchase();
+    const newPurchase=await readCommerceLifetime(db,id,env,request);
+    const hasAccess=Boolean(admin||active||legacyGrant||hasHistoricalPurchase(oldPurchase)||newPurchase&&newPurchase.amount_minor>newPurchase.adjusted_minor);
+    const oldOrder=env.PADDLE_ENVIRONMENT==='live' && !oldPurchase && url.searchParams.get('offer')!=='cloud' &&
+      await q('SELECT transaction_id FROM paddle_checkouts WHERE account_id=?',id).first();
+    if(env.PADDLE_ENVIRONMENT && !oldOrder?.transaction_id && !(url.searchParams.get('action')==='invoice' && !newPurchase)){
+      const result=await commerceBilling({request,env,account:id,email,hasAccess,body});
+      if(result)return result;
+    }
+    return paddleBilling({request,env,q,account:id,active:active||legacyGrant,admin,now,readMembershipPurchase,json:accountJson,body});
   }
   if (route === '/api/account' && method === 'GET') {
-    const identityPurchase = principal?.independent ? await readMembershipPurchase() : undefined;
-    const paidLifetime = identityPurchase?.status === 'paid' && /^paddle:txn_[a-z0-9]+$/i.test(identityPurchase.payment_ref) && Boolean(identityPurchase.license_id);
+    const identityPurchase = await readMembershipPurchase();
+    const newPurchase=await readCommerceLifetime(db,id,env,request);
+    const paidLifetime = hasHistoricalPurchase(identityPurchase) || newPurchase && newPurchase.amount_minor>newPurchase.adjusted_minor;
     const effectiveLicense = admin || paidLifetime ? { plan: 'lifetime', active: true } : license ? { ...license, active } : { plan: 'none', active: false };
-    const account = { id, email, role: admin ? 'admin' : 'member', displayName: user.display_name, avatar: user.avatar, preferences: JSON.parse(user.preferences), librarySaveEncoding: 'gzip', libraryNotePatch: 1, license: effectiveLicense, ...(principal?.independent ? { signOutUrl: '/auth/logout' } : {}) };
+    const account = { id, email, role: admin ? 'admin' : 'member', displayName: user.display_name, avatar: user.avatar, preferences: JSON.parse(user.preferences), librarySaveEncoding: 'gzip', libraryNotePatch: 1, libraryPersistence:principal?.independent?'local':'legacy', applicationAccess: Boolean(effectiveLicense.active || legacyGrant), license: effectiveLicense, ...(principal?.independent ? { signOutUrl: '/auth/logout' } : {}) };
     if (url.searchParams.get('include') === 'membership') {
       // Existing grants are projected directly into the new model. A pending
       // invite stays attached to its original email until its first sign-in.
-      const purchase = identityPurchase === undefined ? await readMembershipPurchase() : identityPurchase;
-      const billingAvailable=!!paddleConfig(env);
+      const purchase = identityPurchase;
+      const billingAvailable=commerceAvailable(env,'lifetime',request);
+      const cloud=await readCloudEntitlement(db,id,env,now,request);
+      const cloudPurchaseAvailable=account.applicationAccess && !cloud.active && !['active','past_due','paused'].includes(cloud.status) && commerceAvailable(env,'cloud',request);
       const state = license?.plan === 'none' ? 'revoked' : active ? 'active' : license ? 'expired' : 'none';
       const paddlePurchase = purchase?.payment_ref.startsWith('paddle:');
-      const membership = purchase && (paddlePurchase || purchase.status === 'refunded' || license?.plan === 'lifetime')
+      const membership = newPurchase && (newPurchase.amount_minor>newPurchase.adjusted_minor || !effectiveLicense.active)
+        ? { edition:'lifetime',status:newPurchase.amount_minor>newPurchase.adjusted_minor?'active':'refunded',plan:'lifetime',expiresAt:null,founderNumber:null,
+          purchase:{date:newPurchase.paid_at,amountMinor:newPurchase.amount_minor,currency:newPurchase.currency,licenseId:newPurchase.purchase_id},invoiceAvailable:true }
+        : purchase && (paddlePurchase || purchase.status === 'refunded' || license?.plan === 'lifetime')
         ? {
           edition: purchase.edition, status: purchase.status === 'refunded' ? 'refunded' : paddlePurchase ? 'active' : state,
           plan: 'lifetime', expiresAt: paddlePurchase ? null : license?.expires_at ?? null, founderNumber: purchase.founder_number,
@@ -62,8 +81,8 @@ export async function accountApi(request, env, measure, principal) {
         }
         : admin
           ? { edition: 'administrator', status: 'active', plan: 'lifetime', expiresAt: null }
-          : { edition: license ? 'manual' : 'none', status: state, plan: license?.plan ?? 'none', expiresAt: license?.expires_at ?? null };
-      return accountJson({ membership, billingAvailable });
+          : { edition: license || legacyGrant ? 'manual' : 'none', status: legacyGrant?'active':state, plan: license?.plan ?? (legacyGrant?'granted':'none'), expiresAt: license?.expires_at ?? null };
+      return accountJson({ membership, billingAvailable, cloud, cloudPurchaseAvailable });
     }
     return accountJson(account);
   }
@@ -94,7 +113,18 @@ export async function accountApi(request, env, measure, principal) {
     if(imported.size)await q("INSERT INTO account_access (email,display_name,status,source,created_at,updated_at,updated_by) SELECT json_extract(value,'$.email'),json_extract(value,'$.name'),'active','sites',?,?,? FROM json_each(?) WHERE 1 ON CONFLICT(email) DO UPDATE SET display_name=excluded.display_name,source='sites' WHERE account_access.display_name<>excluded.display_name OR account_access.source<>'sites'",now,now,id,JSON.stringify([...imported.values()])).run();
     const search = (url.searchParams.get('search') ?? '').slice(0,100), offset = Math.max(0, Math.min(1000000, Number(url.searchParams.get('offset')) || 0));
     const rows = await q("SELECT * FROM (SELECT a.id,a.email,a.display_name,COALESCE(x.status,a.status) AS status,a.created_at,a.last_seen,l.plan,l.expires_at,COALESCE(x.source,'account') AS source FROM accounts a LEFT JOIN licenses l ON l.email=a.email LEFT JOIN account_access x ON x.email=a.email UNION ALL SELECT NULL AS id,l.email,COALESCE(x.display_name,'') AS display_name,COALESCE(x.status,'pending') AS status,l.updated_at AS created_at,NULL AS last_seen,l.plan,l.expires_at,COALESCE(x.source,'license') AS source FROM licenses l LEFT JOIN account_access x ON x.email=l.email WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.email=l.email) UNION ALL SELECT NULL AS id,x.email,x.display_name,x.status,x.created_at,NULL AS last_seen,NULL AS plan,NULL AS expires_at,x.source FROM account_access x WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.email=x.email) AND NOT EXISTS (SELECT 1 FROM licenses l WHERE l.email=x.email)) WHERE email LIKE ? OR display_name LIKE ? ORDER BY created_at DESC,email,id LIMIT 51 OFFSET ?", '%'+search+'%','%'+search+'%',offset).all();
-    return accountJson({ users: rows.results.slice(0,50).map(u => ({ ...u, role: u.email === env.KATCHAMAK_ADMIN_EMAIL.trim().toLowerCase() ? 'admin' : 'member' })), hasMore: rows.results.length > 50 });
+    const listed=rows.results.slice(0,50), billing=new Map();
+    if(['sandbox','live'].includes(env.PADDLE_ENVIRONMENT)){
+      const items=await q(`SELECT o.account_id,s.status AS cloud_status,s.scheduled_at,s.next_billed_at,
+        EXISTS(SELECT 1 FROM commerce_orders x WHERE x.account_id=o.account_id AND x.environment=o.environment AND x.state='review') AS checkout_review,
+        EXISTS(SELECT 1 FROM commerce_adjustments a JOIN commerce_receipts r ON r.environment=a.environment AND r.transaction_id=a.transaction_id
+          JOIN commerce_orders x ON x.id=r.order_id WHERE x.environment=o.environment AND x.account_id=o.account_id) AS adjustment_history
+        FROM commerce_orders o LEFT JOIN commerce_subscriptions s ON s.order_id=o.id
+        WHERE o.environment=? AND o.account_id IN (SELECT value FROM json_each(?)) ORDER BY (s.status IS NOT NULL),o.created_at`,
+        env.PADDLE_ENVIRONMENT,JSON.stringify(listed.map(u=>u.id).filter(Boolean))).all();
+      for(const item of items.results)billing.set(item.account_id,item);
+    }
+    return accountJson({ users: listed.map(u => ({ ...u, billing:billing.get(u.id)??null, role: u.email === env.KATCHAMAK_ADMIN_EMAIL.trim().toLowerCase() ? 'admin' : 'member' })), hasMore: rows.results.length > 50 });
   }
   if (route === '/api/admin/license' && method === 'POST') {
     const target = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';

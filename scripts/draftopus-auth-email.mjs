@@ -45,9 +45,16 @@ function enrollmentEmail(event, config) {
   const recipient = event?.user?.email;
   const data = event?.email_data;
   if (typeof recipient !== 'string' || recipient.length > 254 || !/^[^\s@<>;,]+@[^\s@<>;,]+\.[^\s@<>;,]+$/.test(recipient) ||
-      data?.email_action_type !== 'signup' || typeof data.token_hash !== 'string' || !/^(?:pkce_)?[0-9a-f]{56}$/.test(data.token_hash)) return null;
+      !data) return null;
 
   const callback = config.origin + '/auth/callback';
+  if (data.email_action_type === 'recovery' && data.redirect_to === callback && /^\d{6,10}$/.test(data.token ?? '')) {
+    return {
+      to: [recipient], subject: 'Reset your Draftopus password',
+      text: `Your one-time Draftopus recovery code is ${data.token}.\n\nEnter it at ${config.origin}/auth/reset-password to choose a new password. If you did not request this code, you can ignore this email.`,
+    };
+  }
+  if (data.email_action_type !== 'signup' || typeof data.token_hash !== 'string' || !/^(?:pkce_)?[0-9a-f]{56}$/.test(data.token_hash)) return null;
   if (!allowedDestinations.some(next => data.redirect_to === callback + authDestinationQuery(next))) return null;
 
   const link = new URL('/auth/v1/verify', config.providerOrigin);
@@ -122,7 +129,7 @@ export async function sendDraftopusAuthEmail(request, env, config) {
       headers: {
         'Authorization': 'Bearer ' + apiKey,
         'Content-Type': 'application/json',
-        'Idempotency-Key': 'draftopus-auth-signup/' + id,
+        'Idempotency-Key': 'draftopus-auth-' + event.email_data.email_action_type + '/' + id,
       },
       body: JSON.stringify({ from: sender, ...email }),
       redirect: 'manual',

@@ -265,6 +265,7 @@ export function GalleryCanvas({novel,folderId,openFolder,setDrag}:Location & {no
             onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';void upload(files);}}/>
         </div>
       </div>
+      <p className="mb-3 text-xs text-muted-foreground">Gallery prepares images for display. To keep the original file at full quality, add it under Settings → Cloud storage → Project files.</p>
       {transferError&&<div className="mb-3 flex items-start justify-between gap-2 text-sm text-red-400">
         <p role="alert">{transferError}</p>
         <button type="button" aria-label="Dismiss gallery upload message" className="rounded p-1 hover:bg-muted" onClick={()=>setTransferError('')}><X className="size-3.5"/></button>

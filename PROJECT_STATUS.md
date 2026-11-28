@@ -1,4 +1,6 @@
-> **Draftopus registracija.** Kandidat za objavu koristi Supabase za prijavu mejlom i Google nalogom. Potvrda mejla koristi potpisani Supabase zahtev i postojeća Resend podešavanja. Pregled demoa je odvojen od radnog prostora koji zahteva aktivnu licencu. Javna dostupnost čeka proveru slanja mejla i podešavanja provajdera.
+> **2026-11-28 — Lifetime i opcioni Cloud.** Nove ponude su €20 jednokratno i €5 mesečno za 10 GB po nalogu, uz primenjive poreze. Registracija mejlom i potvrda preko Resenda otvaraju demo za čitanje. Uređivanje zahteva važeći pristup aplikaciji. Prodaja se uključuje zasebno za svaku ponudu. Postojeći nalozi, ručne licence i ranije kupovine koriste postojeće identifikatore.
+>
+> Nezavisni korisnički nalog čuva projekat prvo na uređaju. Sinhronizacija se bira pojedinačno za svaki projekat. Operativna podešavanja, provere i postupak oporavka su u [billing uputstvu](PADDLE-COMMERCE.md) i [Cloud uputstvu](supabase/PROJECT-CLOUD.md). Privatna Supabase struktura je pripremljena, uz isključenu produkcijsku Cloud naplatu. Pre prodaje treba obezbediti kapacitet, proveriti udaljeno skladište i potvrditi pravila čuvanja.
 
 > **2026-11-28 — Paddle naplata.** Checkout je dostupan kad se poveže odobren Paddle nalog. Founder broj se upisuje iz potvrđene uplate, a PDF račun preuzima se direktno od Paddlea.
 

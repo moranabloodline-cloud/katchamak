@@ -29,8 +29,8 @@ const groups: { title?: string; articles: Article[] }[] = [
   ] },
   { title: "YOUR PROJECTS", articles: [
     { id: "saving", title: "Saving & Backups", description: "Protect and export your work", icon: Save, paragraphs: [
-      "Draftopus saves changes automatically to your private account. Click Save to finish pending changes and wait for Saved to your account before closing.",
-      "If the cloud is temporarily unavailable, Draftopus retries and keeps a local draft until the server confirms the save.",
+      "Draftopus automatically saves your library. Press Ctrl+S to finish pending edits and check the save status before closing.",
+      "Device projects stay in this browser. With Draftopus Cloud, choose the individual projects to synchronize in Settings → Data & Privacy → Cloud storage. Export backups before clearing browser data.",
       "Use Export JSON backup under Settings → Data & Privacy → Backups & export to download a copy of the project. " + PROJECT_BACKUP_ATTACHMENT_NOTICE,
     ] },
     { id: "recovery", title: "Import & Recovery", description: "Move or restore project files", icon: FolderOpen, paragraphs: [
@@ -41,7 +41,7 @@ const groups: { title?: string; articles: Article[] }[] = [
   { title: "SUPPORT & FEEDBACK", articles: [
     { id: "troubleshooting", title: "Troubleshooting", description: "Resolve common problems", icon: Wrench, paragraphs: [
       "If Draftopus is retrying a save, keep the page open and check your connection. If the error persists, use Retry save or Export backups in the save banner.",
-      "Sign in to the same account in Preview and your browser to open the same saved library.",
+      "To use an opted-in Cloud project on another device, sign in to the same account, open Cloud storage and choose Open on this device.",
     ] },
     { id: "support", title: "Report a Problem", description: "Prepare a bug report", icon: MessageCircle, paragraphs: ["Describe what you were doing, what you expected and what happened. Include the version below and a screenshot if it helps explain the problem."] },
   ] },

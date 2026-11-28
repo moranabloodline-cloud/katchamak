@@ -3,12 +3,14 @@ import {sendDraftopusAuthEmail} from "./draftopus-auth-email.mjs";
 import {draftopusAccountPage} from "./draftopus-auth-ui.mjs";
 import {legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccount} from "./draftopus-identities.mjs";
 import {readOnlyDemo} from "./read-only-demo.mjs";
+import {paddleCommerceWebhook, commerceAvailable, readCloudEntitlement} from "./paddle-commerce.mjs";
+import {projectCloudApi, projectCloudUsage, maintainProjectCloud} from "./project-cloud-runtime.mjs";
 
 // Web adaptation of desktop 0.2.3: invalidate older remote application packages.
 const uiUri = (build) => "ui://kachamak/github-" + build + ".html";
 const studioTool = (resourceUri) => ({
   name: "open_novel_studio", title: "Open Draftopus",
-  description: "Open the writing workspace. Projects are saved privately to your account in the cloud; this tool shares no manuscript.",
+  description: "Open the Draftopus writing workspace for the signed-in account.",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   _meta: { ui: { resourceUri }, "openai/outputTemplate": resourceUri, "openai/ui": { entrypoints: [{ type: "thread" }] } },
@@ -19,8 +21,12 @@ const privateHeaders = { "Cache-Control": "private, no-store" };
 const toPage = path => new Response(null, { status: 303, headers: { ...privateHeaders, Location: path } });
 
 export default {
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(maintainProjectCloud(env));
+  },
   async fetch(request, env = {}) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/paddle/webhook") return paddleCommerceWebhook(request, env);
     if (url.pathname === "/api/github-release" && request.method === "POST") return publishRelease(request, env.BUCKET, DEPLOY_CONFIG);
     if (url.pathname === "/api/deploy-capabilities") return Response.json({ protocol: 1, runtimeHash: DEPLOY_CONFIG.runtimeHash, storageReady: Boolean(env.BUCKET) }, { headers: { "Cache-Control": "no-store" } });
     const publicProtocol = ["/mcp", "/api/app-version", "/app-version.json"].includes(url.pathname);
@@ -57,7 +63,35 @@ export default {
       ? user && await independentDraftopusAccount(env.DB, config.providerOrigin, user, legacyEmails)
       : legacyDraftopusAccount(request, legacyEmails);
     const accountRequest = ["/api/account", "/api/account/billing"].includes(url.pathname) || url.pathname.startsWith("/api/admin/");
+    if (url.pathname === "/api/admin/cloud-usage") {
+      if (!account) return new Response(null, {status:401, headers:privateHeaders});
+      const {profile, error} = await getProfile(account);
+      if (error) return withSession(error);
+      if (profile.role !== "admin") return new Response(null, {status:403, headers:privateHeaders});
+      if (request.method !== "GET") return new Response(null, {status:405, headers:{...privateHeaders, Allow:"GET"}});
+      const target = url.searchParams.get("account");
+      if (!target || target.length > 256) return new Response(null, {status:400, headers:privateHeaders});
+      try {
+        const exists = await env.DB.prepare("SELECT id FROM accounts WHERE id=?").bind(target).first();
+        if (!exists) return new Response(null, {status:404, headers:privateHeaders});
+        const cloud = await readCloudEntitlement(env.DB, target, env, Date.now(), request);
+        const usage = await projectCloudUsage(env, target);
+        return withSession(Response.json({subscriptionStatus:cloud.status, ...usage}, {headers:privateHeaders}));
+      } catch {
+        return withSession(Response.json({error:"Could not read Cloud usage. Retry shortly."}, {status:503,headers:privateHeaders}));
+      }
+    }
     if (accountRequest) return withSession(await traceApiRequest(request, measure => accountApi(request, env, measure, account)));
+    if (url.pathname === "/api/project-cloud" || url.pathname.startsWith("/api/project-cloud/")) {
+      if (!account) return Response.json({error:"Sign in required."}, {status:401, headers:privateHeaders});
+      const {profile, error} = await getProfile(account);
+      if (error) return withSession(error);
+      const cloud = await readCloudEntitlement(env.DB, account.id, env, Date.now(), request);
+      return withSession(await projectCloudApi(request, env, {
+        accountId: account.id, applicationAccess: profile.applicationAccess ?? profile.license.active,
+        cloudAccess: cloud.active, recoveryAccess: cloud.recoveryAccess,
+      }));
+    }
     if (url.pathname === "/api/library" || url.pathname.startsWith("/api/library/")) {
       return withSession(await traceApiRequest(request, measure => cloudLibraryApi(request, env, measure, account)));
     }
@@ -74,7 +108,7 @@ export default {
         if (url.pathname === "/demo") return withSession(await readOnlyDemo(request, env));
         if (url.pathname === "/account") {
           if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
-          return withSession(draftopusAccountPage({ email: profile.email, active: profile.license.active, billingAvailable: Boolean(env.PADDLE_LIFETIME_PRODUCT_ID && paddleConfig(env)) }));
+          return withSession(draftopusAccountPage({ email: profile.email, active: profile.license.active, licensePlan: profile.license.plan, billingAvailable: commerceAvailable(env, "lifetime", request) }));
         }
         if (!profile.license.active) return withSession(toPage("/demo"));
       }

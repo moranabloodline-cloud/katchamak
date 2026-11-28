@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { initializeWebLibrary, useWebLibrary, saveWebLibrary, reloadWebLibrary, refreshWebLibrary, projectAttachments, addProjectAttachment, attachmentUrl } from '@/lib/kachamak/cloud-library';
+import { initializeWebLibrary, useWebLibrary, saveWebLibrary, reloadWebLibrary, refreshWebLibrary, projectAttachments, addProjectAttachment, downloadAttachment } from '@/lib/kachamak/cloud-library';
+import { ProjectCloudPanel } from './ProjectCloudPanel';
 import { useKachamak } from '@/lib/kachamak/store';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
@@ -24,7 +25,7 @@ export function WebLibraryStorage({ children }: { children: ReactNode }) {
   if (!state.ready) return <main className="grid min-h-dvh place-items-center bg-[#0d0d0d] px-6 py-10 text-stone-100">
     <section className="w-full max-w-md space-y-4 rounded-xl border border-white/10 bg-[#151515] p-6 sm:p-8">
       <img src="/draftopus-logo.png" alt="" width={36} height={36} className="size-9 object-contain" />
-      <h1 className="font-serif text-xl font-semibold">Could not open your cloud library</h1>
+      <h1 className="font-serif text-xl font-semibold">Could not open your library</h1>
       <p role="alert" className="break-words text-sm text-stone-300">{state.error}</p>
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" onClick={() => void initializeWebLibrary().catch(() => {})} className="rounded-md bg-amber-400 px-4 py-2 text-sm font-medium text-black hover:bg-amber-300">Retry</button>
@@ -40,21 +41,23 @@ export function WebLibraryStorage({ children }: { children: ReactNode }) {
     <LocalRecoveryNotice />
     {children}
     {state.error && <div role={state.retrying ? "status" : "alert"} className={`fixed inset-x-0 bottom-8 z-[100] flex max-h-[50dvh] flex-wrap items-center gap-3 overflow-auto p-3 text-sm ${state.retrying ? "bg-amber-950 text-amber-100" : "bg-red-950 text-red-100"}`}>
-      <span className="min-w-0 flex-[1_1_18rem] break-words">{state.retrying ? "Cloud save interrupted. Retrying automatically..." : "Cloud save failed: " + state.error}</span>
+      <span className="min-w-0 flex-[1_1_18rem] break-words">{state.retrying ? "Save interrupted. Retrying automatically..." : state.error}</span>
       <div className="flex flex-wrap gap-x-4 gap-y-2">
         <button onClick={() => void saveWebLibrary().catch(e => toast.error(String(e)))} className="underline">Retry save</button>
         <button onClick={() => void exportPendingBackups().catch(e => toast.error(String(e)))} className="underline">Export backups</button>
-        {state.conflict && <button className="underline" onClick={() => { if (window.confirm('Reload the saved cloud library and discard unsaved edits? Export backups first to keep them.')) void reloadWebLibrary(true).catch(e => toast.error(String(e))); }}>Reload saved library</button>}
+        {state.conflict && <button className="underline" onClick={() => { if (window.confirm('Reload the saved library and discard unsaved edits? Export backups first to keep them.')) void reloadWebLibrary(true).catch(e => toast.error(String(e))); }}>Reload saved library</button>}
       </div>
     </div>}
   </>;
 }
 export function CloudStorageControls() {
   const email = useWebLibrary(s => s.email), active = useKachamak(s => s.activeNovelId);
-  return <StorageActions key={JSON.stringify([email, active])} email={email} active={active} />;
+  const owner=useLocalRecovery(s=>s.owner);
+  return <StorageActions key={JSON.stringify([owner, active])} email={email} active={active} />;
 }
 
 function StorageActions({ email, active }: { email: string; active: string | null }) {
+  const device=useWebLibrary(s=>s.onDevice);
   const [open, setOpen] = useState(false);
   const [files, setFiles] = useState<Awaited<ReturnType<typeof projectAttachments>>>([]);
   const [action, setAction] = useState('');
@@ -75,17 +78,18 @@ function StorageActions({ email, active }: { email: string; active: string | nul
   const buttonClass = 'rounded-full border border-border bg-card px-3 py-1.5 hover:bg-muted disabled:opacity-50';
   return <>
     <p className="break-words text-sm text-muted-foreground">Signed in as {email}</p>
-    <p className="text-sm">Your collections, projects, notes and attachments are saved privately to this account. Preview and browser use the same library.</p>
+    <p className="text-sm">{device?'Your projects are saved in this browser. Export backups before clearing browser data or changing devices.':'Your existing account library keeps its projects and attachments.'}</p>
     <div className="flex flex-wrap gap-2 text-xs">
-      <button disabled={busy} className={buttonClass} onClick={() => void run('Saving…', async () => { await saveWebLibrary(); toast.success('Saved to your account.'); })}>Save now</button>
-      <button disabled={busy} className={buttonClass} onClick={() => void run('Reloading library…', async () => { await saveWebLibrary(); await reloadWebLibrary(); toast.success('Cloud library reloaded.'); })}>Reload library</button>
+      <button disabled={busy} className={buttonClass} onClick={() => void run('Saving…', async () => { await saveWebLibrary(); toast.success(device?'Saved on this device.':'Saved to your account.'); })}>Save now</button>
+      <button disabled={busy} className={buttonClass} onClick={() => void run('Reloading library…', async () => { await saveWebLibrary(); await reloadWebLibrary(); toast.success('Library reloaded.'); })}>Reload library</button>
+      <button disabled={busy} className={buttonClass} onClick={()=>void run('Exporting projects…',exportPendingBackups)}>Export project JSON</button>
       {active && <button disabled={busy} className={buttonClass} onClick={() => void run('Opening project files…', async () => { await saveWebLibrary(); setFiles(await projectAttachments(active)); setOpen(true); })}>Project files</button>}
     </div>
     {!open && <p role="status" className={action ? 'text-xs text-muted-foreground' : 'sr-only'}>{action}</p>}
     <Dialog open={open} onOpenChange={(next) => { if (!busy || next) setOpen(next); }}>
       <DialogContent className="border-white/10 bg-[#1b1b1b]" aria-busy={busy}>
         <DialogHeader><DialogTitle>Project files</DialogTitle></DialogHeader>
-        <p className="text-sm text-muted-foreground">Attachments are stored privately in your account.</p>
+        <p className="text-sm text-muted-foreground">{device?'Project files are stored on this device. Download attachments separately when exporting project JSON.':'Attachments are stored privately in your existing account library.'}</p>
         <input ref={input} disabled={busy} type="file" className="sr-only" aria-label="Add project file" onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = '';
@@ -95,9 +99,10 @@ function StorageActions({ email, active }: { email: string; active: string | nul
           });
         }} />
         <button disabled={busy} onClick={() => input.current?.click()} className="rounded bg-amber-400 px-3 py-2 text-black disabled:opacity-50">{busy ? action : 'Add file'}</button>
-        <ul className="max-h-80 overflow-auto">{files.map(file => <li key={file.id}><a className="block break-words py-2 text-amber-200 underline" href={attachmentUrl(file.id, active)} download={file.name}>{file.name}</a></li>)}</ul>
+        <ul className="max-h-80 overflow-auto">{files.map(file => <li key={file.id}><button disabled={busy} className="block break-words py-2 text-amber-200 underline" onClick={()=>active&&void run('Downloading…',()=>downloadAttachment(file.id,file.name,active))}>{file.name}</button></li>)}</ul>
         {!files.length && <p>No files yet.</p>}
       </DialogContent>
     </Dialog>
+    <ProjectCloudPanel/>
   </>;
 }

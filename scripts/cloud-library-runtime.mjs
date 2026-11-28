@@ -52,6 +52,9 @@ export async function cloudLibraryApi(request, env, measure, principal) {
     if (!gate.ok) return gate;
     const account = await gate.json();
     if (principal?.independent && !account.license.active) return json({ error: 'An active Draftopus license is required for the writing workspace.' }, 403);
+    if (account.libraryPersistence === 'local' && !['GET','HEAD'].includes(request.method)) {
+      return json({error:'This library saves on your device. Select a project in Cloud storage to synchronize it.'}, 403);
+    }
     if (!env.BUCKET) return json({ error: 'Cloud storage is unavailable.' }, 503);
     const { id } = account;
     const expected=request.headers.get('X-Katchamak-Account');

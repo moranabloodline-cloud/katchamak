@@ -69,6 +69,19 @@ export const authDestinationQuery = value => readAuthDestination(value) ? '?next
 export function draftopusAuthPage({ mode, next, googleEnabled, providerOrigin, error, status = 200 }) {
   const destination = readAuthDestination(next);
   const query = authDestinationQuery(destination);
+  if (mode === 'forgot-password' || mode === 'reset-password') {
+    const resetting = mode === 'reset-password';
+    return renderPage(resetting ? 'Enter your recovery code' : 'Reset your password', `<p class="muted">${resetting
+      ? 'If your address has a Draftopus account, check your email for a one-time code.'
+      : 'Enter the email address you use for Draftopus. We’ll send you a recovery code.'}</p>
+      ${error ? `<p class="message" role="alert">${escapeHtml(error)}</p>` : ''}
+      <form class="fields" method="post" action="/auth/${mode}">
+        <label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+        ${resetting ? '<label>Recovery code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></label><label>New password<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>' : ''}
+        <button class="action primary full" type="submit">${resetting ? 'Save new password' : 'Send recovery code'}</button></form>
+      <footer>${resetting ? '<p><a href="/auth/forgot-password">Request a new code</a></p>' : ''}<a href="/auth/sign-in">Back to sign in</a></footer>`, status);
+  }
+  if (mode === 'password-updated') return renderPage('Password updated', '<p>Sign in with your new password to reopen your account.</p><div class="actions"><a class="action primary" href="/auth/sign-in">Sign in</a></div>', status);
   if (mode === 'check-email') {
     return renderPage('Check your email', `<p class="muted">If registration can proceed, you’ll receive a confirmation link. Open it in this browser to finish creating your account.</p>
       <div class="actions"><a class="action primary" href="/auth/sign-in${query}">Back to sign in</a></div>`, status);
@@ -96,13 +109,14 @@ export function draftopusAuthPage({ mode, next, googleEnabled, providerOrigin, e
     ${googleEnabled ? `<div class="alternative">or</div>
       <form method="post" action="/auth/google${submitQuery}"><button class="action full" type="submit">Continue with Google</button></form>` : ''}
     <footer>
+      ${newAccount ? '' : '<p><a href="/auth/forgot-password">Forgot password?</a></p>'}
       <p>${newAccount ? `Already have an account? <a href="/auth/sign-in${query}">Sign in</a>`
         : `New to Draftopus? <a href="/auth/sign-up${query}">Create an account</a>`}</p>
       <p><a href="https://draftopus.com/reader">Read an excerpt</a></p>
     </footer>`, status, googleEnabled ? providerOrigin : undefined);
 }
 
-export function draftopusAccountPage({ email, active, billingAvailable, existingAccount }) {
+export function draftopusAccountPage({ email, active, licensePlan, billingAvailable, existingAccount }) {
   if (!email) return new Response(null, {
     status: 303, headers: { Location: '/auth/sign-in?next=account', 'Cache-Control': 'private, no-store' },
   });
@@ -116,7 +130,7 @@ export function draftopusAccountPage({ email, active, billingAvailable, existing
     : billingAvailable ? '<a class="action primary" href="/checkout">Buy a lifetime license</a>' : '';
   return renderPage('Your Draftopus account', `<p class="muted">${escapeHtml(email)}</p>
     <dl class="membership" id="membership"><dt>Membership &amp; License</dt>
-      <dd>${active ? 'Lifetime license active' : 'No active license'}</dd></dl>
+      <dd>${active ? licensePlan === 'timed' ? 'Time-limited access active' : 'Lifetime license active' : 'No active license'}</dd></dl>
     <div class="actions">${action}<a class="action" href="/demo">Read the demo</a></div>
-    <footer><a href="/auth/logout">Sign out</a></footer>`);
+    <footer>${active ? '<p><a href="/?settings=membership">Manage license and Cloud billing</a></p>' : ''}<p><a href="/auth/forgot-password">Reset password</a></p><p><a href="/auth/logout">Sign out</a></p></footer>`);
 }

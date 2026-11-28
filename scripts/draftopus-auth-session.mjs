@@ -4,7 +4,7 @@ import { authDestinationQuery, draftopusAuthPage, readAuthDestination } from './
 const productionOrigin = 'https://app.draftopus.com';
 const authPaths = new Set([
   '/auth/sign-in', '/auth/sign-up', '/auth/check-email', '/auth/google', '/auth/callback',
-  '/auth/continue', '/auth/logout',
+  '/auth/continue', '/auth/logout', '/auth/forgot-password', '/auth/reset-password',
 ]);
 const hostOnlyCookie = { path: '/', secure: true, httpOnly: true, sameSite: 'lax' };
 const unchangedSessionErrorCodes = new Set(['user_already_exists', 'email_exists', 'identity_already_exists']);
@@ -175,9 +175,9 @@ export async function handleDraftopusAuth(request, session, { signedInDestinatio
     : page(type, 'Draftopus sign-in is temporarily unavailable. Try again shortly.', 503);
 
   if (!['GET', 'POST'].includes(request.method) ||
-      (request.method === 'POST' && !['sign-in', 'sign-up', 'google', 'logout'].includes(mode)) ||
+      (request.method === 'POST' && !['sign-in', 'sign-up', 'google', 'logout', 'forgot-password', 'reset-password'].includes(mode)) ||
       (request.method === 'GET' && mode === 'google')) {
-    const allow = mode === 'google' ? 'POST' : ['sign-in', 'sign-up', 'logout'].includes(mode) ? 'GET, POST' : 'GET';
+    const allow = mode === 'google' ? 'POST' : ['sign-in', 'sign-up', 'logout', 'forgot-password', 'reset-password'].includes(mode) ? 'GET, POST' : 'GET';
     return new Response('Method not allowed.', { status: 405, headers: { Allow: allow, 'Cache-Control': 'private, no-store' } });
   }
   if (request.method === 'POST' && request.headers.get('origin') !== config.origin) {
@@ -228,6 +228,30 @@ export async function handleDraftopusAuth(request, session, { signedInDestinatio
   const form = await readForm(request);
   const email = normalizeEmail(form?.get('email'));
   const password = form?.get('password') ?? '';
+  if (mode === 'forgot-password') {
+    if (!email) return page(mode, 'Enter a valid email address.', 400);
+    try {
+      const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: config.origin + '/auth/callback' });
+      if (error?.status === 429 || error?.status >= 500) return busy(mode, error);
+      return redirect('/auth/reset-password');
+    } catch { return busy(mode); }
+  }
+  if (mode === 'reset-password') {
+    const token = form?.get('code')?.trim() ?? '';
+    if (!email || !/^\d{6,10}$/.test(token) || password.length < 8 || password.length > 128) {
+      return page(mode, 'Enter your email, recovery code, and a new password of at least 8 characters.', 400);
+    }
+    try {
+      const { error: verificationError } = await client.auth.verifyOtp({ email, token, type: 'recovery' });
+      if (verificationError) return verificationError.status === 429 ? busy(mode, verificationError)
+        : page(mode, 'This recovery code could not be used. Request a new code and try again.', 400);
+      try {
+        const { error } = await client.auth.updateUser({ password });
+        if (error) return page(mode, 'The password could not be saved. Request a new code and choose a different password.', 400);
+      } finally { await session.signOut(); }
+      return page('password-updated');
+    } catch { return busy(mode); }
+  }
   const signingUp = mode === 'sign-up';
   if (!email || !password || password.length > 128 || (signingUp && password.length < 8)) {
     return page(mode, signingUp ? 'Enter a valid email and a password with at least 8 characters.' : 'Enter your email and password.', 400);

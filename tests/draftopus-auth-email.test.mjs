@@ -120,3 +120,15 @@ test('upstream errors are retryable and redact provider details and tokens', asy
   assert.equal(expired.status, 503);
   assert.equal(mockedFetch.mock.callCount(), 1);
 });
+
+test('recovery sends the provider code only to the verified hook recipient', async t => {
+  const mockedFetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ id: 'delivered' }));
+  const body = signup({ action: 'recovery', redirect: config.origin + '/auth/callback' });
+  assert.equal((await sendDraftopusAuthEmail(hook(body), env, config)).status, 200);
+  const mail = JSON.parse(mockedFetch.mock.calls[0].arguments[1].body);
+  assert.deepEqual(mail.to, ['reader@example.test']);
+  assert.match(mail.subject, /Reset/);
+  assert.match(mail.text, /000000/);
+  assert.match(mail.text, /app\.draftopus\.com\/auth\/reset-password/);
+  assert.doesNotMatch(mail.text, /token=|other@example/);
+});
