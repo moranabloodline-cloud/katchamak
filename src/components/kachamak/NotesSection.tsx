@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, Info, X } from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {DocumentTarget} from './DocumentTarget';
 import { WorkspaceWordCount } from './WorkspaceWordCount';
-import {FinanceWorkspace, FinanceEditor} from "./Finance";
+import {FinanceWorkspace, FinanceEditor, FinanceSummary} from "./Finance";
 import { NoteTree } from "./NoteTree";
 import { DocumentOutline } from "./DocumentOutline";
 import { Corkboard } from "./Corkboard";
@@ -14,6 +14,7 @@ import {KanbanWorkspace} from './KanbanWorkspace';
 import { EditorToolbar, WriteArea } from "./WriteArea";
 import {GalleryCanvas, GalleryTree, type GalleryDrag} from './Gallery';
 import {galleryPath} from '@/lib/kachamak/gallery';
+import {projectImageSrc} from '@/lib/kachamak/project-image';
 import {ProjectHomepage} from './ProjectHomepage';
 import {HomepageTree} from './HomepageTree';
 import {HOME_ROOT, homepageEntry} from '@/lib/kachamak/homepage';
@@ -330,6 +331,9 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   const [publishInspector,setPublishInspector]=useState<'tools'|'manuscript'>('tools');
   useEffect(()=>setPublishInspector('tools'),[activeNovelId,section]);
   const [canvasToolsHost,setCanvasToolsHost]=useState<HTMLDivElement|null>(null);
+  const [mapFeaturesHost,setMapFeaturesHost]=useState<HTMLDivElement|null>(null);
+  const [galleryPreviewHost,setGalleryPreviewHost]=useState<HTMLDivElement|null>(null);
+  const [galleryDetailsHost,setGalleryDetailsHost]=useState<HTMLDivElement|null>(null);
   const [timelineToolsHost,setTimelineToolsHost]=useState<HTMLDivElement|null>(null);
   const [timelineToolsActive,setTimelineToolsActive]=useState(true);
   const [compactTimeline,setCompactTimeline]=useState(false);
@@ -352,6 +356,10 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   const rightPanelOpen = useKachamak(inspectorOpen);
   const toggleLeftPanel = useKachamak((s) => s.toggleLeftPanel);
   const toggleRightPanel = useKachamak((s) => s.toggleRightPanel);
+  const showWorkspaceInspector=()=>{
+    setCompactCanvas(true);
+    if(!rightPanelOpen)toggleRightPanel();
+  };
   const leftPanelWidth = useKachamak((s) => s.leftPanelWidth);
   const rightPanelWidth = useKachamak(inspectorWidth);
   const workspaceTab = useKachamak(s => s.activeTab);
@@ -404,6 +412,26 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   useEffect(()=>{setClosedFolders(new Set());setCollapsedPages(new Set());setMobilePages(false);},[activeNovelId]);
   useEffect(()=>{if(view!=='homepage')setMobilePages(false);},[view]);
   useEffect(()=>{if (kanban || publish || maps) setMobilePages(false);},[kanban,publish,maps,selectedNodeId]);
+  const mapReady=maps&&selected?.kind!=='folder'&&!!projectImageSrc(novel?.gallery,selected?.image);
+  const workspaceInspector=maps ? {
+    label:'Maps inspector',
+    tabs:[
+      {key:'tools',label:'Tools',keepMounted:true,content:<div ref={setCanvasToolsHost}>{!mapReady&&<p className="text-sm text-muted-foreground">Open a map with an image to use its tools.</p>}</div>},
+      {key:'features',label:'Features',keepMounted:true,content:<div ref={setMapFeaturesHost}>{!mapReady&&<p className="text-sm text-muted-foreground">Open a map to browse its pins, paths, and regions.</p>}</div>},
+    ],
+  } as const : finance && novel ? {
+    label:'Finance inspector',
+    tabs:[
+      {key:'info',label:'Info',content:selected?.transaction ? <FinanceEditor key={selected.id} node={selected} currency={novel.financeCurrency??'EUR'}/> : <p className="text-sm text-muted-foreground">Select a transaction to see its details.</p>},
+      {key:'summary',label:'Summary',content:<FinanceSummary novel={novel} selected={selected} rootId={rootId}/>},
+    ],
+  } as const : gallery ? {
+    label:'Gallery inspector',
+    tabs:[
+      {key:'preview',label:'Preview',keepMounted:true,content:<div ref={setGalleryPreviewHost}/>},
+      {key:'details',label:'Details',keepMounted:true,content:<div ref={setGalleryDetailsHost}/>},
+    ],
+  } as const : undefined;
 
   return (
     <div className="relative flex min-h-0 flex-1">
@@ -467,17 +495,17 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
         </div>
       )}
 
-      <div className={view==='gallery' ? 'grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)]' : 'contents'}>
-      <main ref={mainRef} tabIndex={-1} style={{"--workspace-canvas-zoom":canvasZoom} as CSSProperties} className={view==='gallery' ? 'contents' : 'flex min-w-0 flex-1 flex-col outline-none'}>
+      <main ref={mainRef} tabIndex={-1} style={{"--workspace-canvas-zoom":canvasZoom} as CSSProperties} className="flex min-w-0 flex-1 flex-col outline-none">
         <CtrlZoom panel="mid" targetRef={mainRef} />
         <EditorToolbar node={typeof window !== 'undefined' && window.location.pathname !== '/demo' && (view==='write' || view==='split') ? selected : null} inspectorId={homePage?.id ?? selected?.id} />
-        {trash ? <TrashView key={activeNovelId}/> : view==='gallery' && novel ? <GalleryCanvas key={novel.id} novel={novel} setDrag={setGalleryDrag} folderId={folderId} openFolder={openFolder}/> : view==='homepage' && novel ? (homePage ? <ProjectHomepage key={novel.id+':'+homeId} novel={novel} pageId={homeId} toolsHost={canvasToolsHost}
+        {trash ? <TrashView key={activeNovelId}/> : view==='gallery' && novel ? <GalleryCanvas key={novel.id} novel={novel} setDrag={setGalleryDrag} folderId={folderId} openFolder={openFolder}
+          inspector={{preview:galleryPreviewHost,details:galleryDetailsHost,show:showWorkspaceInspector}}/> : view==='homepage' && novel ? (homePage ? <ProjectHomepage key={novel.id+':'+homeId} novel={novel} pageId={homeId} toolsHost={canvasToolsHost}
           onShowInspector={()=>{setCompactCanvas(true);if(!rightPanelOpen)toggleRightPanel();}} onToolPicked={()=>setCompactCanvas(false)} onShowPages={()=>setMobilePages(true)} /> : <div className="grid flex-1 content-center justify-items-center gap-3 p-6 text-center">
           <p className="text-sm text-muted-foreground">No canvas pages. Right-click in the Canvas tree to create one.</p>
           <Button type="button" variant="outline" size="sm" onClick={()=>{if(!leftPanelOpen)toggleLeftPanel();setMobilePages(true);}}>Show canvas pages</Button>
-        </div>) : maps && novel ? <MapsWorkspace novel={novel} selected={selected} host={canvasToolsHost} showTree={()=>setMobilePages(true)} showTools={()=>{setCompactCanvas(true);if(!rightPanelOpen)toggleRightPanel();}} onToolPicked={()=>setCompactCanvas(false)}/> : publish && novel ? <PublishWorkspace key={novel.id} novel={novel} selected={selected} rootId={rootId} zoom={canvasZoom} toolsHost={canvasToolsHost} inspector={publishInspector} onInspect={setPublishInspector} onShowTree={()=>setMobilePages(true)} onShowTools={()=>{setCompactCanvas(true);if(!rightPanelOpen)toggleRightPanel();}}/> : kanban && novel ? <KanbanWorkspace key={novel.id+':'+(selected?.id??rootId??'')} novel={novel} rootId={rootId} selected={selected} zoom={canvasZoom} onShowTree={()=>setMobilePages(true)} /> : <>
+        </div>) : maps && novel ? <MapsWorkspace novel={novel} selected={selected} host={canvasToolsHost} featuresHost={mapFeaturesHost} showTree={()=>setMobilePages(true)} showTools={showWorkspaceInspector} onToolPicked={()=>setCompactCanvas(false)}/> : publish && novel ? <PublishWorkspace key={novel.id} novel={novel} selected={selected} rootId={rootId} zoom={canvasZoom} toolsHost={canvasToolsHost} inspector={publishInspector} onInspect={setPublishInspector} onShowTree={()=>setMobilePages(true)} onShowTools={()=>{setCompactCanvas(true);if(!rightPanelOpen)toggleRightPanel();}}/> : kanban && novel ? <KanbanWorkspace key={novel.id+':'+(selected?.id??rootId??'')} novel={novel} rootId={rootId} selected={selected} zoom={canvasZoom} onShowTree={()=>setMobilePages(true)} /> : <>
         <div style={{zoom:view==="split"?undefined:canvasZoom}} className="min-h-0 flex-1 overflow-y-auto kachamak-scroll">
-          {finance && novel && <FinanceWorkspace key={treeScopeKey} novel={novel} rootId={rootId} selected={selected} list={view==='finance-list'}/>}
+          {finance && novel && <FinanceWorkspace key={treeScopeKey} novel={novel} rootId={rootId} selected={selected} list={view==='finance-list'} showInspector={showWorkspaceInspector}/>}
           {view === "corkboard" && <Corkboard section={section} rootId={rootId} />}
           {view==='family' && novel && <FamilyTreeGraph key={treeScopeKey+':'+selected?.id} novel={novel} tree={selected}
             onCreate={()=>useKachamak.getState().addNode('family',rootId??null,'doc','New family tree')} onEdit={openFamilyInspector}/>}
@@ -518,7 +546,7 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
         </>}
       </main>
 
-      {view!=='gallery' && (view!=='homepage' || homePage) && (rightPanelOpen ? (
+      {(view!=='homepage' || homePage) && (rightPanelOpen ? (
         <>
           <Resizer
             key={JSON.stringify([activeNovelId, homePage?'homepage':workspaceTab])}
@@ -528,16 +556,15 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
             data-workspace-chrome
             ref={rightPanelRef}
             style={{width: `var(--inspector-drag-width, ${rightPanelWidth}px)`}}
-            className={(homePage || publish || maps) && compactCanvas || view==='family' && compactFamily && familySettings || view==='timeline' && compactTimeline ? "absolute right-0 top-10 bottom-0 z-30 flex max-w-[95vw] flex-col border-l border-border bg-background lg:static lg:z-auto lg:shrink-0" : "col-start-3 row-start-1 hidden min-w-0 shrink-0 flex-col bg-black/20 lg:flex"}
+            className={(homePage || publish || workspaceInspector) && compactCanvas || view==='family' && compactFamily && familySettings || view==='timeline' && compactTimeline ? "absolute right-0 top-10 bottom-0 z-30 flex max-w-[95vw] flex-col border-l border-border bg-background lg:static lg:z-auto lg:shrink-0" : "hidden min-w-0 shrink-0 flex-col bg-black/20 lg:flex"}
           >
             <CtrlZoom panel="right" targetRef={rightPanelRef} />
             {novel && <div className="min-h-0 flex-1">
-              <RightPanel timelineTools={view==='timeline'?{host:setTimelineToolsHost, active:timelineToolsActive, setActive:setTimelineToolsActive}:undefined} mapTools={maps?setCanvasToolsHost:undefined} publishTools={publish?{host:setCanvasToolsHost,tab:publishInspector,select:setPublishInspector}:undefined} canvas={homePage?{page:homePage,toolsRef:setCanvasToolsHost}:undefined} key={homePage?'canvas:'+novel.id+':'+homeId:finance?'finance:'+novel.id+':'+(selected?.id??''):novel.id}
-                novel={novel} node={selected} section={selectedSection} familySettings={familySettings} infoOnly={finance}
-                infoEditor={finance && selected?.transaction ? <FinanceEditor key={selected.id} node={selected} currency={novel.financeCurrency??'EUR'}/> : undefined}
-                emptyInfo={trash ? <TrashInfo/> : finance ? <p>Select a transaction to edit its details.</p> : undefined}
+              <RightPanel timelineTools={view==='timeline'?{host:setTimelineToolsHost, active:timelineToolsActive, setActive:setTimelineToolsActive}:undefined} workspaceInspector={workspaceInspector} publishTools={publish?{host:setCanvasToolsHost,tab:publishInspector,select:setPublishInspector}:undefined} canvas={homePage?{page:homePage,toolsRef:setCanvasToolsHost}:undefined} key={homePage?'canvas:'+novel.id+':'+homeId:novel.id}
+                novel={novel} node={selected} section={selectedSection} familySettings={familySettings}
+                emptyInfo={trash ? <TrashInfo/> : undefined}
                 onHide={()=>{
-                  if((homePage || publish || maps) && !window.matchMedia('(min-width:64rem)').matches){setCompactCanvas(false);return;}
+                  if((homePage || publish || workspaceInspector) && !window.matchMedia('(min-width:64rem)').matches){setCompactCanvas(false);return;}
                   if(view==='timeline'&&!window.matchMedia('(min-width:64rem)').matches){setCompactTimeline(false);return;}
                   setCompactFamily(false);
                   if(!compactFamily || window.matchMedia('(min-width:64rem)').matches)toggleRightPanel();
@@ -550,13 +577,13 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
                   : undefined}
               />
             </div>}
-            {!trash && !homePage && !publish && !maps && (selected ? <NoteMetaBar section={selectedSection} node={selected}/> : <div className="h-10 shrink-0 border-t border-amber-500/25"/>)}
+            {!trash && !homePage && !publish && !maps && !gallery && (selected ? <NoteMetaBar section={selectedSection} node={selected}/> : <div className="h-10 shrink-0 border-t border-amber-500/25"/>)}
           </aside>
         </>
       ) : (
         // zatvoreni desni panel — uska traka; h-10 red održava donju liniju
         // trake 2 kontinuiranom i kad je panel sakriven
-        <div data-workspace-chrome className="col-start-3 row-start-1 hidden w-7 shrink-0 flex-col items-center border-l border-white/10 bg-black/20 lg:flex">
+        <div data-workspace-chrome className="hidden w-7 shrink-0 flex-col items-center border-l border-white/10 bg-black/20 lg:flex">
           <div className="flex h-10 w-full shrink-0 items-center justify-center border-b border-white/10">
             <button
               type="button"
@@ -570,7 +597,6 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
           </div>
         </div>
       ))}
-      </div>
     </div>
   );
 }

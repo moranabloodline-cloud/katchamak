@@ -1,6 +1,6 @@
 'use client';
 import {useState} from 'react';
-import {ArrowDown, ArrowUp, ArrowUpDown, Folder, FolderPlus, Plus} from 'lucide-react';
+import {ArrowDown, ArrowUp, ArrowUpDown, Folder, FolderPlus, PanelRight, Plus} from 'lucide-react';
 import type {Novel, NoteNode} from '@/lib/kachamak/types';
 import {FINANCE_CURRENCIES, decimalAmount, financeOverview, financeScope, parseAmount, sortedTransactions, validCurrency, validTransaction, type FinanceSort, type TransactionNode} from '@/lib/kachamak/finance';
 import {findParentId} from '@/lib/kachamak/utils';
@@ -57,6 +57,36 @@ export function FinanceEditor({node,currency}:{node:NoteNode;currency:string}) {
 
 type Overview = ReturnType<typeof financeOverview>;
 type Money = (minor:number|bigint)=>string;
+type FinanceScope = {novel:Novel; selected:NoteNode|null; rootId?:string};
+
+function financeReport({novel,selected,rootId}: FinanceScope) {
+  const roots=novel.sections.finance??[];
+  const scope=financeScope(roots,selected?.id,rootId);
+  const overview=financeOverview(scope?.transaction?[scope]:scope?.children??roots);
+  const currency=novel.financeCurrency??'EUR';
+  const formatter=new Intl.NumberFormat(undefined,{style:'currency',currency});
+  const money:Money=minor=>formatter.format(decimalAmount(minor));
+  return {roots,scope,overview,currency,money};
+}
+
+function financeMetrics(overview:Overview) {
+  const netColor=overview.net > 0 ? incomeAmountColor : overview.net < 0 ? expenseAmountColor : '';
+  return [['Total income',overview.income,incomeAmountColor],['Total expenses',overview.expense,expenseAmountColor],['Net result',overview.net,netColor]] as const;
+}
+
+export function FinanceSummary(props:FinanceScope) {
+  const {scope,overview,money}=financeReport(props);
+  return <section className="space-y-3">
+    <h3 className="break-words font-semibold">{scope?.title??'All finances'}</h3>
+    <dl className="space-y-2 rounded-lg border border-border bg-card/50 p-3 text-sm">
+      {financeMetrics(overview).map(([title,value,color])=><div key={title} className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <dt className="text-muted-foreground">{title}</dt><dd className={'break-words tabular-nums '+color}>{money(value)}</dd>
+      </div>)}
+      <div className="flex flex-wrap justify-between gap-x-3"><dt className="text-muted-foreground">Transactions</dt><dd className="tabular-nums">{overview.entries.length}</dd></div>
+    </dl>
+  </section>;
+}
+
 function MonthlyChart({months,money}:{months:Overview['months'];money:Money}) {
   const max = months.reduce((largest,[,m])=>Math.max(largest,Number(m.income),Number(m.expense)),1);
   return <section className={panel}>
@@ -107,16 +137,10 @@ function Transactions({entries,money,open,selected,full}:{entries:TransactionNod
   </section>;
 }
 
-export function FinanceWorkspace({novel,selected,rootId,list}:{novel:Novel;selected:NoteNode|null;rootId?:string;list:boolean}) {
-  const roots=novel.sections.finance??[];
-  const scope=financeScope(roots,selected?.id,rootId);
+export function FinanceWorkspace({novel,selected,rootId,list,showInspector}:FinanceScope & {list:boolean;showInspector?:()=>void}) {
+  const {roots,scope,overview,currency,money}=financeReport({novel,selected,rootId});
   const parentId=scope?.transaction?findParentId(roots,scope.id):scope?.id??null;
-  const overview=financeOverview(scope?.transaction?[scope]:scope?.children??roots);
   const noExpenses = overview.entries.length > 0 && overview.expense === BigInt(0);
-  const netColor = overview.net > 0 ? incomeAmountColor : overview.net < 0 ? expenseAmountColor : '';
-  const currency=novel.financeCurrency??'EUR';
-  const formatter=new Intl.NumberFormat(undefined,{style:'currency',currency});
-  const money:Money=minor=>formatter.format(decimalAmount(minor));
   const open=(id:string)=>{const state=useKachamak.getState();state.select(id);state.setRightPanelOpen(true);};
   const reset=()=>{const state=useKachamak.getState();state.setTab('finance');state.select(null);};
   return <section aria-label="Finance workspace" className="@container mx-auto w-full max-w-[100rem] p-4 md:p-6">
@@ -125,6 +149,7 @@ export function FinanceWorkspace({novel,selected,rootId,list}:{novel:Novel;selec
         <h2 className="break-words text-2xl font-semibold">{scope?.title??(list?'Finance list':'Finance dashboard')}</h2>
       </div>
       <div className="flex flex-wrap gap-2">
+        {showInspector&&<button type="button" data-demo-view-action aria-label="Show finance inspector" className={button+' lg:hidden'} onClick={showInspector}><PanelRight size={15}/></button>}
         <select data-demo-edit-action aria-label="Project currency" title="Project currency" className="rounded-md border border-border bg-background px-2 text-sm" value={currency} onChange={e=>{if(validCurrency(e.target.value))useKachamak.getState().updateNovelSettings(novel.id,{financeCurrency:e.target.value});}}>{FINANCE_CURRENCIES.map(c=><option key={c}>{c}</option>)}</select>
         <button data-demo-edit-action className={button} onClick={()=>addFinanceNote(parentId,'folder')}><FolderPlus size={15}/>Folder</button>
         {(['income','expense'] as const).map(type=><button key={type} data-demo-edit-action className={button+' '+typeColor[type]} onClick={()=>addFinanceNote(parentId,type)}><Plus size={15}/>{typeLabel[type]}</button>)}
@@ -133,7 +158,7 @@ export function FinanceWorkspace({novel,selected,rootId,list}:{novel:Novel;selec
     {selected?.transaction && <div className={panel+' mb-4 lg:hidden'}><FinanceEditor key={selected.id} node={selected} currency={currency}/></div>}
     <div className="space-y-4">{!list&&<>
       <div className="grid gap-3 @sm:grid-cols-2 @4xl:grid-cols-4">
-        {([['Total income',overview.income,incomeAmountColor],['Total expenses',overview.expense,expenseAmountColor],['Net result',overview.net,netColor]] as const).map(([title,value,color])=><section key={title} className={panel}>
+        {financeMetrics(overview).map(([title,value,color])=><section key={title} className={panel}>
           <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</h3><strong className={'mt-2 block break-words text-2xl font-semibold tabular-nums '+color}>{money(value)}</strong>
         </section>)}
         <section className="min-w-0 rounded-xl border border-amber-400/35 bg-amber-400/5 p-4"><h3 className="text-xs font-medium uppercase tracking-wide text-amber-300">Break-even</h3>

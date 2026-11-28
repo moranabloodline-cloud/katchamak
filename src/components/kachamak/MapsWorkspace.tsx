@@ -8,8 +8,8 @@ import type {NoteNode,Novel} from '@/lib/kachamak/types';
 import {GalleryImagePicker} from './GalleryImagePicker';
 import {CanvasMapStudio} from './CanvasMapStudio';
 
-type Props={novel:Novel;selected:NoteNode|null;host:HTMLDivElement|null;showTree:()=>void;showTools:()=>void;onToolPicked:()=>void};
-export function MapsWorkspace({novel,selected,host,showTree,showTools,onToolPicked}:Props){
+type Props={novel:Novel;selected:NoteNode|null;host:HTMLDivElement|null;featuresHost:HTMLDivElement|null;showTree:()=>void;showTools:()=>void;onToolPicked:()=>void};
+export function MapsWorkspace({novel,selected,host,featuresHost,showTree,showTools,onToolPicked}:Props){
   const map=selected&&selected.kind!=='folder'?selected:null;
   const image=projectImageSrc(novel.gallery,map?.image);
   const visit=mapVisit(novel,map?.id);
@@ -21,12 +21,13 @@ export function MapsWorkspace({novel,selected,host,showTree,showTools,onToolPick
     <header className="flex min-h-10 shrink-0 items-center gap-2 border-b border-border px-3">
       <button className="md:hidden" type="button" aria-label="Show maps tree" onClick={showTree}><ListTree size={17}/></button>
       <MapIcon size={17} className="text-emerald-300"/><h2 className="mr-auto truncate font-semibold">{selected?.kind==='folder'?selected.title:'Maps'}</h2>
+      {!(map&&image)&&<button data-demo-view-action className={controls+' lg:hidden'} type="button" onClick={showTools}>Inspector</button>}
       <button className={controls} type="button" data-demo-edit-action onClick={()=>create('folder')}><FolderPlus size={14}/>Folder</button>
       <button className={controls} type="button" onClick={()=>create('doc')}><Plus size={14}/>New map</button>
     </header>
     {map&&image?<div className="relative min-h-0 flex-1">
       <CanvasMapStudio key={map.id+':'+image.slice(-24)} block={atlasBlock(map)} image={image} initialPinId={visit?.pinId}
-        host={host} showTools={showTools} onPick={onToolPicked} backLabel={visit?(visit.origin.view==='homepage'?'Back to canvas':'Back to note'):'Map library'} close={()=>leaveMap(novel,map.id)}
+        host={host} featuresHost={featuresHost} showTools={showTools} onPick={onToolPicked} backLabel={visit?(visit.origin.view==='homepage'?'Back to canvas':'Back to note'):'Map library'} close={()=>leaveMap(novel,map.id)}
         persist={atlas=>{
           const state=useKachamak.getState(),book=state.novels.find(b=>b.id===novel.id);
           const live=book&&findProjectMap(book,map.id);

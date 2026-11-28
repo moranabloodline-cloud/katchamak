@@ -31,12 +31,11 @@ export function inspectorWidth(state: PanelState) {
 }
 
 export function inspectorOpen(state: PanelState) {
-  if (state.activeTab === 'gallery' && state.view !== 'homepage') return false;
   return currentSettings(state)?.open ?? state.rightPanelOpen;
 }
 
 export function withInspectorLayout(book: Novel, state: PanelState, layout: {width: number} | {open: boolean}) {
-  if (book.id !== state.activeNovelId || (state.activeTab === 'gallery' && state.view !== 'homepage')) return book;
+  if (book.id !== state.activeNovelId) return book;
   if ('width' in layout ? layout.width === inspectorWidth(state) : layout.open === inspectorOpen(state)) return book;
 
   if (state.view === 'homepage') {
@@ -86,7 +85,7 @@ export function validInspectorByTab(value: unknown) {
     (settings.open === undefined || typeof settings.open === 'boolean') &&
     (tab === 'homepage'
       ? settings.hidden === undefined && (settings.selected === undefined || settings.selected === 'info' || settings.selected === 'tools')
-      : (SECTION_KEYS.includes(tab as SectionKey) || tab === 'trash' || (tab.startsWith('note:') && tab.length > 5)) &&
+      : (SECTION_KEYS.includes(tab as SectionKey) || tab === 'gallery' || tab === 'trash' || (tab.startsWith('note:') && tab.length > 5)) &&
         validHiddenInspectorTabs(settings.hidden) && (settings.selected === undefined ||
           (isInspectorKey(settings.selected) && !settings.hidden.includes(settings.selected)))));
 }

@@ -2,7 +2,8 @@
 
 import {usePanelZoom} from './CtrlZoom';
 import {useEffect, useMemo, useRef, useState, type Dispatch, type DragEvent, type SetStateAction} from 'react';
-import {Check, ChevronDown, ChevronRight, Folder, FolderOpen, FolderPlus, Images, MoreHorizontal, Upload, X} from 'lucide-react';
+import {createPortal} from 'react-dom';
+import {Check, ChevronDown, ChevronRight, Folder, FolderOpen, FolderPlus, Images, MoreHorizontal, PanelRight, Upload, X} from 'lucide-react';
 import {Dialog, DialogContent, DialogHeader, DialogTitle} from '@/components/ui/dialog';
 import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from '@/components/ui/dropdown-menu';
 import {Input} from '@/components/ui/input';
@@ -153,7 +154,9 @@ export function GalleryTree({novel,folderId,openFolder,collapsed,setCollapsed,dr
 
 type Edit = {type:'create';parentId:string|null} | {type:'rename'|'move'|'remove';item:GalleryEntry};
 
-export function GalleryCanvas({novel,folderId,openFolder,setDrag}:Location & {novel:Novel;setDrag:SetGalleryDrag}) {
+type GalleryInspector = {preview:HTMLElement|null;details:HTMLElement|null;show:()=>void};
+
+export function GalleryCanvas({novel,folderId,openFolder,setDrag,inspector}:Location & {novel:Novel;setDrag:SetGalleryDrag;inspector?:GalleryInspector}) {
   const entries=novel.gallery??[];
   const path=galleryPath(entries,folderId);
   const items=useMemo(()=>(novel.gallery??[]).filter(entry=>entry.parentId===folderId)
@@ -241,7 +244,26 @@ export function GalleryCanvas({novel,folderId,openFolder,setDrag}:Location & {no
   }
   const moveOptions=editing?.type==='move'?entries.filter(item=>item.kind==='folder').map(item=>({item,path:galleryPath(entries,item.id)}))
     .filter(option=>!option.path.some(ancestor=>ancestor.id===editing.item.id)).sort((a,b)=>compareNames(a.item,b.item)):[];
-  return <section style={{zoom:"var(--workspace-canvas-zoom, 1)"}} aria-label="Project gallery" className="col-span-full row-start-2 min-h-0 min-w-0 overflow-y-auto overscroll-contain kachamak-scroll">
+  const selectedImage=selection.size===1 ? items.find(item=>item.kind==='image'&&selection.has(item.id)) : undefined;
+  const folderName=['Gallery',...path.map(item=>item.name)].join(' / ');
+  const imageType=selectedImage?.kind==='image'?selectedImage.image.match(/^data:image\/(png|jpeg|webp)[;,]/i)?.[1]?.toUpperCase():undefined;
+  return <section style={{zoom:"var(--workspace-canvas-zoom, 1)"}} aria-label="Project gallery" className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain kachamak-scroll">
+    {inspector?.preview&&createPortal(selectedImage?.kind==='image' ? <section className="space-y-3">
+      <h3 className="break-words text-sm font-semibold">{selectedImage.name}</h3>
+      <img src={selectedImage.image} alt={selectedImage.name} className="max-h-64 w-full rounded-lg border border-border bg-muted/25 object-contain"/>
+      <Button type="button" variant="outline" size="sm" data-demo-view-action onClick={()=>setPreview(selectedImage)}>Open full size</Button>
+    </section>:<p className="text-sm text-muted-foreground">Select one image to preview it here.</p>,inspector.preview)}
+    {inspector?.details&&createPortal(<section className="min-w-0 space-y-3">
+      <h3 className="break-words text-sm font-semibold">{selectedImage?.name??'Folder details'}</h3>
+      <dl className="space-y-2 rounded-lg border border-border bg-card/50 p-3 text-sm">
+        <div><dt className="text-muted-foreground">Location</dt><dd className="break-words">{folderName}</dd></div>
+        {selectedImage ? imageType&&<div><dt className="text-muted-foreground">Format</dt><dd>{imageType}</dd></div> : <>
+          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Images</dt><dd>{imageIds.length}</dd></div>
+          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Folders</dt><dd>{items.length-imageIds.length}</dd></div>
+          {selection.size>1&&<div className="flex justify-between gap-3"><dt className="text-muted-foreground">Selected images</dt><dd>{selection.size}</dd></div>}
+        </>}
+      </dl>
+    </section>,inspector.details)}
     <div className="mx-auto max-w-screen-2xl p-4 sm:p-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Gallery path" className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
@@ -252,6 +274,7 @@ export function GalleryCanvas({novel,folderId,openFolder,setDrag}:Location & {no
             <button type="button" className="max-w-48 truncate rounded p-1 hover:bg-muted" onClick={()=>openFolder(item.id)}>{item.name}</button></span>)}
         </nav>
         <div className="flex flex-wrap items-center gap-2">
+          {inspector&&<Button type="button" variant="outline" size="sm" data-demo-view-action aria-label="Show gallery inspector" className="lg:hidden" onClick={inspector.show}><PanelRight/></Button>}
           {selection.size>0 && <div className="inline-flex items-center gap-1 text-sm text-muted-foreground">
             <span role="status">{selection.size} selected</span>
             <button type="button" aria-label="Clear image selection" title="Clear selection" className="rounded p-1 hover:bg-muted"

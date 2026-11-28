@@ -29,9 +29,9 @@ function FeatureDetails({feature,update,remove,move}:{feature:MapFeature;move:()
   </form>;
 }
 
-type Props={block:HomeBlock;image:string;host?:HTMLElement|null;close:()=>void;
+type Props={block:HomeBlock;image:string;host?:HTMLElement|null;featuresHost?:HTMLElement|null;close:()=>void;
   initialPinId?:string;backLabel:string;onPick?:()=>void;showTools?:()=>void;persist:(next:MapAtlas)=>boolean};
-export function CanvasMapStudio({block,image,host,close,initialPinId,backLabel,onPick,showTools,persist}:Props){
+export function CanvasMapStudio({block,image,host,featuresHost,close,initialPinId,backLabel,onPick,showTools,persist}:Props){
   const atlas=atlasOf(block);
   const [movingPin,setMovingPin]=useState<string|null>(null);
   const [tool,setTool]=useState<MapTool>('inspect'),[points,setPoints]=useState<Point[]>([]),[name,setName]=useState('');
@@ -47,11 +47,14 @@ export function CanvasMapStudio({block,image,host,close,initialPinId,backLabel,o
     el.addEventListener('wheel',wheel,{passive:false});
     return ()=>{reset();el.removeEventListener('wheel',wheel);if(lastFocus.current instanceof HTMLElement&&lastFocus.current.isConnected)lastFocus.current.focus({preventScroll:true});};
   },[]);
-  useEffect(()=>{
+  function centerFeature(id:string){
     const area=scroll.current;
-    if(!initialPinId||!aspect||!area)return;
-    const pin=Array.from(area.querySelectorAll<HTMLElement>('[data-feature-id]')).find(el=>el.dataset.featureId===initialPinId);
+    if(!area)return;
+    const pin=Array.from(area.querySelectorAll('[data-feature-id]')).find(el=>el.getAttribute('data-feature-id')===id);
     if(pin){const a=area.getBoundingClientRect(),p=pin.getBoundingClientRect();area.scrollTop+=p.top-a.top-area.clientHeight/2+p.height/2;area.scrollLeft+=p.left-a.left-area.clientWidth/2+p.width/2;}
+  }
+  useEffect(()=>{
+    if(initialPinId&&aspect)centerFeature(initialPinId);
   },[initialPinId,aspect]);
   const active=atlas.features.find(f=>f.id===selected);
   const km=mapDistance(points,atlas,aspect),scaled=!!(atlas.geo||atlas.kmPerWidth);
@@ -94,6 +97,13 @@ export function CanvasMapStudio({block,image,host,close,initialPinId,backLabel,o
   const edit=tool==='pin'||tool==='path'||tool==='region';
   const distance=km===null?'':new Intl.NumberFormat(undefined,{maximumFractionDigits:2}).format(unit==='mi'?km/1.609344:km)+' '+unit;
   const hint=tool==='pin'?'Click the map to place the pin.':tool==='path'?'Click along the path. Double-click or press Enter to finish.':tool==='region'?'Click around the boundary. Click the first point or press Enter to finish.':tool==='calibrate'?'Choose two points a known distance apart.':tool==='measure'?(scaled?'Click the map or pick named pins to measure.':'Set a known distance to calibrate this map.'):'';
+  const featureList=atlas.features.length>0 ? <div className="atlas-register"><h4>Map features <small>{atlas.features.length}</small></h4>{atlas.features.map(f=>{
+    const Icon=f.kind==='pin'?pinIcons[f.category]:f.kind==='path'?Route:Scan;
+    return <button type="button" data-demo-view-action key={f.id} aria-pressed={f.id===selected} onClick={()=>{
+      if(tool==='measure'&&f.kind==='pin')place(f.point);
+      else {choose('inspect');setSelected(f.id);if(featuresHost)centerFeature(f.id);}
+    }}><Icon size={15}/><span>{f.name}</span><small>{featureLabel(f)}</small></button>;
+  })}</div> : null;
   const controls=<section className="atlas-panel" aria-label="Map tools">
     <h3>Map tools</h3><ToolButtons tool={tool} choose={choose}/>
     {edit&&<div className="atlas-editor">
@@ -108,10 +118,7 @@ export function CanvasMapStudio({block,image,host,close,initialPinId,backLabel,o
       {tool==='calibrate'&&<label>Known distance ({unit})<input type="number" min="0" step="any" value={known} onChange={e=>setKnown(e.target.value)}/></label>}
     </div>}
     {active&&<FeatureDetails key={JSON.stringify(active)} feature={active} move={()=>{if(active.kind==='pin'){choose('pin');setMovingPin(active.id);setName(active.name);setCategory(active.category);}}} update={f=>save({...atlas,features:atlas.features.map(old=>old.id===f.id?f:old)})} remove={()=>{if(save({...atlas,features:atlas.features.filter(f=>f.id!==active.id)}))setSelected('');}}/>}
-    {atlas.features.length>0&&<div className="atlas-register"><h4>Map features <small>{atlas.features.length}</small></h4>{atlas.features.map(f=>{
-      const Icon=f.kind==='pin'?pinIcons[f.category]:f.kind==='path'?Route:Scan;
-      return <button type="button" key={f.id} aria-pressed={f.id===selected} onClick={()=>{if(tool==='measure'&&f.kind==='pin')place(f.point);else {choose('inspect');setSelected(f.id);}}}><Icon size={15}/><span>{f.name}</span><small>{featureLabel(f)}</small></button>;
-    })}</div>}
+    {!featuresHost&&featureList}
   </section>;
   return <section className="atlas-studio" aria-label="Map workspace" onKeyDown={e=>{
     if(e.defaultPrevented)return;
@@ -122,10 +129,13 @@ export function CanvasMapStudio({block,image,host,close,initialPinId,backLabel,o
       <button type="button" aria-label="Zoom out of map" disabled={zoom<=.5} onClick={()=>setZoom(Math.max(.5,zoom/1.25))}><Minus size={15}/></button>
       <button type="button" title="Fit map width" onClick={()=>setZoom(1)}>{Math.round(zoom*100)}%</button>
       <button type="button" aria-label="Zoom into map" disabled={zoom>=4} onClick={()=>setZoom(Math.min(4,zoom*1.25))}><Plus size={15}/></button>
-      <button type="button" className={host?'lg:hidden':''} onClick={()=>{if(showTools)showTools();else setLocalTools(v=>!v);}}>Tools</button>
+      <button type="button" data-demo-view-action className={host?'lg:hidden':''} onClick={()=>{if(showTools)showTools();else setLocalTools(v=>!v);}}>Tools</button>
     </header>
     {!host&&localTools&&<div className="atlas-local-tools">{controls}</div>}
     {host&&createPortal(controls,host)}
+    {featuresHost&&createPortal(<section className="atlas-panel" aria-label="Map features">
+      {featureList??<p className="text-sm text-muted-foreground">This map has no pins, paths, or regions yet.</p>}
+    </section>,featuresHost)}
     <div ref={scroll} className="atlas-scroll"><div className="atlas-sheet" style={{width:(100*zoom)+'%'}}>
       <CanvasMapSurface block={block} image={image} tool={tool} points={points} selected={selected} onPoint={place} onFinish={finish} undoPoint={()=>setPoints(p=>p.slice(0,-1))} onAspect={setAspect} onSelect={id=>{choose('inspect');setSelected(id);}}/>
     </div></div>

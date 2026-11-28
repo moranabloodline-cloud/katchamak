@@ -52,7 +52,7 @@ modern.trash = [{ id: 'trash', section: 'binder', node: node('deleted', {childre
 modern.hiddenInspectorTabs = ['info','details','mentions','family'];
 modern.homepage = {locked:true,blocks:[],synopsis:'<p>Book map</p>',notes:'<p>Root notes</p>'};
 modern.homePages = [{id:'child',parentId:'home',title:'Second act',locked:false,blocks:[],notes:'<p>Child notes</p>'}];
-modern.inspectorByTab = {homepage:{selected:'tools',open:true,width:295},binder:{hidden:['mentions'],selected:'details',width:415,open:false},'note:chapter':{hidden:[],selected:'mentions'}};
+modern.inspectorByTab = {homepage:{selected:'tools',open:true,width:295},binder:{hidden:['mentions'],selected:'details',width:415,open:false},gallery:{hidden:[],width:320,open:false},'note:chapter':{hidden:[],selected:'mentions'}};
 modern.hiddenSections = ['planning']; modern.openNoteTabs = ['chapter']; modern.extension = { retained: true };
 const wrap = novel => ({ novels: [novel], collections: [] });
 const clone = value => JSON.parse(JSON.stringify(value));
