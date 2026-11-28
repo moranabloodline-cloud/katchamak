@@ -32,7 +32,8 @@ import {validAtlas} from './canvas-map';
 import {validNoteMap} from './note-map';
 import {DEFAULT_PAGE_FORMAT,validNotePageSettings,validNoteFontSize,validPageFormat,validTabPageSettings,type FormatTab,type TabPageSettings,type PageFormat} from './page-format';
 import {type CanvasInspectorTab, changeInspectorTab, clampInspectorWidth, inspectorOpen, inspectorSettings, withInspectorLayout} from './inspector-tabs';
-import {moveWorkspaceTabOrder,workspaceTabs,isWorkspaceTabHidden,revealWorkspaceTab,visibleTabLocation} from './workspace-tabs';
+import {moveWorkspaceTabOrder,workspaceTabs,isWorkspaceTabHidden,revealWorkspaceTab,visibleTabLocation,workspaceTabNameTaken} from './workspace-tabs';
+import type {WorkspaceTabKey} from './types';
 import {validDocumentTarget} from './document-target';
 import {familyDeletionImpact,validFamilyMembers,validFamilyRelationships} from './family-tree';
 import {relationshipKey,validKind} from './kinship';
@@ -133,9 +134,9 @@ interface KachamakState {
 
   /* workspace */
   setTab: (tab: TabKey) => void;
-  openNoteTab: (id: string) => void;
+  openNoteTab: (id: string) => string | null;
   moveWorkspaceTab: (projectId:string,from:TabKey,to:TabKey) => void;
-  hideTab: (projectId:string,tab:TabKey) => void;
+  hideTab: (projectId:string,tab:WorkspaceTabKey,hidden?:boolean) => void;
   setInspectorTabHidden: (projectId:string,tab:InspectorTabKey,hidden:boolean) => void;
   selectCanvasInspectorTab: (projectId:string,tab:CanvasInspectorTab) => void;
   selectInspectorTab: (projectId:string,tab:InspectorTabKey) => void;
@@ -576,9 +577,12 @@ export const useKachamak = create<KachamakState>()(
       })),
       openNoteTab: (id) => {
         const novel=get().novels.find(n=>n.id===get().activeNovelId);
-        if(!novel || !findNodeInNovel(novel,id)) return;
+        const hit=novel&&findNodeInNovel(novel,id);
+        if(!novel||!hit)return 'This note is no longer available.';
+        if(!novel.openNoteTabs?.includes(id)&&workspaceTabNameTaken(novel,hit.node.title,id))return 'A tab with this name already exists.';
         if(get().view==='homepage')get().select(id);
         set(s=>({novels:s.novels.map(n=>n.id===novel.id?touch({...revealWorkspaceTab(n,`note:${id}`),openNoteTabs:[...new Set([...(n.openNoteTabs||[]),id])]}):n),activeTab:`note:${id}`,renamingNodeId:null}));
+        return null;
       },
       moveWorkspaceTab: (projectId,from,to)=>set(s=>{
         if(s.activeNovelId!==projectId)return s;
@@ -595,9 +599,17 @@ export const useKachamak = create<KachamakState>()(
         return {novels:s.novels.map(n=>n===book?touch({...book,inspectorByTab:{...book.inspectorByTab,homepage}}):n)};
       }),
       selectInspectorTab: (projectId,tab) => set(s => updateInspectorTab(s, projectId, tab, 'select')),
-      hideTab: (projectId,tab) => set(s=>{
+      hideTab: (projectId,tab,hidden=true) => set(s=>{
         const novel=s.novels.find(n=>n.id===projectId);
-        if(projectId!==s.activeNovelId||!novel||!workspaceTabs(novel).some(t=>t.key===tab))return s;
+        if(projectId!==s.activeNovelId||!novel)return s;
+        if(tab==='canvas'){
+          const current=novel.hiddenTabs??[];
+          if(current.includes(tab)===hidden)return s;
+          const updated=touch({...novel,hiddenTabs:hidden?[...current,tab]:current.filter(key=>key!==tab)});
+          return {novels:s.novels.map(book=>book===novel?updated:book),
+            ...(hidden&&s.view==='homepage'?{view:s.activeTab==='timeline'?'timeline' as const:s.activeTab==='family'?'family' as const:'write' as const}:{})};
+        }
+        if(!hidden||!workspaceTabs(novel).some(t=>t.key===tab))return s;
         const updated=touch({...novel,hiddenTabs:[...(novel.hiddenTabs??[]),tab]});
         return {novels:s.novels.map(n=>n===novel?updated:n),
           ...(s.activeTab===tab?{...visibleTabLocation(updated,tab,s.view),renamingNodeId:null}:{})};
@@ -614,8 +626,15 @@ export const useKachamak = create<KachamakState>()(
         return {novels:state.novels.map(n=>n===book?touch({...book,gallery}):n)};
       }),
       closeTab: (tab) => {
-        if(['binder','codex','timeline','gallery','trash'].includes(tab)) return;
-        set(s=>({novels:s.novels.map(n=>n.id===s.activeNovelId?touch({...n,...(tab.startsWith('note:')?{openNoteTabs:(n.openNoteTabs||[]).filter(id=>id!==tab.slice(5))}:{hiddenSections:[...new Set([...(n.hiddenSections||[]),tab as SectionKey])]})}):n),activeTab:s.activeTab===tab?'binder':s.activeTab}));
+        if(!tab.startsWith('note:'))return;
+        set(s=>{
+          const book=s.novels.find(n=>n.id===s.activeNovelId);
+          const id=tab.slice(5);
+          if(!book?.openNoteTabs?.includes(id))return s;
+          const updated=touch({...book,openNoteTabs:book.openNoteTabs.filter(noteId=>noteId!==id),
+            hiddenTabs:book.hiddenTabs?.filter(key=>key!==tab)});
+          return {novels:s.novels.map(n=>n===book?updated:n),activeTab:s.activeTab===tab?'binder':s.activeTab};
+        });
       },
       showSection: (section) => set(s=>({...(section==='family'?{view:'family' as const,selectedNodeId:s.novels.find(n=>n.id===s.activeNovelId)?.sections.family?.find(n=>!n.hidden)?.id??null}:{}),novels:s.novels.map(n=>n.id===s.activeNovelId?touch(revealWorkspaceTab(n,section)):n),activeTab:section})),
       changeFamilyRelationship: (projectId,treeId,relation,remove=false) => {
@@ -895,6 +914,7 @@ export const useKachamak = create<KachamakState>()(
         const roots = novel.sections[section];
         const target = findNode(roots, id);
         if (!target) return;
+        if(patch.title!==undefined&&patch.title!==target.title&&novel.openNoteTabs?.includes(id)&&workspaceTabNameTaken(novel,patch.title,id))return;
         if(patch.ignoreAutoLinking !== undefined && typeof patch.ignoreAutoLinking !== 'boolean')return;
         if (patch.bookStyle && (section!=="publish" || target.kind==="folder" || !validBookStyle(patch.bookStyle) || !availableProjectImage(novel.gallery,patch.bookStyle.chapterImage))) return;
         if (patch.kanban !== undefined && (!validKanban(patch.kanban) || patch.kanban.columns.some(col => col.cards.some(card => !availableProjectImage(novel.gallery,card.cover))))) return;
@@ -1169,7 +1189,7 @@ export const useKachamak = create<KachamakState>()(
     },get),
     {
       name: STORAGE_KEY,
-      version: 72,
+      version: 73,
       storage: createSessionStorage<KachamakState>(),
       /* v0 → v1: original-style statuses, free-text labels instead of label ids
          v2 → v3: every note gets its icon + colour (like the original app —
@@ -1182,6 +1202,7 @@ export const useKachamak = create<KachamakState>()(
          (no data migration; older stores simply lack the field) */
       migrate: (persisted, version) => {
         const s = persisted as KachamakState;
+        if (version < 73) { /* Older projects show Canvas by default. */ }
         if (version < 71) { /* Map is opt-in in the Codex Details order; existing notes need no new fields. */ }
         if (version < 70) { /* Existing map pins are read in place until their first atlas edit. */ }
         if (version < 69) { /* Cards without a group ID remain independent. */ }

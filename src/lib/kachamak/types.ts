@@ -33,6 +33,8 @@ export const SECTION_KEYS: SectionKey[] = [
 
 export type TabKey = SectionKey | "gallery" | "trash" | `note:${string}`;
 
+export type WorkspaceTabKey = TabKey | 'canvas';
+
 export const INSPECTOR_TABS = [
   { key: 'info', label: 'Info' },
   { key: 'details', label: 'Details' },
@@ -167,7 +169,7 @@ export interface Novel {
   tabOrder?: TabKey[];
   tabFormats?: Partial<Record<import('./page-format').FormatTab,import('./page-format').TabPageSettings>>;
   hiddenSections?: SectionKey[];
-  hiddenTabs?: TabKey[];
+  hiddenTabs?: WorkspaceTabKey[];
   hiddenInspectorTabs?: InspectorTabKey[];
   inspectorByTab?: Partial<Record<TabKey, import('./inspector-tabs').InspectorSettings>> & {homepage?: import('./inspector-tabs').CanvasInspectorSettings};
   timeline?: TimelinePreferences;

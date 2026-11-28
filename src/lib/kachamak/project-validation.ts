@@ -70,7 +70,7 @@ export function isReadableProject(value: unknown): boolean {
     if(n.homepageRemoved!==true || n.homepage!==undefined) return false;
     if(Array.isArray(n.homePages) && n.homePages.some(p=>p.parentId===HOME_ROOT)) return false;
   }
-  if(!validFamilyRelationships(n.familyRelationships) || !validWorkspaceTabOrder(n.tabOrder) || !validWorkspaceTabOrder(n.hiddenTabs))return false;
+  if(!validFamilyRelationships(n.familyRelationships) || !validWorkspaceTabOrder(n.tabOrder) || !validWorkspaceTabOrder(n.hiddenTabs,true))return false;
   if (n.hiddenInspectorTabs !== undefined && !validHiddenInspectorTabs(n.hiddenInspectorTabs)) return false;
   if (!validInspectorByTab(n.inspectorByTab)) return false;
   if (n.hiddenSections !== undefined && (!Array.isArray(n.hiddenSections) || !n.hiddenSections.every(k => ['planning','research','templates','prompts','family','finance','kanban','publish','maps'].includes(k)))) return false;

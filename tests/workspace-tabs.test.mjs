@@ -3,7 +3,7 @@ import {JSDOM} from 'jsdom';
 const dom=new JSDOM('<!doctype html><html><body></body></html>',{url:'https://test.local'}).window;
 Object.defineProperty(globalThis,'window',{configurable:true,value:dom});Object.defineProperty(globalThis,'document',{configurable:true,value:dom.document});
 const {useKachamak,isUsableBackup}=await import('../src/lib/kachamak/store.ts');
-const {workspaceTabs,validWorkspaceTabOrder}=await import('../src/lib/kachamak/workspace-tabs.ts');
+const {workspaceTabs,validWorkspaceTabOrder,workspaceTabNameTaken}=await import('../src/lib/kachamak/workspace-tabs.ts');
 const {cloneWorkspaceTab,cloneableWorkspaceTabs}=await import('../src/lib/kachamak/clone-workspace-tab.ts');
 const {contentText}=await import('../src/lib/kachamak/note-links.ts');
 const {newNovel}=await import('../src/lib/kachamak/seed.ts');
@@ -19,7 +19,24 @@ actions.moveWorkspaceTab(projectId,`note:${folder}`,'codex');assert.deepEqual(ke
 assert.equal(novel().sections,sections,'Moving tabs never rewrites manuscript nodes');assert.equal(useKachamak.getState().activeTab,active);assert.equal(useKachamak.getState().selectedNodeId,selection,'Dragging does not navigate away from the current note');
 actions.closeTab(`note:${folder}`);assert.ok(!keys().includes(`note:${folder}`));actions.openNoteTab(folder);assert.equal(keys()[2],`note:${folder}`,'Reopening a folder restores its remembered position');
 actions.updateNode('binder',folder,{title:'Renamed World'});assert.equal(workspaceTabs(novel())[2].label,'Renamed World','Labels follow renaming without changing identity/order');
-const planningPosition=keys().indexOf('planning');actions.closeTab('planning');assert.ok(!keys().includes('planning'));actions.showSection('planning');assert.equal(keys().indexOf('planning'),planningPosition);
+const planningPosition=keys().indexOf('planning');
+actions.closeTab('planning');assert.equal(keys().indexOf('planning'),planningPosition,'Closing any system tab is blocked');
+actions.hideTab(projectId,'planning');assert.ok(!keys().includes('planning'));
+actions.showSection('planning');assert.equal(keys().indexOf('planning'),planningPosition);
+actions.hideTab(projectId,'canvas');
+assert.ok(novel().hiddenTabs.includes('canvas'));
+assert.ok(validCloudLibrary({novels:[novel()],collections:[]}));
+actions.hideTab(projectId,'canvas',false);
+assert.ok(!novel().hiddenTabs.includes('canvas'));
+assert.ok(workspaceTabNameTaken(novel(),'  ＢＩＮＤＥＲ  '));
+assert.ok(workspaceTabNameTaken(novel(),' renamed  world '));
+actions.updateNode('binder',folder,{title:'codex'});
+assert.equal(workspaceTabs(novel()).find(tab=>tab.key==='note:'+folder).label,'Renamed World');
+const conflicting=actions.addNode('binder',null,'doc','Gallery');
+assert.match(actions.openNoteTab(conflicting),/already exists/);
+assert.ok(!novel().openNoteTabs.includes(conflicting));
+actions.deleteNode('binder',conflicting);
+
 const allTabs=keys();
 const folderTab=`note:${folder}`;
 actions.setTab('codex');
@@ -94,7 +111,52 @@ const next=cloneWorkspaceTab(source,'binder',nestedDestination,`note:${copied.id
 assert.equal(next.sections.prompts[0].children[0].children[1].title,'Sort This');
 assert.equal(next.sections.prompts[0].children[1],again.sections.prompts[0].children[1]);
 assert.ok(validCloudLibrary({novels:[source,JSON.parse(JSON.stringify(next))],collections:[]}));
-assert.ok(!cloneableWorkspaceTabs(source).some(tab=>tab.key==='timeline'||tab.key==='note:timeline-note'));
+assert.ok(cloneableWorkspaceTabs(source).some(tab=>tab.key==='timeline'));
+assert.ok(cloneableWorkspaceTabs(source).some(tab=>tab.key==='note:timeline-note'));
+const assetBook=structuredClone(source);
+assetBook.gallery=[
+  {id:'album',kind:'folder',name:'Images',parentId:null},
+  {id:'raster',kind:'image',name:'Banner',parentId:'album',image:'data:image/png;base64,aGVsbG8='},
+];
+assetBook.homepage={title:'Canvas root',locked:false,blocks:[{id:'cover',layout:'image',image:'gallery:raster',title:'Banner',text:'',width:'standard',target:{kind:'page',id:'annex'}}]};
+assetBook.homePages=[{id:'annex',title:'Annex',parentId:'home',locked:false,blocks:[]}];
+const galleryClone=cloneWorkspaceTab(assetBook,'gallery',target,'gallery',true);
+assert.equal(galleryClone.novel.gallery[1].parentId,galleryClone.novel.gallery[0].id);
+assert.notEqual(galleryClone.novel.gallery[0].id,'album');
+const canvasClone=cloneWorkspaceTab(assetBook,'canvas',target,'canvas',true);
+const [rootCopy,annexCopy]=canvasClone.novel.homePages;
+assert.equal(annexCopy.parentId,rootCopy.id);
+assert.equal(rootCopy.blocks[0].target.id,annexCopy.id);
+assert.equal(rootCopy.blocks[0].image,'gallery:'+canvasClone.novel.gallery[0].id);
+assetBook.sections.timeline=[{...assetBook.sections.timeline[0],event:{type:'event',start:25,precision:'day',banner:'gallery:raster',groupId:'story'}}];
+assetBook.timeline={rootId:null,detail:'titles',compact:false,groups:[{id:'story',name:'Story',color:'#012345'}]};
+const timelineClone=cloneWorkspaceTab(assetBook,'timeline',target,'timeline',true);
+const eventCopy=timelineClone.novel.sections.timeline[0].children[0].event;
+assert.equal(eventCopy.groupId,timelineClone.novel.timeline.groups[0].id);
+assert.equal(eventCopy.banner,'gallery:'+timelineClone.novel.gallery[0].id);
+assert.ok(validCloudLibrary({novels:[galleryClone.novel],collections:[]}));
+assert.ok(validCloudLibrary({novels:[canvasClone.novel],collections:[]}));
+assert.ok(validCloudLibrary({novels:[timelineClone.novel],collections:[]}));
+const specialization={...assetBook,sections:{...assetBook.sections},publishEnabled:true,mapsEnabled:true,financeCurrency:'RSD'};
+const typed=(id,fields)=>({...parent,...fields,id,title:id,children:[],content:'',synopsis:'',notes:'',links:undefined,linkChoices:undefined});
+specialization.sections.codex=[typed('Ada',{}),typed('Ben',{})];
+specialization.sections.family=[typed('Relations',{familyMembers:['Ada','Ben']})];
+specialization.familyRelationships=[{from:'Ada',to:'Ben',kind:'custom',label:'Ally'}];
+specialization.sections.maps=[typed('Atlas',{image:'gallery:raster',mapAtlas:{features:[]}})];
+specialization.sections.finance=[typed('Sale',{transaction:{type:'income',amountMinor:275,date:'2026-11-29',description:''}})];
+specialization.sections.kanban=[typed('Board',{kanban:{columns:[{id:'first',title:'To do',cards:[{id:'card',title:'Card',description:'',priority:'Normal',due:'',cover:'gallery:raster'}]}]}})];
+const {baseStyle}=await import('../src/lib/kachamak/book-style.ts');
+specialization.sections.publish=[typed('Style',{bookStyle:{...baseStyle,chapterImage:'gallery:raster'}})];
+for(const key of ['family','maps','publish','finance','kanban']){
+  const book=cloneWorkspaceTab(specialization,key,target,key,true).novel;
+  assert.ok(validCloudLibrary({novels:[book],collections:[]}),key);
+  const newNote=book.sections[key][0].children[0];
+  assert.notEqual(newNote.id,specialization.sections[key][0].id);
+  if(key==='family')assert.deepEqual(newNote.familyMembers,book.sections.codex.map(note=>note.id));
+  if(key==='finance')assert.equal(book.financeCurrency,'RSD');
+  if(key==='publish')assert.equal(newNote.bookStyle.chapterImage,'gallery:'+book.gallery[0].id);
+  if(key==='kanban')assert.equal(newNote.kanban.columns[0].cards[0].cover,'gallery:'+book.gallery[0].id);
+}
 assert.throws(()=>cloneWorkspaceTab(source,'timeline',target,'binder'),/no longer available/);
 assert.throws(()=>cloneWorkspaceTab(source,'binder',target,'timeline'),/no longer available/);
 assert.throws(()=>cloneWorkspaceTab(source,'binder',source,'codex'),/different/);

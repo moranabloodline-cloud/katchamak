@@ -1,8 +1,8 @@
-import {TABS,type Novel,type TabKey,type SectionKey,type ViewMode} from './types';
+import {TABS,type Novel,type TabKey,type SectionKey,type ViewMode,type WorkspaceTabKey} from './types';
 import {findNodeInNovel} from './utils';
 
-export function validWorkspaceTabOrder(value:unknown):value is TabKey[]|undefined {
-  return value===undefined||Array.isArray(value)&&value.length<=10000&&new Set(value).size===value.length&&value.every(key=>typeof key==='string'&&(/^(binder|codex|planning|research|templates|prompts|timeline|family|finance|kanban|publish|maps|gallery)$/.test(key)||/^note:[a-zA-Z0-9_-]{1,128}$/.test(key)));
+export function validWorkspaceTabOrder(value:unknown,allowCanvas=false):boolean {
+  return value===undefined||Array.isArray(value)&&value.length<=10000&&new Set(value).size===value.length&&value.every(key=>typeof key==='string'&&(allowCanvas&&key==='canvas'||/^(binder|codex|planning|research|templates|prompts|timeline|family|finance|kanban|publish|maps|gallery)$/.test(key)||/^note:[a-zA-Z0-9_-]{1,128}$/.test(key)));
 }
 function availableTabs(novel:Novel): {key:TabKey;label:string;color?:string}[] {
   return [...TABS.filter(tab=>tab.key!=='trash'&&tab.key!=='timeline'&&tab.key!=='family'),...(novel.openNoteTabs??[]).flatMap(id=>{
@@ -12,8 +12,13 @@ function availableTabs(novel:Novel): {key:TabKey;label:string;color?:string}[] {
 function rememberedOrder(novel:Novel,tabs=availableTabs(novel)) {
   return [...new Set([...(validWorkspaceTabOrder(novel.tabOrder)?novel.tabOrder??[]:[]),...tabs.map(tab=>tab.key)])];
 }
-export function isWorkspaceTabHidden(novel:Novel,key:TabKey) {
+export function isWorkspaceTabHidden(novel:Novel,key:WorkspaceTabKey) {
   return (key==='maps' && !novel.mapsEnabled && !novel.sections.maps?.length) || (key==='publish' && !novel.publishEnabled && !novel.sections.publish?.length) || (key==='finance' && !novel.financeCurrency && !novel.sections.finance?.length) || !!(novel.hiddenTabs?.includes(key) || novel.hiddenSections?.includes(key as SectionKey));
+}
+export function workspaceTabNameTaken(novel:Novel, title:string, exceptId?:string) {
+  const normalize=(name:string)=>name.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+  const name=normalize(title);
+  return name==='canvas'||name==='trash'||availableTabs(novel).some(tab=>tab.key!==`note:${exceptId}`&&normalize(tab.label)===name);
 }
 function orderedTabs(novel:Novel) {
   const tabs=availableTabs(novel), byKey=new Map(tabs.map(tab=>[tab.key,tab]));

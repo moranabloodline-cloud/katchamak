@@ -3,24 +3,26 @@
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { cloneableWorkspaceTabs } from '@/lib/kachamak/clone-workspace-tab';
+import { cloneDestinationTabs } from '@/lib/kachamak/clone-workspace-tab';
 import { saveWorkspaceClone, useWebLibrary } from '@/lib/kachamak/cloud-library';
 import { useKachamak } from '@/lib/kachamak/store';
-import type { TabKey } from '@/lib/kachamak/types';
+import type { WorkspaceTabKey } from '@/lib/kachamak/types';
 
 export function CloneWorkspaceTabDialog({sourceId, tab, onClose}: {
   sourceId: string;
-  tab: { key: TabKey; label: string; color?: string };
+  tab: { key: WorkspaceTabKey; label: string; color?: string };
   onClose: () => void;
 }) {
   const novels = useKachamak(s => s.novels);
   const [projectId, setProjectId] = useState('');
-  const [tabKey, setTabKey] = useState<TabKey | ''>('');
+  const [tabKey, setWorkspaceTabKey] = useState<WorkspaceTabKey | ''>('');
   const [error, setError] = useState('');
   const submitted = useRef(false);
   const projects = novels.filter(novel => novel.id !== sourceId && !novel.archived);
   const destination = projects.find(project => project.id === projectId);
-  const tabs = destination ? cloneableWorkspaceTabs(destination) : [];
+  const source=novels.find(novel=>novel.id===sourceId);
+  const tabs = source&&destination ? cloneDestinationTabs(source,tab.key,destination) : [];
+  const assetTab=tab.key==='canvas'||tab.key==='gallery';
   const selected = tabs.find(item => item.key === tabKey);
   const field = 'w-full rounded border border-white/15 bg-background px-3 py-2 text-sm disabled:opacity-50';
 
@@ -37,9 +39,9 @@ export function CloneWorkspaceTabDialog({sourceId, tab, onClose}: {
       const { count, saving } = saveWorkspaceClone(source, tab.key, target, selected.key);
       submitted.current = true;
       onClose();
-      const location = `${target.title} → ${selected.label} → Sort This`;
+      const location = target.title+' → '+selected.label+(assetTab?'':' → Sort This');
       void saving.then(
-        () => toast.success(count === null ? `Saved the previous clone to ${location}.` : `Copied ${count} ${count === 1 ? 'note' : 'notes'} to ${location}.`),
+        () => toast.success(count === null ? `Saved the previous clone to ${location}.` : `Copied ${count} ${assetTab?(count===1?'item':'items'):(count===1?'note':'notes')} to ${location}.`),
         () => toast.error(count === null ? 'Could not confirm this clone. Check Retry save or Settings → Data & Privacy → Cloud storage.' : 'The copies are pending in this window. Use Retry save to keep them.'),
       );
     } catch (cause) {
@@ -51,19 +53,19 @@ export function CloneWorkspaceTabDialog({sourceId, tab, onClose}: {
     <DialogContent>
       <DialogHeader>
         <DialogTitle>Clone to project</DialogTitle>
-        <DialogDescription>Copy notes from <span style={{color:tab.color || undefined}}>{tab.label}</span> into Sort This in the destination tab.</DialogDescription>
+        <DialogDescription>Copy <span style={{color:tab.color || undefined}}>{tab.label}</span> into the destination tab{assetTab?'':' under Sort This'}.</DialogDescription>
       </DialogHeader>
       <form className="space-y-4" onSubmit={event => { event.preventDefault(); submit(); }}>
         <label className="block space-y-1 text-sm">
           <span>Destination project</span>
-          <select className={field} value={projectId} onChange={event => { setProjectId(event.target.value); setTabKey(''); setError(''); }}>
+          <select className={field} value={projectId} onChange={event => { setProjectId(event.target.value); setWorkspaceTabKey(''); setError(''); }}>
             <option value="">Choose a project</option>
             {projects.map(project => <option key={project.id} value={project.id}>{project.title}{project.seriesIndex ? ` · ${project.seriesIndex}` : ''}</option>)}
           </select>
         </label>
         <label className="block space-y-1 text-sm">
           <span>Destination tab</span>
-          <select className={field} value={tabKey} disabled={!destination} onChange={event => { setTabKey(event.target.value as TabKey); setError(''); }}>
+          <select className={field} value={tabKey} disabled={!destination} onChange={event => { setWorkspaceTabKey(event.target.value as WorkspaceTabKey); setError(''); }}>
             <option value="">Choose a tab</option>
             {tabs.map(item => <option key={item.key} style={{color:item.color || undefined}} value={item.key}>{item.label}</option>)}
           </select>

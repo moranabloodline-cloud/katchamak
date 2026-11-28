@@ -47,6 +47,7 @@ import {
 import { familyDeletionImpact } from "@/lib/kachamak/family-tree";
 import { WorkspaceNavigation } from "./WorkspaceNavigation";
 import { TemplatePicker } from "./TemplatePicker";
+import {workspaceTabNameTaken} from '@/lib/kachamak/workspace-tabs';
 import { toast } from "sonner";
 import {ContextMenu,ContextMenuTrigger,ContextMenuContent,ContextMenuItem,ContextMenuSeparator} from "@/components/ui/context-menu";
 
@@ -194,6 +195,12 @@ function TreeRow({ node, section, depth, novelTitle, dnd, revealed, onDismissRev
     setRenamingNode(null);
     const v = draft.trim();
     if (v && v !== node.title) {
+      const state=useKachamak.getState();
+      const book=state.novels.find(n=>n.id===state.activeNovelId);
+      if(book?.openNoteTabs?.includes(node.id)&&workspaceTabNameTaken(book,v,node.id)){
+        toast.error('A tab with this name already exists.');
+        return;
+      }
       updateNode(section, node.id, { title: v });
     }
   };
@@ -390,7 +397,7 @@ function TreeRow({ node, section, depth, novelTitle, dnd, revealed, onDismissRev
               <DropdownMenuItem onSelect={() => setRenamingNode(node.id)}>
                 Rename
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => useKachamak.getState().openNoteTab(node.id)}>Open as tab</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => {const error=useKachamak.getState().openNoteTab(node.id);if(error)toast.error(error);}}>Open as tab</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => duplicateNode(section, node.id)}>
                 Duplicate
               </DropdownMenuItem>

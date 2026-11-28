@@ -25,6 +25,8 @@ import type {HomePageEntry} from '@/lib/kachamak/homepage';
 import type {GalleryImage} from '@/lib/kachamak/project-image';
 import { selectedInspectorTab, type InspectorTabAction } from "@/lib/kachamak/inspector-tabs";
 import { changeNoteInspectorTab, useNoteInspectorSettings } from "@/lib/kachamak/note-inspector-settings";
+import {saveZoomSetting, useZoomSetting} from '@/lib/kachamak/workspace-zoom';
+import {isDemoWorkspace} from '@/lib/kachamak/demo-workspace';
 import { INSPECTOR_TABS, type InspectorTabKey, type Novel, type NoteNode, type SectionKey } from "@/lib/kachamak/types";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
@@ -107,6 +109,11 @@ function SynopsisResizer({
   );
 }
 
+const toolsTab = {key:'tools',label:'Tools'} as const;
+const manuscriptTab = {key:'manuscript',label:'Manuscript'} as const;
+type RibbonTab = InspectorTabKey | 'tools' | 'manuscript';
+type RibbonLayout = {order?:RibbonTab[];hidden?:RibbonTab[];selected?:RibbonTab};
+
 export function RightPanel({
   novel,
   node,
@@ -145,8 +152,25 @@ export function RightPanel({
   const workspace = useKachamak(s => s.activeTab);
   const inspectorNoteId = canvas || infoOnly || mapTools || publishTools ? undefined : node?.id;
   const settings = useNoteInspectorSettings(novel, workspace, inspectorNoteId);
-  const visibleTabs = INSPECTOR_TABS.filter(t => infoOnly ? t.key === 'info' : !settings.hidden.includes(t.key));
-  const hiddenTabs = INSPECTOR_TABS.filter(t => settings.hidden.includes(t.key));
+  const demo=isDemoWorkspace();
+  const emptyKanban=workspace==='kanban'&&!node;
+  const localOnly = !!(canvas || mapTools || publishTools || infoOnly || emptyKanban);
+  const layoutKey='draftopus-inspector-ribbon-v1:'+JSON.stringify([novel.id,canvas?'canvas':workspace,demo]);
+  const savedLayout=useZoomSetting(layoutKey,'tabs');
+  let layout:RibbonLayout={};
+  try { layout=JSON.parse(savedLayout??'{}')??{}; } catch { /* Use the default order. */ }
+  const tabs = mapTools ? [toolsTab] : publishTools ? [toolsTab,manuscriptTab] :
+    canvas ? [INSPECTOR_TABS[0],toolsTab] : infoOnly ? [INSPECTOR_TABS[0]] :
+    [...(timelineTools?[toolsTab]:[]),...INSPECTOR_TABS];
+  const byKey=new Map<RibbonTab,{key:RibbonTab;label:string}>(tabs.map(tab=>[tab.key,tab] as const));
+  const rememberedOrder=[...new Set([...(Array.isArray(layout.order)?layout.order:[]),...byKey.keys()])];
+  const order=rememberedOrder.filter(key=>byKey.has(key));
+  const localHidden=Array.isArray(layout.hidden)?layout.hidden:[];
+  const usesLocalLayout=(key:RibbonTab)=>localOnly||key==='tools'||key==='manuscript';
+  const hidden=(key:RibbonTab)=>usesLocalLayout(key)?localHidden.includes(key):settings.hidden.includes(key as InspectorTabKey);
+  const visibleTabs=order.filter(key=>!hidden(key));
+  const hiddenTabs=order.filter(hidden);
+  const saveLayout=(change:RibbonLayout)=>saveZoomSetting(layoutKey,'tabs',JSON.stringify({order:rememberedOrder,hidden:localHidden,selected:layout.selected,...change}));
   const selectCanvasTab = useKachamak(s=>s.selectCanvasInspectorTab);
   const changeHomepage = useKachamak(s=>s.changeHomepage);
   const info = canvas?.page ?? node;
@@ -154,7 +178,8 @@ export function RightPanel({
     if(canvas)changeHomepage(novel.id,{type:'info',field,value:html},canvas.page.id,false,images);
     else if(node)updateNode(section,node.id,{[field]:html},images);
   };
-  const activeTab = mapTools || timelineTools?.active ? 'tools' : publishTools ? publishTools.tab : canvas ? novel.inspectorByTab?.homepage?.selected ?? 'info' : infoOnly ? 'info' : selectedInspectorTab(settings, workspace) ?? '';
+  const preferredTab = mapTools || timelineTools?.active ? 'tools' : publishTools ? publishTools.tab : canvas ? novel.inspectorByTab?.homepage?.selected ?? 'info' : infoOnly ? 'info' : emptyKanban ? layout.selected??'info' : selectedInspectorTab(settings, workspace) ?? '';
+  const activeTab=visibleTabs.includes(preferredTab as RibbonTab)?preferredTab:visibleTabs[0]??'';
   const setInspectorTabHidden = useKachamak(s => s.setInspectorTabHidden);
   const selectInspectorTab = useKachamak(s => s.selectInspectorTab);
   const toolbarRef = useRef<HTMLDivElement>(null);
@@ -164,11 +189,30 @@ export function RightPanel({
     if (action === "select") selectInspectorTab(novel.id,key);
     else setInspectorTabHidden(novel.id,key,action === "hide");
   };
-  const hideTab = (key:InspectorTabKey) => {
-    changeTab(key,"hide");
-    requestAnimationFrame(()=>toolbarRef.current?.querySelector<HTMLButtonElement>(
-      '[role="tab"][aria-selected="true"], button[aria-label="Show hidden inspector tabs"]'
-    )?.focus());
+  const selectTab=(key:RibbonTab)=>{
+    if(publishTools){if(key==='tools'||key==='manuscript')publishTools.select(key);return;}
+    if(canvas){if(key==='info'||key==='tools')selectCanvasTab(novel.id,key);return;}
+    if(emptyKanban){saveLayout({selected:key});return;}
+    if(localOnly)return;
+    timelineTools?.setActive(key==='tools');
+    if(key!=='tools'&&key!=='manuscript')changeTab(key,'select');
+  };
+  const focusTabs=()=>requestAnimationFrame(()=>toolbarRef.current?.querySelector<HTMLButtonElement>(
+    '[role="tab"][aria-selected="true"], button[aria-label="Show hidden inspector tabs"]'
+  )?.focus());
+  const hideTab=(key:RibbonTab)=>{
+    const index=visibleTabs.indexOf(key);
+    if(usesLocalLayout(key))saveLayout({hidden:[...localHidden,key]});
+    else changeTab(key as InspectorTabKey,'hide');
+    const next=visibleTabs[index+1]??visibleTabs[index-1];
+    if(activeTab===key&&next)selectTab(next);
+    focusTabs();
+  };
+  const moveTab=(key:RibbonTab,target:RibbonTab)=>{
+    const reordered=[...rememberedOrder], from=reordered.indexOf(key), to=reordered.indexOf(target);
+    reordered.splice(from,1);
+    reordered.splice(to,0,key);
+    saveLayout({order:reordered});
   };
   const activeNovelId = useKachamak((s) => s.activeNovelId);
   const addRequest = useTimelineAddRequest();
@@ -195,49 +239,42 @@ export function RightPanel({
     "h-8 flex-none rounded-md border border-transparent bg-transparent px-3 text-sm font-normal text-muted-foreground shadow-none transition-colors aria-selected:border-[#ad7e2e]/70 aria-selected:bg-[#3a2c18] aria-selected:text-[#fbe4a6] dark:aria-selected:text-[#fbe4a6]";
 
   return (
-    <Tabs value={activeTab} onValueChange={value => {
-      if(publishTools){if(value==='tools'||value==='manuscript')publishTools.select(value);}
-      else if(canvas){if(value==='info'||value==='tools')selectCanvasTab(novel.id,value);}
-      else if (!infoOnly) {
-        if (timelineTools && value==='tools') timelineTools.setActive(true);
-        else {
-          timelineTools?.setActive(false);
-          changeTab(value as InspectorTabKey,"select");
-        }
-      }
-    }} className="flex h-full flex-col gap-0">
+    <Tabs value={activeTab} onValueChange={value=>selectTab(value as RibbonTab)} className="flex h-full flex-col gap-0">
       {/* traka 2 (desno) — ista donja linija kao header stabla i editor toolbar;
           „Hide panel“ skroz desno u istom redu, ne zalepljen uz tabove */}
       <div ref={toolbarRef} className="flex h-10 min-w-0 shrink-0 items-center gap-1 border-b border-white/10 px-2">
-        <TabsList aria-label={mapTools?"Maps inspector":publishTools?"Publish inspector":canvas?"Canvas inspector":timelineTools?"Timeline inspector":"Note inspector"} className={`h-auto min-w-0 justify-start gap-1 overflow-x-auto rounded-none bg-transparent p-0 ${!canvas && visibleTabs.length>3 ? '[&>[role=tab]]:px-2 [&>[role=tab]]:text-xs' : ''}`}>
-          {mapTools ? <TabsTrigger value="tools" className={tabCls}>Tools</TabsTrigger> : publishTools ? <><TabsTrigger value="tools" className={tabCls}>Tools</TabsTrigger><TabsTrigger value="manuscript" className={tabCls}>Manuscript</TabsTrigger></> : canvas ? <>
-            <TabsTrigger value="info" className={tabCls}>Info</TabsTrigger>
-            <TabsTrigger value="tools" className={tabCls}>Tools</TabsTrigger>
-          </> : <>{timelineTools&&<TabsTrigger value="tools" className={tabCls}>Tools</TabsTrigger>}{visibleTabs.map(t=>{
-            const trigger=<TabsTrigger key={t.key} value={t.key} className={tabCls}>{t.label}</TabsTrigger>;
-            if(infoOnly) return trigger;
-            return <ContextMenu key={t.key}>
+        <TabsList aria-label={mapTools?"Maps inspector":publishTools?"Publish inspector":canvas?"Canvas inspector":timelineTools?"Timeline inspector":"Note inspector"} className={"h-auto min-w-0 justify-start gap-1 overflow-x-auto rounded-none bg-transparent p-0 "+(visibleTabs.length>3?"[&>[role=tab]]:px-2 [&>[role=tab]]:text-xs":"")}>
+          {visibleTabs.map((key,index)=>{
+            const label=byKey.get(key)!.label;
+            const trigger=<TabsTrigger key={key} value={key} className={tabCls}>{label}</TabsTrigger>;
+            if(demo)return trigger;
+            const left=visibleTabs[index-1],right=visibleTabs[index+1];
+            return <ContextMenu key={key}>
               <ContextMenuTrigger asChild>{trigger}</ContextMenuTrigger>
-              <ContextMenuContent aria-label={t.label+' tab actions'}>
-                <ContextMenuItem onSelect={()=>hideTab(t.key)}>Hide tab</ContextMenuItem>
+              <ContextMenuContent aria-label={label+' tab actions'}>
+                <ContextMenuItem onSelect={()=>hideTab(key)}>Hide tab</ContextMenuItem>
+                <ContextMenuItem disabled={!left} onSelect={()=>moveTab(key,left)}>Move left</ContextMenuItem>
+                <ContextMenuItem disabled={!right} onSelect={()=>moveTab(key,right)}>Move right</ContextMenuItem>
               </ContextMenuContent>
             </ContextMenu>;
-          })}</>}
+          })}
         </TabsList>
-        {!mapTools && !publishTools && !canvas && !infoOnly && <DropdownMenu>
-          <DropdownMenuTrigger asChild><button type="button" disabled={!hiddenTabs.length} aria-label="Show hidden inspector tabs" title={hiddenTabs.length?'Show hidden tabs':'All tabs are visible'} className="shrink-0 rounded p-1 text-muted-foreground hover:bg-white/10 disabled:opacity-40"><Plus className="size-4"/></button></DropdownMenuTrigger>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><button type="button" disabled={!hiddenTabs.length||demo} aria-label="Show hidden inspector tabs" title={hiddenTabs.length?'Show hidden tabs':'All tabs are visible'} className="shrink-0 rounded p-1 text-muted-foreground hover:bg-white/10 disabled:opacity-40"><Plus className="size-4"/></button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" aria-label="Hidden inspector tabs" onCloseAutoFocus={event=>{
             if(!restoringTab.current)return;
             restoringTab.current=false;
             event.preventDefault();
-            toolbarRef.current?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.focus();
+            focusTabs();
           }}>
-            {hiddenTabs.map(t=><DropdownMenuItem key={t.key} onSelect={()=>{
+            {hiddenTabs.map(key=><DropdownMenuItem key={key} onSelect={()=>{
               restoringTab.current=true;
-              changeTab(t.key,"show");
-            }}>Show {t.label}</DropdownMenuItem>)}
+              if(usesLocalLayout(key))saveLayout({hidden:localHidden.filter(tab=>tab!==key)});
+              else changeTab(key as InspectorTabKey,'show');
+              selectTab(key);
+            }}>Show {byKey.get(key)!.label}</DropdownMenuItem>)}
           </DropdownMenuContent>
-        </DropdownMenu>}
+        </DropdownMenu>
         {onHide && (
           <button
             type="button"
@@ -257,6 +294,7 @@ export function RightPanel({
         className="min-h-0 flex-1 overflow-y-auto kachamak-scroll p-3"
         style={{ zoom: rightZoom }}
       >
+        {!activeTab&&<p className="text-xs text-muted-foreground">Use + to show an inspector tab.</p>}
         {/* Info — Synopsis i Notes vertikalno; razdelnik između njih se vuče
             (arhitektura §11), svako polje skroluje svoj sadržaj nezavisno */}
         {info && <TabsContent value="info" className="mt-0 h-full">

@@ -11,7 +11,7 @@ import { useCollections, type Collection } from './collections-store';
 import { findNode, findNodeInNovel } from './utils';
 import { useLibraryPreferences } from './library-preferences';
 import { newNovel } from './seed';
-import type { Novel, ViewMode, TabKey } from './types';
+import type { Novel, ViewMode, TabKey, WorkspaceTabKey } from './types';
 import { isWebSession, registerFolderStorage } from './session-storage';
 import { useAppearancePreferences } from './appearance-preferences';
 import { useAccountPreferences } from './account-preferences';
@@ -562,7 +562,7 @@ export async function flushWebLibrary() {
   return running;
 }
 export const saveWebLibrary = flushWebLibrary;
-export function saveWorkspaceClone(source: Novel, sourceTab: TabKey, destination: Novel, destinationTab: TabKey) {
+export function saveWorkspaceClone(source: Novel, sourceTab: WorkspaceTabKey, destination: Novel, destinationTab: WorkspaceTabKey) {
   const key = JSON.stringify([source.id, sourceTab, destination.id, destinationTab]);
   if (activeDraft?.owner === accountId && activeDraft.clone?.key === key && activeDraft.snapshot === projectPayload(snapshot()))
     return {count: null, saving: flushWebLibrary()};
