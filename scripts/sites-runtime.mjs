@@ -1,10 +1,11 @@
 import {draftopusAuthConfig, openDraftopusAuth, handleDraftopusAuth} from "./draftopus-auth-session.mjs";
 import {sendDraftopusAuthEmail} from "./draftopus-auth-email.mjs";
-import {draftopusAccountPage} from "./draftopus-auth-ui.mjs";
+import {draftopusAccountPage, draftopusSupport} from "./draftopus-auth-ui.mjs";
 import {legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccount} from "./draftopus-identities.mjs";
 import {readOnlyDemo} from "./read-only-demo.mjs";
 import {paddleCommerceWebhook, commerceAvailable, readCloudEntitlement} from "./paddle-commerce.mjs";
-import {projectCloudApi, projectCloudUsage, maintainProjectCloud} from "./project-cloud-runtime.mjs";
+import {projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell} from "./project-cloud-runtime.mjs";
+import {acknowledgeRecovery, cloudNoticeState, maintainCloudRecoveryNotices, notifyCloudCapacity, authorizeCloudMaintenance} from "./cloud-recovery-notices.mjs";
 
 // Web adaptation of desktop 0.2.3: invalidate older remote application packages.
 const uiUri = (build) => "ui://kachamak/github-" + build + ".html";
@@ -19,13 +20,48 @@ const MIME = { html: "text/html; charset=utf-8", js: "text/javascript; charset=u
 const rpc = (id, result, error) => Response.json(error ? { jsonrpc: "2.0", id, error } : { jsonrpc: "2.0", id, result }, { headers: { "Cache-Control": "no-store" } });
 const privateHeaders = { "Cache-Control": "private, no-store" };
 const toPage = path => new Response(null, { status: 303, headers: { ...privateHeaders, Location: path } });
+const checkoutCookie = "__Host-draftopus-checkout";
+const checkoutCookieOptions = "; Path=/; Secure; HttpOnly; SameSite=Lax";
+let publicCapacity;
+async function publicSalesOpen(request,env) {
+  if (env.PADDLE_ENVIRONMENT!=="live" || !commerceAvailable(env,"lifetime",request) || !commerceAvailable(env,"cloud",request)) return false;
+  const key=[env.SUPABASE_URL,env.DRAFTOPUS_CLOUD_CAPACITY_BYTES,env.DRAFTOPUS_CLOUD_EGRESS_BYTES].join("|");
+  if(!publicCapacity || publicCapacity.key!==key || publicCapacity.until<=Date.now())
+    publicCapacity={key,until:Date.now()+60_000,value:cloudCapacityCanSell(env)};
+  return publicCapacity.value;
+}
 
+function checkoutAfterSignIn(request) {
+  const value = (request.headers.get("Cookie") || "").split(/;\s*/).find(item=>item.startsWith(checkoutCookie+"="))?.slice(checkoutCookie.length+1);
+  const parts = /^(lifetime|cloud)(?:\.(txn_[a-z0-9]{26}))?$/.exec(value || "");
+  return parts ? "/checkout?offer=" + parts[1] + (parts[2] ? "&_ptxn=" + parts[2] : "") : null;
+}
+
+async function cloudMaintenanceRun(env) {
+  const jobs=await Promise.allSettled([maintainProjectCloud(env),maintainCloudRecoveryNotices(env),
+    readCloudCapacity(env).then(stats=>notifyCloudCapacity(env,stats))]);
+  if(jobs.some(job=>job.status==='rejected'))throw new Error("Cloud maintenance needs attention.");
+}
 export default {
   async scheduled(_event, env, ctx) {
-    ctx.waitUntil(maintainProjectCloud(env));
+    ctx.waitUntil(cloudMaintenanceRun(env));
   },
   async fetch(request, env = {}) {
     const url = new URL(request.url);
+    if (url.pathname === "/support") return draftopusSupport(request,env);
+    if (url.pathname==="/api/operations/cloud-maintenance") {
+      if (!await authorizeCloudMaintenance(request,env))return new Response(null,{status:401,headers:privateHeaders});
+      if (request.method!=="POST")return new Response(null,{status:405,headers:{...privateHeaders,Allow:"POST"}});
+      try {await cloudMaintenanceRun(env);return Response.json({ok:true},{headers:privateHeaders});}
+      catch {return Response.json({error:"Maintenance did not complete."},{status:503,headers:privateHeaders});}
+    }
+    if (url.pathname === "/api/sales-availability") {
+      const headers = {"Cache-Control":"no-store", Vary:"Origin"};
+      const origin = request.headers.get("Origin");
+      if (["https://draftopus.com","https://www.draftopus.com"].includes(origin)) headers["Access-Control-Allow-Origin"] = origin;
+      if (request.method !== "GET") return new Response(null,{status:405,headers:{...headers,Allow:"GET"}});
+      return Response.json({open:await publicSalesOpen(request,env)},{headers});
+    }
     if (url.pathname === "/api/paddle/webhook") return paddleCommerceWebhook(request, env);
     if (url.pathname === "/api/github-release" && request.method === "POST") return publishRelease(request, env.BUCKET, DEPLOY_CONFIG);
     if (url.pathname === "/api/deploy-capabilities") return Response.json({ protocol: 1, runtimeHash: DEPLOY_CONFIG.runtimeHash, storageReady: Boolean(env.BUCKET) }, { headers: { "Cache-Control": "no-store" } });
@@ -50,11 +86,20 @@ export default {
           const account = await independentDraftopusAccount(env.DB, config.providerOrigin, user, legacyEmails);
           if (!account) return "/account";
           if (next === "demo") return "/demo";
+          if (next === "membership") {
+            const checkout = checkoutAfterSignIn(request);
+            if (checkout) return checkout;
+          }
           if (next === "account" || next === "membership") return "/account";
           const { profile } = await getProfile(account);
-          return profile?.license.active ? "/" : "/demo";
+          return profile?.applicationAccess ? "/" : "/demo";
         },
       });
+      if (response && (url.pathname==="/auth/logout" || url.pathname==="/auth/continue" && response.headers.get("Location")?.startsWith("/checkout?"))) {
+        const result = new Response(response.body, response);
+        result.headers.append("Set-Cookie",checkoutCookie+"=; Max-Age=0"+checkoutCookieOptions);
+        return withSession(result);
+      }
       return withSession(response ?? new Response("Not found", { status: 404, headers: privateHeaders }));
     }
 
@@ -63,20 +108,25 @@ export default {
       ? user && await independentDraftopusAccount(env.DB, config.providerOrigin, user, legacyEmails)
       : legacyDraftopusAccount(request, legacyEmails);
     const accountRequest = ["/api/account", "/api/account/billing"].includes(url.pathname) || url.pathname.startsWith("/api/admin/");
-    if (url.pathname === "/api/admin/cloud-usage") {
+    if (url.pathname === "/api/admin/cloud-usage" || url.pathname === "/api/admin/cloud-capacity") {
       if (!account) return new Response(null, {status:401, headers:privateHeaders});
       const {profile, error} = await getProfile(account);
       if (error) return withSession(error);
       if (profile.role !== "admin") return new Response(null, {status:403, headers:privateHeaders});
       if (request.method !== "GET") return new Response(null, {status:405, headers:{...privateHeaders, Allow:"GET"}});
+      if(url.pathname==="/api/admin/cloud-capacity"){
+        try{return withSession(Response.json(await readCloudCapacity(env),{headers:privateHeaders}));}
+        catch{return withSession(Response.json({error:"Storage capacity could not be verified."},{status:503,headers:privateHeaders}));}
+      }
       const target = url.searchParams.get("account");
       if (!target || target.length > 256) return new Response(null, {status:400, headers:privateHeaders});
       try {
-        const exists = await env.DB.prepare("SELECT id FROM accounts WHERE id=?").bind(target).first();
+        const exists = await env.DB.prepare("SELECT id,email FROM accounts WHERE id=?").bind(target).first();
         if (!exists) return new Response(null, {status:404, headers:privateHeaders});
         const cloud = await readCloudEntitlement(env.DB, target, env, Date.now(), request);
         const usage = await projectCloudUsage(env, target);
-        return withSession(Response.json({subscriptionStatus:cloud.status, ...usage}, {headers:privateHeaders}));
+        return withSession(Response.json({subscriptionStatus:cloud.status,paidThrough:cloud.paidThrough,recoveryUntil:cloud.recoveryUntil,
+          prospectivePolicy:cloud.prospectivePolicy,policyAcceptedAt:cloud.policyAcceptedAt,...await cloudNoticeState(env,exists,cloud),...usage}, {headers:privateHeaders}));
       } catch {
         return withSession(Response.json({error:"Could not read Cloud usage. Retry shortly."}, {status:503,headers:privateHeaders}));
       }
@@ -87,9 +137,13 @@ export default {
       const {profile, error} = await getProfile(account);
       if (error) return withSession(error);
       const cloud = await readCloudEntitlement(env.DB, account.id, env, Date.now(), request);
+      if(url.pathname==="/api/project-cloud/recovery-notice")return withSession(await acknowledgeRecovery(request,env,account,cloud));
+      const notice=url.pathname==="/api/project-cloud"&&request.method==="GET"?await cloudNoticeState(env,account,cloud):{};
       return withSession(await projectCloudApi(request, env, {
         accountId: account.id, applicationAccess: profile.applicationAccess ?? profile.license.active,
         cloudAccess: cloud.active, recoveryAccess: cloud.recoveryAccess,
+        paidThrough:cloud.paidThrough,scheduledCancelAt:cloud.scheduledCancelAt,prospectivePolicy:cloud.prospectivePolicy,
+        policyAcceptedAt:cloud.policyAcceptedAt,policyOrderId:cloud.policyOrderId,recoveryUntil:cloud.recoveryUntil,...notice,
       }));
     }
     if (url.pathname === "/api/library" || url.pathname.startsWith("/api/library/")) {
@@ -99,6 +153,14 @@ export default {
     if (config && !publicProtocol && !publicAsset) {
       if (!account) {
         if (user) return withSession(draftopusAccountPage({ email: user.email, existingAccount: true }));
+        if (url.pathname === "/checkout") {
+          const offer = url.searchParams.get("offer")==="cloud" ? "cloud" : "lifetime";
+          const transaction = url.searchParams.get("_ptxn");
+          const result = toPage("/auth/sign-up?next=membership");
+          // Only the offer and an ownership-checked Paddle reference survive authentication.
+          result.headers.append("Set-Cookie", checkoutCookie+"="+offer+(/^txn_[a-z0-9]{26}$/.test(transaction || "") ? "."+transaction : "")+"; Max-Age=86400"+checkoutCookieOptions);
+          return withSession(result);
+        }
         const next = url.pathname === "/demo" ? "?next=demo" : url.pathname === "/account" ? "?next=account" : "";
         return withSession(toPage("/auth/sign-up" + next));
       }
@@ -108,9 +170,9 @@ export default {
         if (url.pathname === "/demo") return withSession(await readOnlyDemo(request, env));
         if (url.pathname === "/account") {
           if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
-          return withSession(draftopusAccountPage({ email: profile.email, active: profile.license.active, licensePlan: profile.license.plan, billingAvailable: commerceAvailable(env, "lifetime", request) }));
+          return withSession(draftopusAccountPage({ email: profile.email, active: profile.applicationAccess, licensePlan: profile.license.plan, billingAvailable: commerceAvailable(env, "lifetime", request) }));
         }
-        if (!profile.license.active) return withSession(toPage("/demo"));
+        if (!profile.applicationAccess) return withSession(toPage("/demo"));
       }
     } else if (!config && !account && !publicProtocol && !(!legacyEmails && request.headers.get("oai-authenticated-user-id"))) {
       if (legacyEmails && request.headers.has("oai-authenticated-user-id")) {

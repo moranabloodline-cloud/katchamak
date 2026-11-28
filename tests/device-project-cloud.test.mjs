@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
-import {indexedDB, IDBObjectStore} from 'fake-indexeddb';
+import {indexedDB, IDBFactory, IDBObjectStore} from 'fake-indexeddb';
 import {Window} from 'happy-dom';
 import {newNovel} from '../src/lib/kachamak/seed.ts';
 import {deviceLibrary,deviceFiles,syncJobs,updateJob} from '../src/lib/kachamak/device-library.ts';
-import {drainSync,restoreProject} from '../src/lib/kachamak/project-sync.ts';
+import {drainSync,packProject,restoreProject} from '../src/lib/kachamak/project-sync.ts';
+import {projectArchive} from '../src/lib/kachamak/project-archive.ts';
 
 const dom=new Window({url:'https://isolated.invalid'});
 globalThis.window=dom;globalThis.document=dom.document;globalThis.indexedDB=indexedDB;
 const project=newNovel('Manuscript','Test writer');
 project.sections.binder=[{id:'page',title:'Chapter one',content:'<p>Début.</p>',children:[],kind:'doc',synopsis:'Opening',notes:'',status:'',label:'',createdAt:10,updatedAt:10}];
 project.gallery=[{kind:'image',id:'art',name:'Original',parentId:null,image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lC8AAAAASUVORK5CYII='}];
-let user='writer-a',online=true,canWrite=true,failCommit=false, failUpload=false,limit=100000;
+let user='writer-a',online=true,canWrite=true,failCommit=false, failUpload=false,limit=100000,hasLegacyProject=true;
 let remoteWrites=0,uploadCalls=0,accountReads=0;
 const versions=[],blobs=new Map(),prepared=new Map();
 const clock=()=>new Date().toISOString();
@@ -23,7 +24,7 @@ globalThis.fetch=async(input,init={})=>{
     assert.equal(headers.get('X-Katchamak-Account'),user);
     if(method!=='GET'){remoteWrites++;throw new Error('Local projects must not write to the old library endpoint.');}
     if(path.includes('/files/'))return Response.json({files:[]});
-    return Response.json({revision:0,snapshot:{novels:user==='writer-a'?[project]:[],collections:[]}});
+    return Response.json({revision:0,snapshot:{novels:user==='writer-a'&&hasLegacyProject?[project]:[],collections:[]}});
   }
   if(headers.get('X-Draftopus-Account')!==user)return reject(403,'account_changed');
   if(user!=='writer-a')return reject(403,'forbidden');
@@ -88,12 +89,42 @@ const firstRecovery=await restoreProject(user,project.id,1);
 assert.deepEqual(firstRecovery.novel.gallery,project.gallery);
 assert.equal(firstRecovery.novel.sections.binder[0].content,'<p>Device is full.</p>');
 assert.deepEqual(new Uint8Array(await firstRecovery.files[0].blob.arrayBuffer()),new Uint8Array([0,1,2,3,255]));
+const archive=await projectArchive(firstRecovery.novel,firstRecovery.files).arrayBuffer();
+const entries=new Map();
+for(let offset=0;offset<archive.byteLength-1024;){
+  const header=Buffer.from(archive,offset,512);
+  const path=header.toString('utf8',0,100).split('\0')[0],size=parseInt(header.toString('ascii',124,136),8);
+  assert.equal(parseInt(header.toString('ascii',148,156),8),header.reduce((sum,b,i)=>sum+(i>=148&&i<156?32:b),0));
+  entries.set(path,Buffer.from(archive,offset+512,size));offset+=512+Math.ceil(size/512)*512;
+}
+assert.deepEqual(JSON.parse(entries.get('project.json')),firstRecovery.novel);
+const [archivedFile]=JSON.parse(entries.get('files.json'));
+assert.equal(archivedFile.name,'map.dat');
+assert.deepEqual([...entries.get(archivedFile.path)],[0,1,2,3,255]);
+// The server may already contain older images stored inline in a cover.
+const legacyCover=structuredClone(firstRecovery.novel);
+legacyCover.cover.image=project.gallery[0].image;
+const existingVersion=await packProject(legacyCover,firstRecovery.files);
+for(const [hash,blob] of existingVersion.blobs)blobs.set(hash,blob);
+versions[0]={...versions[0],manifestHash:existingVersion.manifestHash,blobs:[...existingVersion.blobs].map(([hash,b])=>({hash,size:b.size}))};
+// Independent browser profile, same paid account, no shared local storage or legacy copy.
+globalThis.indexedDB=new IDBFactory();hasLegacyProject=false;
+const secondDevice=await tab();
+assert.deepEqual(secondDevice.useKachamak.getState().novels,[]);
+assert.equal(await secondDevice.restoreCloudCopy(project.id,1,true),project.id);
+assert.equal((await secondDevice.projectAttachments(project.id))[0].name,'map.dat');
+await secondDevice.saveWebLibrary();await secondDevice.runProjectSync(true);
+assert.equal(versions.length,1,'opening an old cover must not upload a competing revision');
+assert.equal(secondDevice.useKachamak.getState().novels[0].cover.image,'gallery:art');
+globalThis.indexedDB=indexedDB;hasLegacyProject=true;
 const oldAssetBlobs=new Set([...blobs.keys()]);
 failCommit=true;edit(newTab,'<p>A revised chapter.</p>');await newTab.saveWebLibrary();await newTab.runProjectSync(true);
 const written=versions.length;assert.ok(written>=2);
 edit(newTab,'<p>Later.</p>');await newTab.saveWebLibrary();
 await drainSync(user);await drainSync(user);assert.equal(versions.length,written+1);
 assert.equal(versions.at(-1).baseRevision,written);
+await secondDevice.runProjectSync(true);
+assert.equal(secondDevice.useKachamak.getState().novels[0].sections.binder[0].content,'<p>Later.</p>');
 assert.ok(versions.at(-1).blobs.filter(b=>oldAssetBlobs.has(b.hash)).length>=2,'Unchanged file and image hashes were reused');
 const recovered=await newTab.restoreCloudCopy(project.id,1);
 assert.notEqual(recovered,project.id);

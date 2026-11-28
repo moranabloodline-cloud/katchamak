@@ -1,6 +1,6 @@
-> **2026-11-28 — Lifetime i opcioni Cloud.** Nove ponude su €20 jednokratno i €5 mesečno za 10 GB po nalogu, uz primenjive poreze. Registracija mejlom i potvrda preko Resenda otvaraju demo za čitanje. Uređivanje zahteva važeći pristup aplikaciji. Prodaja se uključuje zasebno za svaku ponudu. Postojeći nalozi, ručne licence i ranije kupovine koriste postojeće identifikatore.
+> **2026-11-28 — Lifetime i opcioni Cloud.** Lifetime košta 20 € jednokratno, a Cloud 5 € mesečno za zajedničkih 10 GB po nalogu, uz primenjive poreze. Registracija mejlom i potvrda preko Resenda otvaraju demo za čitanje. Uređivanje zahteva važeći pristup aplikaciji. Obe prodajne ponude otvaraju se zajedno nakon potvrde Paddle domena, verifikacije prodavca i aktivacije odgovarajućeg kapaciteta. Postojeći nalozi, ručne licence i ranije kupovine koriste postojeće identifikatore.
 >
-> Nezavisni korisnički nalog čuva projekat prvo na uređaju. Sinhronizacija se bira pojedinačno za svaki projekat. Operativna podešavanja, provere i postupak oporavka su u [billing uputstvu](PADDLE-COMMERCE.md) i [Cloud uputstvu](supabase/PROJECT-CLOUD.md). Privatna Supabase struktura je pripremljena, uz isključenu produkcijsku Cloud naplatu. Pre prodaje treba obezbediti kapacitet, proveriti udaljeno skladište i potvrditi pravila čuvanja.
+> U dva odvojena Chrome profila potvrđeni su lokalni rad bez interneta, sinhronizacija na stvarno privatno Supabase skladište, vraćanje na drugom uređaju i izvoz originalnog priloga. Operativna podešavanja i postupci oporavka nalaze se u [uputstvu za naplatu](PADDLE-COMMERCE.md) i [uputstvu za Cloud](supabase/PROJECT-CLOUD.md).
 
 > **2026-11-28 — Paddle naplata.** Checkout je dostupan kad se poveže odobren Paddle nalog. Founder broj se upisuje iz potvrđene uplate, a PDF račun preuzima se direktno od Paddlea.
 
@@ -835,6 +835,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **28.11.2026.** Prodajni sajt ima uslove, podršku i prikaz dostupnosti obe ponude iz aplikacije. Paddle Live proizvodi i potpisani webhook su podešeni. Na besplatnom Supabase paketu provereni su deljena kvota, paralelni prenosi, privatnost i vraćanje verzija. Stvarni korisnički projekti nisu korišćeni za te testove. Kupac prihvata pravila za oporavak pre pokretanja Cloud kupovine. Obnova i izvoz ostaju dostupni najmanje 30 dana posle plaćenog perioda.
 
 ### 2026-11-28 — Draftopus nalozi, demo i doživotna licenca
 

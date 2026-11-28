@@ -9,7 +9,11 @@ type Manifest={version:1; projectId:string; content:string[]; files:FileEntry[]}
 type CloudVersion={revision:number; updatedAt:string|number};
 export type CloudStatus={
   quotaBytes:number;usedBytes:number;remainingBytes:number;historyBytes:number;warningPercent?:number;
-  canWrite:boolean; projects:({projectId:string; title?:string;deleted?:boolean}&CloudVersion)[];
+  canRead:boolean;canWrite:boolean;canDelete:boolean;
+  historyVersions?:number; syncIntervalSeconds?:number; paidThrough?:number; recoveryUntil?:number;
+  prospectivePolicy?:string|null; scheduledCancelAt?:number|null;policyAcceptedAt?:number|null;
+  noticeDeliveredAt?:number|null; deleteNotBefore?:number|null; policyOrderId?:string|null;
+  projects:({projectId:string; title?:string;deleted?:boolean;createdAt?:string|null}&CloudVersion)[];
 };
 const endpoint='/api/project-cloud';
 function dateValid(input:unknown) {
@@ -34,6 +38,7 @@ export async function cloudStatus(owner:string):Promise<CloudStatus>{
   if(data.configured===false)throw new Error('Project synchronization is not available on this server yet.');
   if(!Array.isArray(data.projects)||![data.usedBytes,data.remainingBytes,data.quotaBytes].every(n=>Number.isSafeInteger(n)&&n>=0))
     throw new Error('Cloud storage usage could not be verified.');
+  if(!Number.isSafeInteger(data.syncIntervalSeconds)||data.syncIntervalSeconds<5||data.syncIntervalSeconds>300)delete data.syncIntervalSeconds;
   return data;
 }
 const projectPath=(projectId:string)=>'/projects/'+encodeURIComponent(projectId);
@@ -42,6 +47,9 @@ export const projectHistory=async(owner:string,projectId:string):Promise<CloudVe
   if(!Array.isArray(versions)||!versions.every(v=>Number.isSafeInteger(v.revision)&&v.revision>0&&dateValid(v.updatedAt)))throw new Error('Cloud history could not be read.');
   return versions;
 };
+export async function acknowledgeCloudRecoveryNotice(owner:string,orderId:string,paidThrough:number){
+  await call(owner,'/recovery-notice','POST',{orderId,paidThrough});
+}
 export async function deleteCloudCopy(owner:string,projectId:string,revision:number){
   await call(owner,projectPath(projectId),'DELETE',{baseRevision:revision});
   await updateJob(owner,projectId,j=>j&&{...j,enabled:false,revision:revision+1,updatedAt:null,error:null,paused:false,writeId:null,novel:null,inFlight:undefined});

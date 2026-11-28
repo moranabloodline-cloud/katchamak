@@ -1,7 +1,8 @@
 import { measuredQuery, measuredBatch } from './request-trace.mjs';
 import membershipMigration from '../drizzle/0006_membership_purchases.sql' with { type: 'text' };
 import {paddleBilling} from './paddle-billing.mjs';
-import {commerceAvailable, commerceBilling, readCloudEntitlement, readCommerceLifetime} from './paddle-commerce.mjs';
+import {commerceAvailable, commerceBilling, commerceReadiness, readCloudEntitlement, readCommerceLifetime} from './paddle-commerce.mjs';
+import {cloudCapacityCanSell} from './project-cloud-runtime.mjs';
 const accountJson = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' } });
 export async function accountApi(request, env, measure, principal) {
   const url = new URL(request.url);
@@ -28,6 +29,7 @@ export async function accountApi(request, env, measure, principal) {
   if (method !== 'GET') { try { const text = await request.text(); if (text.length > 220000) return accountJson({ error: 'Request too large' }, 413); body = JSON.parse(text); } catch { return accountJson({ error: 'Invalid JSON' }, 400); } }
   const audit = (target, action, detail) => q('INSERT INTO account_audit (id,actor,target,action,detail,created_at) VALUES (?,?,?,?,?,?)', crypto.randomUUID(), id, target, action, JSON.stringify(detail), now);
   if (route.startsWith('/api/admin/gmail/')) return gmailConnection(request, env, {q,id,body,audit});
+  if (route === '/api/admin/billing-readiness' && method === 'GET') return accountJson(await commerceReadiness(env));
   const license = user.license_plan === null ? null : {plan:user.license_plan,expires_at:user.license_expires_at,updated_at:user.license_updated_at};
   const active = !!license && license.plan !== 'none' && (license.expires_at === null || license.expires_at > now);
   const readMembershipPurchase = async () => {
@@ -46,7 +48,7 @@ export async function accountApi(request, env, measure, principal) {
     const oldPurchase=await readMembershipPurchase();
     const newPurchase=await readCommerceLifetime(db,id,env,request);
     const hasAccess=Boolean(admin||active||legacyGrant||hasHistoricalPurchase(oldPurchase)||newPurchase&&newPurchase.amount_minor>newPurchase.adjusted_minor);
-    const oldOrder=env.PADDLE_ENVIRONMENT==='live' && !oldPurchase && url.searchParams.get('offer')!=='cloud' &&
+    const oldOrder=env.PADDLE_ENVIRONMENT==='live' && !oldPurchase && body.action!=='portal' && url.searchParams.get('offer')!=='cloud' &&
       await q('SELECT transaction_id FROM paddle_checkouts WHERE account_id=?',id).first();
     if(env.PADDLE_ENVIRONMENT && !oldOrder?.transaction_id && !(url.searchParams.get('action')==='invoice' && !newPurchase)){
       const result=await commerceBilling({request,env,account:id,email,hasAccess,body});
@@ -64,9 +66,9 @@ export async function accountApi(request, env, measure, principal) {
       // Existing grants are projected directly into the new model. A pending
       // invite stays attached to its original email until its first sign-in.
       const purchase = identityPurchase;
-      const billingAvailable=commerceAvailable(env,'lifetime',request);
+      const billingAvailable=commerceAvailable(env,'lifetime',request) && await cloudCapacityCanSell(env);
       const cloud=await readCloudEntitlement(db,id,env,now,request);
-      const cloudPurchaseAvailable=account.applicationAccess && !cloud.active && !['active','past_due','paused'].includes(cloud.status) && commerceAvailable(env,'cloud',request);
+      const cloudPurchaseAvailable=billingAvailable && account.applicationAccess && !cloud.active && !['active','past_due','paused'].includes(cloud.status);
       const state = license?.plan === 'none' ? 'revoked' : active ? 'active' : license ? 'expired' : 'none';
       const paddlePurchase = purchase?.payment_ref.startsWith('paddle:');
       const membership = newPurchase && (newPurchase.amount_minor>newPurchase.adjusted_minor || !effectiveLicense.active)

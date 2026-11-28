@@ -8,9 +8,9 @@ import {paddleCommerceWebhook,readCloudEntitlement,commerceAvailable} from '../s
 const db=new Database(':memory:');
 const migrate=()=>{for(const f of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())db.exec(readFileSync('drizzle/'+f,'utf8'));};
 migrate();db.exec(readFileSync('drizzle/0013_paddle_commerce.sql','utf8'));
-const DB={prepare(query){return {bind(...values){return {
+const DB={batch(statements){return db.transaction(()=>statements.map(s=>s.run()))();},prepare(query){return {bind(...values){return {
   async first(){return db.query(query).get(...values);},async all(){return {results:db.query(query).all(...values)};},
-  async run(){return {meta:{changes:db.query(query).run(...values).changes}};}
+  run(){return {meta:{changes:db.query(query).run(...values).changes}};}
 };}};}};
 const origin='https://isolated.example', now=Date.now(), iso=n=>new Date(n).toISOString();
 let n=0;const id=p=>p+'_'+String(++n).padStart(26,'0');
@@ -18,15 +18,22 @@ const env={DB,KATCHAMAK_ADMIN_EMAIL:'admin@test.local',DRAFTOPUS_LEGACY_EMAILS:'
   PADDLE_ENVIRONMENT:'sandbox',PADDLE_COMMERCE_ORIGIN:origin,PADDLE_BILLING_ENABLED:'1',PADDLE_SANDBOX_API_KEY:'pdl_sdbx_fixture',
   PADDLE_SANDBOX_CLIENT_TOKEN:'test_fixture',PADDLE_SANDBOX_WEBHOOK_SECRET:'synthetic-local-secret',
   PADDLE_LIFETIME_PRODUCT_ID:id('pro'),PADDLE_CLOUD_PRODUCT_ID:id('pro'),DRAFTOPUS_CLOUD_SALES_ENABLED:'1',
+  DRAFTOPUS_CLOUD_CAPACITY_BYTES:'100000000000',DRAFTOPUS_CLOUD_EGRESS_BYTES:'250000000000',
   DRAFTOPUS_CLOUD_STORAGE_ENABLED:'1',DRAFTOPUS_CLOUD_HISTORY_VERSIONS:'3',DRAFTOPUS_CLOUD_SERVICE_KEY:'fixture',SUPABASE_URL:'https://database.example'};
 const requests=[], customers=[], transactions=new Map(),subscriptions=new Map(),adjustments=new Map();
+let storageBytes=0;
 const nativeFetch=globalThis.fetch;
 globalThis.fetch=async (input,init={})=>{
   const u=new URL(input),p=u.pathname,b=init.body&&JSON.parse(init.body);
+  if(u.origin===env.SUPABASE_URL && p==='/rest/v1/rpc/draftopus_cloud_capacity' && init.method==='POST'){
+    return Response.json({storageBytes,versionBytes:0,currentBytes:0,projectDownloads30d:0,previousDayStorageBytes:null});
+  }
   assert.equal(u.origin,'https://sandbox-api.paddle.com');
   assert.equal(init.redirect,'manual','Workers must receive the 3xx response without forwarding credentials.');
   requests.push([init.method,p]);
   const result=data=>Response.json({data});
+  if(p==='/' && init.method==='GET')return result({api:{environment:'sandbox'},caller:{permissions:[
+    'transaction.read','transaction.write','customer.read','customer.write','subscription.read','adjustment.read','customer_portal_session.write']}});
   if(p==='/customers'&&init.method==='GET')return result(customers.filter(c=>c.email===u.searchParams.get('email')));
   if(p==='/customers'){const c={...b,id:id('ctm')};customers.push(c);return result(c);}
   if(p.endsWith('/portal-sessions')){
@@ -44,9 +51,9 @@ globalThis.fetch=async (input,init={})=>{
   if(p==='/adjustments')return result([adjustments.get(u.searchParams.get('id'))]);
   throw new Error('Unexpected provider endpoint: '+p);
 };
-const call=async(user,offer,action,principal={id:user,email:user+'@test.local',independent:true})=>{
+const call=async(user,offer,action,principal={id:user,email:user+'@test.local',independent:true},acceptedCloudPolicy='cloud-2026-11-v1')=>{
   const path='/api/account/billing?offer='+offer,req=new Request(origin+path,{method:action?'POST':'GET',
-    headers:{Origin:origin,'Content-Type':'application/json'},body:action&&JSON.stringify({action,edition:offer})});
+    headers:{Origin:origin,'Content-Type':'application/json'},body:action&&JSON.stringify({action,edition:offer,acceptedCloudPolicy})});
   return (await accountApi(req,env,undefined,principal)).json();
 };
 const profile=async(user,suffix='')=>(await accountApi(new Request(origin+'/api/account'+suffix),env,undefined,
@@ -69,11 +76,17 @@ const settle=(tid,recurring=false)=>{
   return t;
 };
 try {
+  const adminCheck=new Request(origin+'/api/admin/billing-readiness');
+  assert.equal((await accountApi(adminCheck,env,undefined,null)).status,401);
+  assert.equal((await accountApi(adminCheck,env,undefined,{id:'writer',email:'writer@test.local'})).status,403);
+  const readiness=await accountApi(adminCheck,{...env,PADDLE_BILLING_ENABLED:'0'},undefined,{id:'admin',email:'admin@test.local'});
+  assert.deepEqual(await readiness.json(),{authenticated:true,requiredPermissions:true});
   const unpaid=await profile('writer');
   assert.equal(unpaid.applicationAccess,false);assert.equal(unpaid.libraryPersistence,'local');
   assert.equal((await call('writer','cloud','start')).state,'requires-license');
   assert.equal(commerceAvailable({...env,PADDLE_COMMERCE_ORIGIN:'https://app.draftopus.com'},'lifetime',new Request('https://app.draftopus.com')),false);
   assert.equal(commerceAvailable({...env,DRAFTOPUS_CLOUD_SALES_ENABLED:'0'},'cloud',new Request(origin)),false);
+  assert.equal(commerceAvailable({...env,DRAFTOPUS_CLOUD_SALES_ENABLED:'0'},'lifetime',new Request(origin)),false);
   const lifetime=await call('writer','lifetime','start'),repeat=await call('writer','lifetime','start');
   assert.equal(lifetime.transactionId,repeat.transactionId);assert.equal(lifetime.environment,'sandbox');
   const once=settle(lifetime.transactionId);
@@ -85,6 +98,13 @@ try {
   assert.equal((await profile('writer')).license.active,true);assert.equal((await profile('other')).license.active,false);
   assert.equal((await call('writer','lifetime','start')).state,'complete');
   assert.equal(db.query('SELECT COUNT(*) n FROM commerce_receipts').get().n,1);
+  storageBytes=85000000000;
+  assert.equal((await call('writer','cloud')).state,'unavailable');
+  assert.equal((await call('other','lifetime','start')).state,'unavailable');
+  assert.equal(transactions.size,1);
+  storageBytes=0;
+  assert.match((await call('writer','cloud','start',undefined,null)).error,/accept/);
+  assert.equal(db.query('SELECT COUNT(*) n FROM commerce_cloud_acceptance').get().n,0);
   const buyCloud=await call('writer','cloud','start');
   const first=settle(buyCloud.transactionId,true), sub=subscriptions.get(first.subscription_id);
   assert.equal((await event('subscription.created',sub)).status,200);
@@ -92,6 +112,10 @@ try {
   const envLiveMirror={...env,PADDLE_ENVIRONMENT:'live'};
   assert.equal((await readCloudEntitlement(DB,'writer',envLiveMirror)).active,false);
   assert.equal((await profile('writer','?include=membership')).cloud.active,true);
+  const policy=await readCloudEntitlement(DB,'writer',env,now);
+  assert.equal(policy.prospectivePolicy,'cloud-2026-11-v1');
+  assert.equal(policy.recoveryUntil,policy.paidThrough+30*86400000);
+  assert.ok(policy.policyAcceptedAt);
   assert.equal((await call('writer','cloud','start')).state,'subscribed');
   assert.ok((await call('writer','cloud','portal')).url);
   assert.ok((await call('other','cloud','portal')).error);

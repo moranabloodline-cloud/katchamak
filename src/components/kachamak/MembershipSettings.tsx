@@ -34,7 +34,7 @@ function CloudBilling({cloud,canPurchase}:{cloud:CloudMembership;canPurchase:boo
     setOpening(true);
     setMessage('');
     try {
-      const {response,data}=await requestJson('/api/account/billing',{
+      const {response,data}=await requestJson('/api/account/billing?offer=cloud',{
         method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'portal'}),
       });
       if (!response.ok || typeof data.url!=='string') throw new Error();
@@ -57,7 +57,7 @@ function CloudBilling({cloud,canPurchase}:{cloud:CloudMembership;canPurchase:boo
     </dl>
     {cloud.manageAvailable&&<button className="mt-3 underline underline-offset-2" type="button" disabled={opening} onClick={()=>void openPortal()}>{opening?'Opening Paddle…':'Manage subscription in Paddle'}</button>}
     {canPurchase&&<a href="/checkout?offer=cloud" className="mt-3 inline-block underline underline-offset-2">Add Draftopus Cloud</a>}
-    {!cloud.manageAvailable&&!canPurchase&&cloud.status==='none'&&<p className="mt-2 text-muted-foreground">Cloud subscriptions are not yet on sale for this account.</p>}
+    {!cloud.manageAvailable&&!canPurchase&&cloud.status==='none'&&<p className="mt-2 text-muted-foreground">Cloud checkout is currently unavailable for this account.</p>}
     {message&&<p role="alert" className="mt-2">{message}</p>}
   </div>;
 }

@@ -32,19 +32,44 @@ function json(value, status = 200, headers) {
 }
 function configuration(env) {
   const keepVersions = Number(env.DRAFTOPUS_CLOUD_HISTORY_VERSIONS);
-  if (env.DRAFTOPUS_CLOUD_STORAGE_ENABLED !== '1' || !env.DRAFTOPUS_CLOUD_SERVICE_KEY
+  const gatewayKey=env.DRAFTOPUS_CLOUD_GATEWAY_KEY;
+  if (env.DRAFTOPUS_CLOUD_STORAGE_ENABLED !== '1' || (!gatewayKey && !env.DRAFTOPUS_CLOUD_SERVICE_KEY)
       || !Number.isInteger(keepVersions) || keepVersions < 2 || keepVersions > 50) return null;
   let url;
   try { url = new URL(env.SUPABASE_URL); } catch { return null; }
   if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash) return null;
   const key = env.DRAFTOPUS_CLOUD_SERVICE_KEY;
-  const headers = {apikey: key};
-  if (!key.startsWith('sb_secret_')) headers.Authorization = 'Bearer ' + key;
+  if (gatewayKey && !/^dcw_[a-f0-9]{64}$/.test(gatewayKey)) return null;
+  const headers = gatewayKey ? {'X-Draftopus-Cloud-Key':gatewayKey} : {apikey:key};
+  if (!gatewayKey && !key.startsWith('sb_secret_')) headers.Authorization = 'Bearer ' + key;
   const requestLimit=Number(env.DRAFTOPUS_CLOUD_WRITE_REQUESTS_PER_MINUTE || 240);
   if (!Number.isInteger(requestLimit) || requestLimit<20 || requestLimit>1200) return null;
-  return { url: url.origin, headers, keepVersions, requestLimit };
+  return { url: url.origin + (gatewayKey?'/functions/v1/draftopus-cloud':''), headers, keepVersions, requestLimit };
 }
 export function projectCloudConfigured(env) { return Boolean(configuration(env)); }
+export async function readCloudCapacity(env) {
+  const config=configuration(env);
+  if (!config) return {configured:false};
+  const stats=await rpc(config,'draftopus_cloud_capacity',{});
+  const capacityBytes=Number(env.DRAFTOPUS_CLOUD_CAPACITY_BYTES || 1_000_000_000);
+  const egressBudget=Number(env.DRAFTOPUS_CLOUD_EGRESS_BYTES || 5_000_000_000);
+  if (![capacityBytes,egressBudget].every(n=>Number.isSafeInteger(n)&&n>0)) fail('unavailable');
+  const transferWarning=stats.projectDownloads30d>=egressBudget*.85;
+  const historyBytes=Math.max(0,stats.versionBytes-stats.currentBytes);
+  const growthBytes=stats.previousDayStorageBytes===null?null:stats.storageBytes-stats.previousDayStorageBytes;
+  const growthWarning=growthBytes!==null && growthBytes>=capacityBytes*.1;
+  const historyWarning=historyBytes>=capacityBytes*.25;
+  return {...stats,configured:true,capacityBytes,egressBudget,warningPercent:85,transferWarning,
+    historyBytes,growthBytes,growthWarning,historyWarning,
+    warning:stats.storageBytes>=capacityBytes*.85||transferWarning||growthWarning||historyWarning};
+}
+export async function cloudCapacityCanSell(env) {
+  try {
+    const state=await readCloudCapacity(env);
+    return state.configured && !state.warning && Number.isFinite(state.storageBytes) &&
+      state.capacityBytes-state.storageBytes >= 2*cloudQuotaBytes;
+  } catch {return false;}
+}
 // Called only from the existing administrator-authorized account details handler.
 export async function projectCloudUsage(env,accountId) {
   const config=configuration(env);
@@ -58,7 +83,7 @@ async function rpc(config, name, body) {
     method: 'POST', headers: {...config.headers, 'Content-Type':'application/json'},
     body: JSON.stringify(body), redirect: 'manual', signal: AbortSignal.timeout(20_000),
   });
-  if (res.ok) return res.json();
+  if (res.ok) return res.status===204 ? null : res.json();
   const fault = await res.json().catch(() => null);
   fail(Object.hasOwn(failures, fault?.message) ? fault.message : 'unavailable');
 }
@@ -140,13 +165,17 @@ export async function maintainProjectCloud(env) {
   if (!config) return {configured:false};
   const paths = await rpc(config,'draftopus_cloud_maintenance',{acknowledged:[]});
   if (!Array.isArray(paths) || !paths.every(path=>objectPath.test(path))) fail('unavailable');
-  if (!paths.length) return {configured:true,processed:0};
+  if (!paths.length) {
+    await rpc(config,'draftopus_cloud_metric',{downloaded:null});
+    return {configured:true,processed:0};
+  }
   const response = await fetch(config.url+'/storage/v1/object/'+bucket, {
     method:'DELETE',headers:{...config.headers,'Content-Type':'application/json'},body:JSON.stringify({prefixes:paths}),
     redirect:'manual',signal:AbortSignal.timeout(30_000),
   });
   if (!response.ok) fail('unavailable');
   await rpc(config,'draftopus_cloud_maintenance',{acknowledged:paths});
+  await rpc(config,'draftopus_cloud_metric',{downloaded:null});
   return {configured:true,processed:paths.length};
 }
 export async function projectCloudApi(request, env, access) {
@@ -171,6 +200,10 @@ export async function projectCloudApi(request, env, access) {
       const warn = Number(env.DRAFTOPUS_CLOUD_WARNING_PERCENT || 85);
       return json({...received,configured:Boolean(config),canRead,canWrite,canDelete,
         quotaBytes:cloudQuotaBytes,remainingBytes:Math.max(0,cloudQuotaBytes-received.usedBytes),
+        historyVersions:config?.keepVersions??10,syncIntervalSeconds:30,paidThrough:access.paidThrough??null,
+        prospectivePolicy:access.prospectivePolicy??null,scheduledCancelAt:access.scheduledCancelAt??null,
+        recoveryUntil:access.recoveryUntil??null,policyAcceptedAt:access.policyAcceptedAt??null,policyOrderId:access.policyOrderId??null,
+        noticeDeliveredAt:access.noticeDeliveredAt??null,deleteNotBefore:access.deleteNotBefore??null,
         warningPercent:Number.isFinite(warn) && warn>0 && warn<=100 ? warn : 85});
     }
     if (!config) fail('unavailable');

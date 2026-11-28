@@ -22,7 +22,7 @@ import {runWorkspaceAction,setHistoryOwner,historyStoreChanged,flushBookHistorie
 import { cloneWorkspaceTab } from './clone-workspace-tab';
 import { cloneLayout, withExistingTexts } from './clone-text-recovery';
 import {deviceLibrary, deviceRevision, initializeDevice, saveDevice, deviceFiles, storeDeviceFiles, syncJobs, updateJob, enableSync, disableSync, acceptRemote, LocalConflict, type DeviceFile} from './device-library';
-import {cloudStatus, projectHistory, restoreProject, drainSync, deleteCloudCopy} from './project-sync';
+import {cloudStatus, projectHistory, restoreProject, drainSync, deleteCloudCopy, acknowledgeCloudRecoveryNotice} from './project-sync';
 
 type Navigation = Pick<ReturnType<typeof useKachamak.getState>, 'activeNovelId' | 'activeTab' | 'selectedNodeId' | 'paneAId' | 'paneBId' | 'activePane'> & {activeHomePageId?: string};
 type LibraryLocation = { selectedCollection: string | null; expanded: string[] };
@@ -40,6 +40,8 @@ let unconfirmedWrite: PendingWrite | null = null;
 let accountId='';
 let deviceMode=false,hasSyncJobs=false,lastSessionCheck=0;
 let cloudRetryAt=0,cloudRetryDelay=1500;
+let cloudIntervalMs=30000;
+let cloudStorageWarning=0;
 let syncing:Promise<void>|undefined;
 let gzipLibrarySave = false;
 let notePatchEnabled = false, exactServerBaseline = false;
@@ -390,7 +392,10 @@ export async function initializeWebLibrary() {
       // Navigation alone is restored through the workspace URL as before.
       resumePending = JSON.stringify([current.novels,current.collections,current.editorAppearance]) !== JSON.stringify([base.novels,base.collections,base.editorAppearance]);
     }
-    if (accountId !== account.id) { writerId = crypto.randomUUID(); activeDraft = null; }
+    if (accountId !== account.id) {
+      writerId = crypto.randomUUID(); activeDraft = null;
+      cloudRetryAt=0;cloudRetryDelay=1500;cloudIntervalMs=30000;cloudStorageWarning=0;
+    }
     accountId=account.id;
     deviceMode=account.libraryPersistence==='local';
     if(deviceMode && account.license?.active!==true){lockAccount();throw new Error('An active Draftopus license is required for this device library.');}
@@ -891,6 +896,12 @@ export async function selectCloudProject(id:string,enable:boolean){
     hasSyncJobs=true;await runProjectSync(true);
   }else{await disableSync(owner,id);hasSyncJobs=(await syncJobs(owner)).some(j=>j.enabled);}
 }
+function normalizeDownloadedProject(novel:Novel){
+  // Opening an older version upgrades local representations before the sync
+  // baseline is recorded. Reading a backup must not publish an edit from this device.
+  normalizeNovelSections(novel);
+  return migrateBookArtwork(novel);
+}
 export async function runProjectSync(force=false):Promise<void>{
   if(syncing)return syncing;
   if(!hasSyncJobs||(!force&&Date.now()<cloudRetryAt)||!useWebLibrary.getState().ready)return;
@@ -910,9 +921,16 @@ export async function runProjectSync(force=false):Promise<void>{
     const jobs=(await syncJobs(owner)).filter(j=>j.enabled);sameOwner(owner);
     const transient=jobs.some(j=>j.error&&!j.paused);
     cloudRetryDelay=transient?Math.min(120000,cloudRetryDelay*2):1500;
-    cloudRetryAt=Date.now()+(jobs.some(j=>j.writeId&&!j.paused)?cloudRetryDelay:30000);
-    if(!deviceMode || jobs.every(j=>j.writeId) || useWebLibrary.getState().pending)return;
+    cloudRetryAt=Date.now()+(transient?cloudRetryDelay:cloudIntervalMs);
+    if(!jobs.length)return;
     const status=await cloudStatus(owner);
+    sameOwner(owner);
+    const warning=status.remainingBytes===0?2:status.usedBytes/status.quotaBytes*100>=(status.warningPercent??85)?1:0;
+    if(warning>cloudStorageWarning)toast.warning(warning===2?'Cloud storage is full. Local writing and project export are still available.':
+      'Cloud storage is nearly full. Review space in Settings → Cloud storage.');
+    cloudStorageWarning=warning;
+    if(status.syncIntervalSeconds)cloudIntervalMs=status.syncIntervalSeconds*1000;
+    if(!deviceMode||useWebLibrary.getState().pending)return;
     for(const job of jobs){
       const head=status.projects.find(p=>p.projectId===job.projectId);
       if(!head || job.writeId || head.revision<=job.revision || useWebLibrary.getState().pending)continue;
@@ -925,13 +943,26 @@ export async function runProjectSync(force=false):Promise<void>{
         throw e;
       }
       sameOwner(owner);if(snapshot()!==before || useWebLibrary.getState().pending)continue;
-      const updated=await acceptRemote(owner,job.projectId,localRev,job.revision,head.revision,head.updatedAt,restored.novel,restored.files);
+      const updated=await acceptRemote(owner,job.projectId,localRev,job.revision,head.revision,head.updatedAt,normalizeDownloadedProject(restored.novel),restored.files);
       if(updated && snapshot()===before && !useWebLibrary.getState().pending){sameOwner(owner);apply(updated);}
     }
   })().catch(()=>{cloudRetryDelay=Math.min(120000,cloudRetryDelay*2);cloudRetryAt=Date.now()+cloudRetryDelay;}).finally(()=>{syncing=undefined;});
   return syncing;
 }
 export function readCloudHistory(id:string){return projectHistory(signedOwner(),id);}
+export function acknowledgeCloudNotice(orderId:string,paidThrough:number){
+  return acknowledgeCloudRecoveryNotice(signedOwner(),orderId,paidThrough);
+}
+export async function exportCloudVersion(id:string,version:number){
+  const owner=signedOwner();
+  const {novel,files}=await restoreProject(owner,id,version);
+  const {projectArchive}=await import('./project-archive');
+  sameOwner(owner);
+  const link=document.createElement('a');
+  const title=novel.title.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,100)||'Draftopus';
+  link.href=URL.createObjectURL(projectArchive(novel,files));link.download=title+'-v'+version+'.tar';
+  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+}
 export async function removeCloudVersionHistory(id:string,head:number){
   const owner=signedOwner();await disableSync(owner,id);await deleteCloudCopy(owner,id,head);
 }
@@ -940,11 +971,12 @@ export async function restoreCloudCopy(id:string,rev:number,asOriginal=false){
   await flushWebLibrary();sameOwner(owner);
   const existing=useKachamak.getState().novels.some(n=>n.id===id);
   const sameId=asOriginal && !existing && deviceMode;
-  const novel:Novel={...restored.novel,id:sameId?id:crypto.randomUUID(),title:sameId?restored.novel.title:restored.novel.title+' (Recovered)'};
+  const novel:Novel={...normalizeDownloadedProject(restored.novel),id:sameId?id:crypto.randomUUID(),title:sameId?restored.novel.title:restored.novel.title+' (Recovered)'};
   if(deviceMode){
     const before=snapshot();
-    const next=await saveDevice(owner,revision,{...JSON.parse(before),novels:[...useKachamak.getState().novels,novel]}, {projectId:novel.id,files:restored.files});
-    if(sameId)await updateJob(owner,id,()=>({owner,projectId:id,title:novel.title,revision:rev,updatedAt:restored.updatedAt,enabled:true,writeId:null,novel:null,error:null,paused:false}));
+    const next=await saveDevice(owner,revision,{...JSON.parse(before),novels:[...useKachamak.getState().novels,novel]}, {
+      projectId:novel.id,files:restored.files,remote:sameId?{revision:rev,updatedAt:restored.updatedAt}:undefined,
+    });
     sameOwner(owner);if(snapshot()!==before)throw new Error('A recovered copy was saved on this device while the editor changed. Export open edits before reloading.');
     apply(next);
     if(sameId)hasSyncJobs=true;
@@ -962,7 +994,7 @@ export async function keepBothCloudVersions(id:string){
   if(!job?.paused||!job.writeId||!head||head.revision<=job.revision)throw new Error('Refresh the Cloud status and choose the current conflict.');
   const before=snapshot(),base=revision,restored=await restoreProject(owner,id,head.revision);
   sameOwner(owner);if(snapshot()!==before)throw new Error('The editor changed during recovery. Save and retry.');
-  const next=await acceptRemote(owner,id,base,job.revision,head.revision,head.updatedAt,restored.novel,restored.files,crypto.randomUUID());
+  const next=await acceptRemote(owner,id,base,job.revision,head.revision,head.updatedAt,normalizeDownloadedProject(restored.novel),restored.files,crypto.randomUUID());
   if(!next)throw new Error('Another window changed this project. Refresh the library and retry.');
   sameOwner(owner);
   if(snapshot()===before)apply(next);

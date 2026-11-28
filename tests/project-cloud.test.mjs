@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import net from 'node:net';
-import {projectCloudApi,maintainProjectCloud,projectCloudUsage} from '../scripts/project-cloud-runtime.mjs';
+import {projectCloudApi,maintainProjectCloud,projectCloudUsage,readCloudCapacity,cloudCapacityCanSell} from '../scripts/project-cloud-runtime.mjs';
 
 const site = 'https://workspace.invalid';
 const owner = {accountId:'legacy-account',applicationAccess:true,cloudAccess:true,recoveryAccess:true};
@@ -24,6 +24,21 @@ test('Cloud requires a verified account and write permission, including from sta
   assert.equal((await projectCloudApi(request('/projects/book/prepare','POST',{},owner,{Origin:'https://elsewhere.invalid'}),env,owner)).status,403);
   const state=await (await projectCloudApi(request(''),{},owner)).json();
   assert.equal(state.configured,false); assert.equal(state.canWrite,false);
+});
+
+test('Sales and operator warnings account for recent growth and historical overhead',async t=>{
+  const readings={storageBytes:20_000_000_000,versionBytes:8_000_000_000,currentBytes:7_000_000_000,
+    previousDayStorageBytes:19_000_000_000,projectDownloads30d:0};
+  t.mock.method(globalThis,'fetch',async()=>Response.json(readings));
+  const pro={...env,DRAFTOPUS_CLOUD_CAPACITY_BYTES:'100000000000'};
+  assert.equal(await cloudCapacityCanSell(pro),true);
+  readings.previousDayStorageBytes=9_000_000_000;
+  assert.equal((await readCloudCapacity(pro)).growthWarning,true);
+  assert.equal(await cloudCapacityCanSell(pro),false);
+  readings.previousDayStorageBytes=null;
+  readings.storageBytes=35_000_000_000;readings.versionBytes=33_000_000_000;
+  assert.equal((await readCloudCapacity(pro)).historyWarning,true);
+  assert.equal(await cloudCapacityCanSell(pro),false);
 });
 
 // Set this path to an isolated npm prefix containing embedded-postgres@17.12.0-beta.19.
@@ -44,7 +59,7 @@ test('Cloud migration, quota, ownership, immutable content, recovery, expiry and
   }
   await query(`create role anon; create role authenticated; create role service_role bypassrls;
     create schema storage; create table storage.buckets(id text primary key,name text,public boolean);
-    create table storage.objects(bucket_id text,name text primary key,metadata jsonb,created_at timestamptz default now(),body bytea);
+    create table storage.objects(bucket_id text,name text primary key,owner_id text,metadata jsonb,created_at timestamptz default now(),body bytea);
     alter table storage.objects enable row level security;
     create policy other_bucket on storage.objects to anon,authenticated using(true) with check(true);
     grant usage on schema storage to anon,authenticated,service_role;
@@ -55,6 +70,16 @@ test('Cloud migration, quota, ownership, immutable content, recovery, expiry and
   assert.equal((await query("select name from storage.buckets")).rows[0].name,'unrelated-existing-fixture');
   await query("delete from storage.buckets where name='unrelated-existing-fixture'");
   await query(migration); await query(migration);
+  const capacityMigration=await readFile(new URL('../supabase/migrations/20261128195341_draftopus_cloud_capacity.sql',import.meta.url),'utf8');
+  await query(capacityMigration); await query(capacityMigration);
+  const ownerMigration=await readFile(new URL('../supabase/migrations/20261128200218_draftopus_qualify_storage_owner.sql',import.meta.url),'utf8');
+  await query(ownerMigration); await query(ownerMigration);
+  const createdMigration=await readFile(new URL('../supabase/migrations/20261128200759_draftopus_project_creation_marker.sql',import.meta.url),'utf8');
+  await query("insert into draftopus_cloud.owners(account) values ('old-fixture')");
+  await query("insert into draftopus_cloud.projects(account,project) values('old-fixture','old')");
+  await query(createdMigration); await query(createdMigration);
+  assert.equal((await query("select created_at from draftopus_cloud.projects where account='old-fixture'")).rows[0].created_at,null);
+  await assert.rejects(query("update draftopus_cloud.projects set created_at=now() where account='old-fixture'"),/cannot be changed/);
   await assert.rejects(query("select public.draftopus_cloud_op('user-a','status','{}')",[],'authenticated'),/permission denied/i);
   await assert.rejects(query("insert into storage.objects(bucket_id,name) values('draftopus-project-cloud','x')",[],'authenticated'),/row-level security/i);
   const allowance=1100;
@@ -72,6 +97,11 @@ test('Cloud migration, quota, ownership, immutable content, recovery, expiry and
       const args=JSON.parse(options.body);
       if(args.params?.quotaBytes) args.params.quotaBytes=args.owner_id===recoveryOwner.accountId?16_384:allowance;
       try {
+        if(parsed.pathname.endsWith('_metric')){
+          await query('select public.draftopus_cloud_metric($1)',[args.downloaded],'service_role');
+          return new Response(null,{status:204});
+        }
+        if(parsed.pathname.endsWith('_capacity')) return Response.json((await query('select public.draftopus_cloud_capacity() as s',[],'service_role')).rows[0].s);
         const result=parsed.pathname.endsWith('maintenance')
           ? await query('select public.draftopus_cloud_maintenance($1) as payload',[args.acknowledged],'service_role')
           : await query('select public.draftopus_cloud_op($1,$2,$3) as payload',[args.owner_id,args.operation,args.params],'service_role');
@@ -152,6 +182,9 @@ test('Cloud migration, quota, ownership, immutable content, recovery, expiry and
   await ok('/uploads/'+abandon.writeId+'/'+abandon.manifestHash,'PUT',input('incomplete'));
   await query("update draftopus_cloud.pending set expires=now()-interval '1 hour' where account=$1",[owner.accountId]);
   await maintainProjectCloud(env);
+  assert.equal((await readCloudCapacity(env)).configured,true);
+  assert.equal(await cloudCapacityCanSell(env),false);
+  assert.equal(await cloudCapacityCanSell({...env,DRAFTOPUS_CLOUD_CAPACITY_BYTES:'100000000000'}),true);
   assert.equal((await query('select count(*)::int n from storage.objects')).rows[0].n,5);
   const brokenRoot=root('third',content1,true);
   const broken=transaction(0,brokenRoot,[content1]);

@@ -35,7 +35,7 @@ export async function packageSite(manifest) {
     ? "Object.assign(ASSETS," + JSON.stringify(fallbackAssets) + ");\n"
     : "";
   const runtime = (await readFile("scripts/sites-runtime.mjs", "utf8"))
-    .replace(/^import .*from "\.\/(?:draftopus-auth-session|draftopus-auth-email|draftopus-auth-ui|draftopus-identities|read-only-demo|paddle-commerce|project-cloud-runtime)\.mjs";\r?\n/gm, "");
+    .replace(/^import .*from "\.\/(?:draftopus-auth-session|draftopus-auth-email|draftopus-auth-ui|draftopus-identities|read-only-demo|paddle-commerce|project-cloud-runtime|cloud-recovery-notices)\.mjs";\r?\n/gm, "");
   const requestTrace = await readFile("scripts/request-trace.mjs", "utf8");
   const accounts = await readFile("scripts/accounts-runtime.mjs", "utf8");
   const membershipSchema = await readFile("drizzle/0006_membership_purchases.sql", "utf8");
@@ -58,16 +58,17 @@ export {applyLibraryNotePatch, validLibraryNotePatch} from "./src/lib/kachamak/c
     stdin: {
       contents: `export {draftopusAuthConfig, openDraftopusAuth, handleDraftopusAuth} from "./scripts/draftopus-auth-session.mjs";
 export {sendDraftopusAuthEmail} from "./scripts/draftopus-auth-email.mjs";
-export {draftopusAccountPage} from "./scripts/draftopus-auth-ui.mjs";
+export {draftopusAccountPage, draftopusSupport} from "./scripts/draftopus-auth-ui.mjs";
 export {legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccount} from "./scripts/draftopus-identities.mjs";
-export {paddleCommerceWebhook, commerceAvailable, commerceBilling, readCloudEntitlement, readCommerceLifetime} from "./scripts/paddle-commerce.mjs";
-export {projectCloudApi, projectCloudUsage, maintainProjectCloud} from "./scripts/project-cloud-runtime.mjs";
+export {paddleCommerceWebhook, commerceAvailable, commerceBilling, commerceReadiness, readCloudEntitlement, readCommerceLifetime} from "./scripts/paddle-commerce.mjs";
+export {projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell} from "./scripts/project-cloud-runtime.mjs";
+export {acknowledgeRecovery, cloudNoticeState, maintainCloudRecoveryNotices, notifyCloudCapacity, authorizeCloudMaintenance} from "./scripts/cloud-recovery-notices.mjs";
 export {readOnlyDemo} from "./scripts/read-only-demo.mjs";`,
       resolveDir: process.cwd(),
     },
     bundle: true, write: false, format: "iife", globalName: "draftopusAccounts", platform: "browser", target: "es2022", loader:{".sql":"text"},
   });
-  const independentAccounts = accountsBundle.outputFiles[0].text + "\nconst {draftopusAuthConfig, openDraftopusAuth, handleDraftopusAuth, sendDraftopusAuthEmail, draftopusAccountPage, legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccount, readOnlyDemo, paddleCommerceWebhook, commerceAvailable, commerceBilling, readCloudEntitlement, readCommerceLifetime, projectCloudApi, projectCloudUsage, maintainProjectCloud} = draftopusAccounts;\n";
+  const independentAccounts = accountsBundle.outputFiles[0].text + "\nconst {draftopusAuthConfig, openDraftopusAuth, handleDraftopusAuth, sendDraftopusAuthEmail, draftopusAccountPage, draftopusSupport, legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccount, readOnlyDemo, paddleCommerceWebhook, commerceAvailable, commerceBilling, commerceReadiness, readCloudEntitlement, readCommerceLifetime, projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell, acknowledgeRecovery, cloudNoticeState, maintainCloudRecoveryNotices, notifyCloudCapacity, authorizeCloudMaintenance} = draftopusAccounts;\n";
   const oidc = await readFile("scripts/github-oidc.mjs", "utf8");
   const store = await readFile("scripts/release-store.mjs", "utf8");
   const automation = JSON.parse(await readFile(".openai/automation.json", "utf8"));
@@ -78,7 +79,7 @@ export {readOnlyDemo} from "./scripts/read-only-demo.mjs";`,
   await mkdir("dist/.openai", { recursive: true });
   // Keep the previous build's extra immutable files out of the active build
   // fingerprint and GitHub manifest. They are available to open tabs only.
-  await writeFile("dist/server/index.js", "const ASSETS=" + JSON.stringify(assets) + ";\nconst APP_BUILD=" + JSON.stringify(build) + ";\nconst SOURCE_VERSION=" + JSON.stringify(version) + ";\nconst DEPLOY_CONFIG=" + JSON.stringify(deployConfig) + ";\n" + fallback + independentAccounts + modules.replace(/^import .*(?:paddle-billing|paddle-commerce)[^\r\n]*(?:\r?\n|$)/gm, "") + "\n" + billingModule + "\n" + runtime);
+  await writeFile("dist/server/index.js", "const ASSETS=" + JSON.stringify(assets) + ";\nconst APP_BUILD=" + JSON.stringify(build) + ";\nconst SOURCE_VERSION=" + JSON.stringify(version) + ";\nconst DEPLOY_CONFIG=" + JSON.stringify(deployConfig) + ";\n" + fallback + independentAccounts + modules.replace(/^import .*(?:paddle-billing|paddle-commerce|project-cloud-runtime)[^\r\n]*(?:\r?\n|$)/gm, "") + "\n" + billingModule + "\n" + runtime);
   const syntax = spawnSync(process.execPath, ["--check", "dist/server/index.js"], { stdio: "inherit" });
   if (syntax.status !== 0) throw new Error("Sites Worker syntax validation failed.");
   await cp(".openai/hosting.json", "dist/.openai/hosting.json");

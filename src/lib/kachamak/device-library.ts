@@ -60,7 +60,9 @@ export async function initializeDevice(owner: string, snapshot: DeviceSnapshot) 
 function pending(job: SyncJob, novel: Novel) {
   return {...job, title:novel.title, novel, writeId:crypto.randomUUID(), error:job.paused ? job.error : null};
 }
-export async function saveDevice(owner: string, revision: number, snapshot: DeviceSnapshot, extraFiles?: {projectId:string; files:DeviceFile[]}) {
+export async function saveDevice(owner: string, revision: number, snapshot: DeviceSnapshot, extraFiles?: {
+  projectId: string; files: DeviceFile[]; remote?: {revision:number;updatedAt:string|number};
+}) {
   return transact(['libraries','revisions','jobs','files'],'readwrite',async tx => {
     const libs = tx.objectStore('libraries'), jobs = tx.objectStore('jobs');
     const prior: DeviceLibrary | undefined = await value(libs.get(owner));
@@ -75,7 +77,17 @@ export async function saveDevice(owner: string, revision: number, snapshot: Devi
         await value(jobs.put({...job,enabled:false,writeId:null,novel:null,inFlight:undefined}));
       } else if (JSON.stringify(prev) !== JSON.stringify(next)) await value(jobs.put(pending(job,next)));
     }
-    if (extraFiles) for (const f of extraFiles.files) await value(tx.objectStore('files').add({...f, owner, projectId:extraFiles.projectId}));
+    if (extraFiles) {
+      const projectId = extraFiles.projectId;
+      for (const file of extraFiles.files) await value(tx.objectStore('files').add({...file, owner, projectId}));
+      if (extraFiles.remote) {
+        const novel = snapshot.novels.find(n => n.id === projectId);
+        if (!novel || prior.snapshot.novels.some(n => n.id === projectId))
+          throw new LocalConflict('A project with this ID is already on this device.');
+        await value(jobs.put({owner,projectId,title:novel.title,...extraFiles.remote,enabled:true,
+          writeId:null,novel:null,error:null,paused:false} satisfies SyncJob));
+      }
+    }
     const next = {...prior, revision:revision+1, snapshot}; await value(libs.put(next));
     await value(tx.objectStore('revisions').put(next.revision,owner));return next;
   });

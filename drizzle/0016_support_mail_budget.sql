@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS support_mail_budget (
+  id INTEGER PRIMARY KEY CHECK (id=1),
+  hour INTEGER NOT NULL,
+  requests INTEGER NOT NULL
+);

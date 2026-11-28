@@ -1,4 +1,7 @@
-import {projectCloudConfigured} from './project-cloud-runtime.mjs';
+import {cloudCapacityCanSell,projectCloudConfigured} from './project-cloud-runtime.mjs';
+
+const cloudPolicyVersion = 'cloud-2026-11-v1';
+const cloudRecoveryPeriod = 30 * 86400000;
 
 const plan = {
   lifetime: { name: 'Draftopus Lifetime', amount: 2000, productEnv: 'PADDLE_LIFETIME_PRODUCT_ID' },
@@ -41,9 +44,11 @@ function credentials(env,request) {
 
 export function commerceAvailable(env,offer,request) {
   const config=credentials(env,request);
-  return !!config && env.PADDLE_BILLING_ENABLED==='1' && Boolean(plan[offer]) &&
-    (offer!=='cloud'||(env.DRAFTOPUS_CLOUD_SALES_ENABLED==='1' && projectCloudConfigured(env))) &&
-    entity(env[plan[offer].productEnv],'pro') && config.token?.startsWith(config.mode==='sandbox'?'test_':'live_')===true;
+  return !!config && Object.hasOwn(plan,offer) && env.PADDLE_BILLING_ENABLED==='1' &&
+    env.DRAFTOPUS_CLOUD_SALES_ENABLED==='1' && projectCloudConfigured(env) &&
+    Object.values(plan).every(item=>entity(env[item.productEnv],'pro')) &&
+    env.PADDLE_LIFETIME_PRODUCT_ID!==env.PADDLE_CLOUD_PRODUCT_ID &&
+    config.token?.startsWith(config.mode==='sandbox'?'test_':'live_')===true;
 }
 
 async function provider(config,path,method='GET',payload) {
@@ -56,6 +61,21 @@ async function provider(config,path,method='GET',payload) {
     throw error;
   }
   return (await result.json()).data;
+}
+
+// Only called from the authenticated administrator route. The required scopes are
+// checked with a read-only provider request, even while public sales are closed.
+export async function commerceReadiness(env) {
+  const required=['transaction.read','transaction.write','customer.read','customer.write',
+    'subscription.read','adjustment.read','customer_portal_session.write'];
+  const unavailable={authenticated:false,requiredPermissions:false};
+  try {
+    const config=credentials(env,new Request(env.PADDLE_COMMERCE_ORIGIN));
+    if(!config)return unavailable;
+    const status=await provider(config,'/');
+    const authenticated=status?.api?.environment===(config.mode==='live'?'production':'sandbox');
+    return {authenticated,requiredPermissions:authenticated&&required.every(scope=>status.caller?.permissions?.includes(scope))};
+  } catch {return unavailable;}
 }
 
 // Sum money adjustments only on the purchase to which Paddle applied them.
@@ -75,20 +95,25 @@ export async function readCommerceLifetime(db,account,env,request) {
 }
 
 export async function readCloudEntitlement(db,account,env,now=Date.now(),request) {
-  const none={active:false,status:'none',paidThrough:null,scheduledCancelAt:null,nextBilledAt:null,manageAvailable:false,recoveryAccess:false};
+  const none={active:false,status:'none',paidThrough:null,scheduledCancelAt:null,nextBilledAt:null,manageAvailable:false,recoveryAccess:false,
+    prospectivePolicy:null,policyOrderId:null,policyAcceptedAt:null,recoveryUntil:null};
   const mode=environment(env,request);
   if(!mode)return none;
-  const state=await sql(db,`SELECT s.*,o.created_at,
+  const state=await sql(db,`SELECT s.*,o.created_at,a.policy_version,a.accepted_at,
     (SELECT MAX(t.period_end) FROM (${receiptSelect}) t WHERE t.order_id=o.id AND t.period_start<=?
       AND t.adjusted_minor<t.amount_minor) AS paid_through,
     EXISTS(SELECT 1 FROM commerce_receipts r WHERE r.order_id=o.id) AS has_history
-    FROM commerce_subscriptions s JOIN commerce_orders o ON s.order_id=o.id WHERE s.environment=? AND o.account_id=?
+    FROM commerce_subscriptions s JOIN commerce_orders o ON s.order_id=o.id
+    LEFT JOIN commerce_cloud_acceptance a ON a.order_id=o.id WHERE s.environment=? AND o.account_id=?
     ORDER BY (s.status IN ('active','past_due','paused')) DESC,o.created_at DESC LIMIT 1`,now,mode,account).first();
   if(!state)return none;
   const ends=state.scheduled_action==='cancel'?state.scheduled_at:null;
   const active=Number(state.paid_through)>now && ['active','past_due'].includes(state.status) &&
     (!ends||ends>now) && (!state.ended_at||state.ended_at>now);
+  const accepted=state.policy_version===cloudPolicyVersion && Boolean(state.has_history);
   return {active,status:state.status,paidThrough:state.paid_through,scheduledCancelAt:ends,nextBilledAt:state.next_billed_at,
+    prospectivePolicy:accepted?state.policy_version:null,policyOrderId:accepted?state.order_id:null,
+    policyAcceptedAt:accepted?state.accepted_at:null,recoveryUntil:accepted&&state.paid_through?state.paid_through+cloudRecoveryPeriod:null,
     manageAvailable:true,recoveryAccess:Boolean(state.has_history)};
 }
 
@@ -287,6 +312,7 @@ export async function commerceBilling({request,env,account,email,hasAccess,body}
   if(!config)return reply({state:'unavailable'});
   const db=env.DB;
   let offer=url.searchParams.get('offer')==='cloud'?'cloud':'lifetime';
+  if(request.method==='POST' && body.action==='portal')offer='cloud';
   const transaction=url.searchParams.get('transaction');
   if(transaction!==null){
     if(!entity(transaction,'txn'))return reply({error:'Invalid checkout link.'},400);
@@ -351,8 +377,12 @@ export async function commerceBilling({request,env,account,email,hasAccess,body}
   if(cloud?.active||cloud&&['active','past_due','paused'].includes(cloud.status))return reply({state:'subscribed',edition:offer});
   if(!commerceAvailable(env,offer,request))return reply({state:'unavailable'});
   if(order)return reply(pending(order));
-  if(request.method==='GET')return reply({state:'offer',edition:offer,amountMinor:plan[offer].amount});
+  if(!await cloudCapacityCanSell(env))return reply({state:'unavailable'});
+  if(request.method==='GET')return reply({state:'offer',edition:offer,amountMinor:plan[offer].amount,
+    ...(offer==='cloud'?{cloudPolicyVersion}:{})});
   if(request.method!=='POST'||body.action!=='start'||body.edition!==offer)return reply({state:'available'});
+  if(offer==='cloud' && body.acceptedCloudPolicy!==cloudPolicyVersion)
+    return reply({error:'Review and accept the current Cloud terms before continuing.'},422);
   const buyer=await contact(db,config,account,email);
   const id=crypto.randomUUID(),product=env[plan[offer].productEnv];
   // Recheck completed purchases in the same write that takes the account's unique open-order slot.
@@ -360,8 +390,12 @@ export async function commerceBilling({request,env,account,email,hasAccess,body}
     ? `SELECT 1 FROM (${receiptSelect}) r WHERE r.environment=? AND r.account_id=? AND offer='lifetime' AND adjusted_minor<amount_minor`
     : `SELECT 1 FROM commerce_subscriptions s JOIN commerce_orders o ON o.id=s.order_id WHERE s.environment=? AND
        o.account_id=? AND s.status IN ('active','past_due','paused')`;
-  const inserted=await sql(db,`INSERT INTO commerce_orders(id,environment,account_id,offer,product_id,customer_id,state,created_at)
-    SELECT ?,?,?,?,?,?,'creating',? WHERE NOT EXISTS (${alreadyOwned}) ON CONFLICT DO NOTHING`,id,config.mode,account,offer,product,buyer,Date.now(),config.mode,account).run();
+  const now=Date.now();
+  const createOrder=sql(db,`INSERT INTO commerce_orders(id,environment,account_id,offer,product_id,customer_id,state,created_at)
+    SELECT ?,?,?,?,?,?,'creating',? WHERE NOT EXISTS (${alreadyOwned}) ON CONFLICT DO NOTHING`,id,config.mode,account,offer,product,buyer,now,config.mode,account);
+  const inserted=offer==='cloud' ? (await db.batch([createOrder,sql(db,
+    'INSERT INTO commerce_cloud_acceptance(order_id,policy_version,accepted_at) SELECT id,?,? FROM commerce_orders WHERE id=?',
+    cloudPolicyVersion,now,id)]))[0] : await createOrder.run();
   if(!inserted.meta.changes)return reply({state:'preparing'});
   order={id,offer,product_id:product,customer_id:buyer};
   try{

@@ -16,6 +16,7 @@ const styles = `
   h1{font:700 clamp(1.55rem,5vw,1.95rem)/1.15 Georgia,serif;margin:0 0 9px;overflow-wrap:anywhere}
   p{margin:0;overflow-wrap:anywhere}.muted{color:var(--muted)}
   form{margin:0}.fields{display:grid;gap:14px;margin-top:19px}
+  textarea{width:100%;min-height:8rem;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--field);color:var(--ink);font:inherit}
   label{display:grid;gap:5px;font-weight:600;font-size:.9rem}
   label span{font-weight:400;color:var(--muted)}
   input:not([type=hidden]){width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;
@@ -51,6 +52,7 @@ function renderPage(title, content, status = 200, providerOrigin) {
   </head><body><main>
     <a class="brand" href="https://draftopus.com"><img src="/draftopus-logo.png" alt="" width="32" height="32">Draftopus</a>
     <section aria-labelledby="auth-title"><h1 id="auth-title">${title}</h1>${content}</section>
+    <footer><a href="https://draftopus.com/terms.html">Terms</a> · <a href="https://draftopus.com/privacy.html">Privacy</a> · <a href="https://draftopus.com/refunds.html">Refunds</a> · <a href="/support">Contact</a></footer>
   </main></body></html>`, {
     status,
     headers: {
@@ -65,6 +67,46 @@ function renderPage(title, content, status = 200, providerOrigin) {
 
 export const readAuthDestination = value => ['demo', 'account', 'membership'].includes(value) ? value : '';
 export const authDestinationQuery = value => readAuthDestination(value) ? '?next=' + value : '';
+
+// Keeping the receiving mailbox server-side lets customers contact the operator without signing in.
+export async function draftopusSupport(request, env) {
+  const page = (message='',status=200) => renderPage('Contact Draftopus', `<p class="muted">For account, project or privacy requests, send the team a message. For a payment or refund, contact <a href="https://paddle.net">Paddle buyer support</a>.</p>
+    ${message ? '<p class="message" role="status">'+escapeHtml(message)+'</p>' : ''}
+    <form class="fields" method="post" action="/support">
+      <label>Your email<input required type="email" maxlength="254" name="email" autocomplete="email"></label>
+      <label>Message<textarea required minlength="10" maxlength="3000" name="message"></textarea></label>
+      <button class="action primary" type="submit">Send message</button></form>`,status);
+  if(request.method==='GET')return page();
+  if(request.method!=='POST')return new Response(null,{status:405,headers:{Allow:'GET, POST'}});
+  if(request.headers.get('Origin')!==new URL(request.url).origin || request.headers.get('Content-Type')?.split(';')[0]!=='application/x-www-form-urlencoded')
+    return page('Open the contact form to send a message.',403);
+  if(!env.DB || !env.RESEND_API_KEY || !env.KATCHAMAK_MAIL_FROM || !env.KATCHAMAK_ADMIN_EMAIL)
+    return page('The contact form is temporarily unavailable. Please try again later.',503);
+  const reader=request.body?.getReader();
+  if(!reader)return page('Enter an email address and a message.',400);
+  const decoder=new TextDecoder();let body='',bytes=0;
+  for(;;){
+    const {done,value}=await reader.read();if(done)break;
+    bytes+=value.length;if(bytes>40000){await reader.cancel();return page('Please shorten your message.',413);}
+    body+=decoder.decode(value,{stream:true});
+  }
+  const fields=new URLSearchParams(body+decoder.decode()),email=fields.get('email')?.trim(),message=fields.get('message')?.trim();
+  if(!email || email.length>254 || !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email) || !message || message.length<10 || message.length>3000)
+    return page('Enter a valid email address and a message between 10 and 3,000 characters.',400);
+  const hour=Math.floor(Date.now()/3600000);
+  try {
+    // A global ceiling bounds mail expense. This table stores counters only.
+    const permit=await env.DB.prepare(`INSERT INTO support_mail_budget(id,hour,requests) VALUES(1,?,1)
+      ON CONFLICT(id) DO UPDATE SET hour=excluded.hour,requests=CASE WHEN hour=excluded.hour THEN requests+1 ELSE 1 END
+      WHERE hour<>excluded.hour OR requests<10`).bind(hour).run();
+    if(!permit.meta.changes)return page('The contact form is busy. Please try again in an hour.',429);
+    const response=await fetch('https://api.resend.com/emails',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(5000),
+      headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},
+      body:JSON.stringify({from:env.KATCHAMAK_MAIL_FROM,to:[env.KATCHAMAK_ADMIN_EMAIL],reply_to:email,subject:'Draftopus support request',text:message})});
+    if(!response.ok)throw new Error('unavailable');
+    return renderPage('Message sent','<p>Thanks for contacting Draftopus. The team can reply to the email address you provided.</p><div class="actions"><a class="action" href="https://draftopus.com/">Return to Draftopus</a></div>');
+  } catch {return page('We could not confirm delivery. Please try again later.',503);}
+}
 
 export function draftopusAuthPage({ mode, next, googleEnabled, providerOrigin, error, status = 200 }) {
   const destination = readAuthDestination(next);
@@ -130,7 +172,7 @@ export function draftopusAccountPage({ email, active, licensePlan, billingAvaila
     : billingAvailable ? '<a class="action primary" href="/checkout">Buy a lifetime license</a>' : '';
   return renderPage('Your Draftopus account', `<p class="muted">${escapeHtml(email)}</p>
     <dl class="membership" id="membership"><dt>Membership &amp; License</dt>
-      <dd>${active ? licensePlan === 'timed' ? 'Time-limited access active' : 'Lifetime license active' : 'No active license'}</dd></dl>
+      <dd>${active ? licensePlan === 'timed' ? 'Time-limited access active' : licensePlan === 'lifetime' ? 'Lifetime license active' : 'Application access granted' : 'No active license'}</dd></dl>
     <div class="actions">${action}<a class="action" href="/demo">Read the demo</a></div>
     <footer>${active ? '<p><a href="/?settings=membership">Manage license and Cloud billing</a></p>' : ''}<p><a href="/auth/forgot-password">Reset password</a></p><p><a href="/auth/logout">Sign out</a></p></footer>`);
 }

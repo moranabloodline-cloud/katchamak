@@ -5,7 +5,7 @@ import {requestJson} from '@/lib/kachamak/request-json';
 
 type Edition = 'founder'|'standard'|'lifetime'|'cloud';
 type Checkout =
-  | {state:'offer'; edition:Edition; amountMinor:number}
+  | {state:'offer'; edition:Edition; amountMinor:number;cloudPolicyVersion?:string}
   | {state:'pending'; edition:Edition; transactionId:string; clientToken:string;environment?:'sandbox'|'live'}
   | {state:'unavailable'|'ineligible'|'complete'|'recorded'|'reserved'|'settling'|'preparing'|'canceled'|'available'|'requires-license'|'subscribed'|'review'};
 type PaddleClient = {
@@ -57,15 +57,16 @@ export default function CheckoutPage() {
   const [error,setError]=useState('');
   const [poll,setPoll]=useState(false);
   const [cloud,setCloud]=useState(false);
+  const [acceptedPolicy,setAcceptedPolicy]=useState(false);
   const overlayOpen=useRef(false);
   useEffect(()=>()=>{checkoutEvent=undefined;},[]);
   useEffect(()=>{setCloud(new URLSearchParams(window.location.search).get('offer')==='cloud');},[]);
 
-  const query=useCallback(async (action?:'start'|'verify'|'cancel',edition?:Edition)=>{
+  const query=useCallback(async (action?:'start'|'verify'|'cancel',edition?:Edition,acceptedCloudPolicy?:string)=>{
     const params=new URLSearchParams(window.location.search);
     const query=new URLSearchParams({offer:params.get('offer')==='cloud'?'cloud':'lifetime'});
     if(params.has('_ptxn'))query.set('transaction',params.get('_ptxn')!);
-    const result=await requestJson('/api/account/billing?'+query,action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,edition})}:undefined,25000);
+    const result=await requestJson('/api/account/billing?'+query,action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,edition,acceptedCloudPolicy})}:undefined,25000);
     if(!result.response.ok||!result.data.state)throw new Error(result.data.error||'Could not reach checkout. Please retry.');
     if(result.data.edition==='cloud')setCloud(true);
     return result.data as Checkout;
@@ -146,8 +147,13 @@ export default function CheckoutPage() {
           <span className="ml-1 text-sm font-normal text-stone-300">+ applicable tax</span>
         </p>
         <p className="text-sm text-stone-300">{checkout.edition==='cloud'?'Renews monthly. Cancel renewal in your account.':'One-time purchase.'} Paddle shows your total before payment.</p>
-        <button className={button} disabled={busy} onClick={()=>void run(async()=>{
-          const next=await query('start',checkout.edition);setCheckout(next);
+        {checkout.edition==='cloud'&&<div className="space-y-3 border-t border-white/15 pt-3 text-sm text-stone-300">
+          <p>10 GB shared across your synced projects. Changes sync while Draftopus is open and online. Up to 10 recent versions are available within the history storage limit.</p>
+          <p>Cancel anytime. Sync continues through the paid period. After it ends, you have at least 30 days to download your projects and attachments. Cloud copies may be removed after that date and at least 7 days after a confirmed warning. You keep your local projects and application license.</p>
+          <label className="flex items-start gap-2 text-stone-100"><input className="mt-1" type="checkbox" checked={acceptedPolicy} onChange={event=>setAcceptedPolicy(event.target.checked)}/>I accept the monthly renewal and Cloud recovery terms.</label>
+        </div>}
+        <button className={button} disabled={busy || checkout.edition==='cloud'&&(!acceptedPolicy || checkout.cloudPolicyVersion!=='cloud-2026-11-v1')} onClick={()=>void run(async()=>{
+          const next=await query('start',checkout.edition,checkout.edition==='cloud'&&acceptedPolicy?checkout.cloudPolicyVersion:undefined);setCheckout(next);
           if(next.state==='pending')await openPayment(next);
         })}>Continue to Paddle</button>
       </>}
@@ -164,6 +170,8 @@ export default function CheckoutPage() {
         </div>
       </>}
       {checkout&&checkout.state!=='offer'&&checkout.state!=='pending'&&<p role="status" className="text-sm">{descriptions[checkout.state]}</p>}
+      {checkout?.state==='requires-license'&&<a className="inline-block text-sm underline" href="/checkout?offer=lifetime">View Lifetime license</a>}
+      {checkout&&['complete','recorded','subscribed'].includes(checkout.state)&&<a className="inline-block text-sm underline" href="/?settings=membership">Open Membership &amp; License</a>}
       {(!checkout||['settling','reserved','preparing','review','canceled','available'].includes(checkout.state))&&
         <button className={button} disabled={busy} onClick={()=>void run(refresh)}>Refresh status</button>}
     </section>
