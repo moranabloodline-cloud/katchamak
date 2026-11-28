@@ -1,3 +1,5 @@
+> **2026-11-28 — Javni ulaz u aplikaciju.** Na app.draftopus.com posetilac može da pročita opis i cene, registruje nalog ili otvori prijavu. Prijavljeni korisnik na istoj adresi dobija radni prostor ili demo prema svojoj licenci.
+>
 > **2026-11-28 — Lifetime i opcioni Cloud.** Lifetime košta 20 € jednokratno, a Cloud 5 € mesečno za zajedničkih 10 GB po nalogu, uz primenjive poreze. Registracija mejlom i potvrda preko Resenda otvaraju demo za čitanje. Uređivanje zahteva važeći pristup aplikaciji. Obe prodajne ponude otvaraju se zajedno nakon potvrde Paddle domena, verifikacije prodavca i aktivacije odgovarajućeg kapaciteta. Postojeći nalozi, ručne licence i ranije kupovine koriste postojeće identifikatore.
 >
 > U dva odvojena Chrome profila potvrđeni su lokalni rad bez interneta, sinhronizacija na stvarno privatno Supabase skladište, vraćanje na drugom uređaju i izvoz originalnog priloga. Operativna podešavanja i postupci oporavka nalaze se u [uputstvu za naplatu](PADDLE-COMMERCE.md) i [uputstvu za Cloud](supabase/PROJECT-CLOUD.md).
@@ -835,6 +837,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **28.11.2026.** Na javni ulaz poddomena aplikacije dodati su opis, cene, podrška, pravila kupovine i zasebna dugmad za registraciju i prijavu. Posetioci mogu da pročitaju ponudu bez naloga. Pristup demou, privatnoj biblioteci i naplati i dalje ide kroz njihove postojeće rute.
 
 - **28.11.2026.** Prodajni sajt ima uslove, podršku i prikaz dostupnosti obe ponude iz aplikacije. Paddle Live proizvodi i potpisani webhook su podešeni. Na besplatnom Supabase paketu provereni su deljena kvota, paralelni prenosi, privatnost i vraćanje verzija. Stvarni korisnički projekti nisu korišćeni za te testove. Kupac prihvata pravila za oporavak pre pokretanja Cloud kupovine. Obnova i izvoz ostaju dostupni najmanje 30 dana posle plaćenog perioda.
 

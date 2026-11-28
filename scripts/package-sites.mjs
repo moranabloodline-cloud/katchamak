@@ -58,7 +58,7 @@ export {applyLibraryNotePatch, validLibraryNotePatch} from "./src/lib/kachamak/c
     stdin: {
       contents: `export {draftopusAuthConfig, openDraftopusAuth, handleDraftopusAuth} from "./scripts/draftopus-auth-session.mjs";
 export {sendDraftopusAuthEmail} from "./scripts/draftopus-auth-email.mjs";
-export {draftopusAccountPage, draftopusSupport} from "./scripts/draftopus-auth-ui.mjs";
+export {draftopusAccountPage, draftopusPublicHome, draftopusSupport} from "./scripts/draftopus-auth-ui.mjs";
 export {legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccount} from "./scripts/draftopus-identities.mjs";
 export {paddleCommerceWebhook, commerceAvailable, commerceBilling, commerceReadiness, readCloudEntitlement, readCommerceLifetime} from "./scripts/paddle-commerce.mjs";
 export {projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell} from "./scripts/project-cloud-runtime.mjs";
@@ -68,7 +68,7 @@ export {readOnlyDemo} from "./scripts/read-only-demo.mjs";`,
     },
     bundle: true, write: false, format: "iife", globalName: "draftopusAccounts", platform: "browser", target: "es2022", loader:{".sql":"text"},
   });
-  const independentAccounts = accountsBundle.outputFiles[0].text + "\nconst {draftopusAuthConfig, openDraftopusAuth, handleDraftopusAuth, sendDraftopusAuthEmail, draftopusAccountPage, draftopusSupport, legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccount, readOnlyDemo, paddleCommerceWebhook, commerceAvailable, commerceBilling, commerceReadiness, readCloudEntitlement, readCommerceLifetime, projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell, acknowledgeRecovery, cloudNoticeState, maintainCloudRecoveryNotices, notifyCloudCapacity, authorizeCloudMaintenance} = draftopusAccounts;\n";
+  const independentAccounts = accountsBundle.outputFiles[0].text + "\nconst {draftopusAuthConfig, openDraftopusAuth, handleDraftopusAuth, sendDraftopusAuthEmail, draftopusAccountPage, draftopusPublicHome, draftopusSupport, legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccount, readOnlyDemo, paddleCommerceWebhook, commerceAvailable, commerceBilling, commerceReadiness, readCloudEntitlement, readCommerceLifetime, projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell, acknowledgeRecovery, cloudNoticeState, maintainCloudRecoveryNotices, notifyCloudCapacity, authorizeCloudMaintenance} = draftopusAccounts;\n";
   const oidc = await readFile("scripts/github-oidc.mjs", "utf8");
   const store = await readFile("scripts/release-store.mjs", "utf8");
   const automation = JSON.parse(await readFile(".openai/automation.json", "utf8"));

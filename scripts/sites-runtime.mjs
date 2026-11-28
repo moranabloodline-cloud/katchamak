@@ -1,6 +1,6 @@
 import {draftopusAuthConfig, openDraftopusAuth, handleDraftopusAuth} from "./draftopus-auth-session.mjs";
 import {sendDraftopusAuthEmail} from "./draftopus-auth-email.mjs";
-import {draftopusAccountPage, draftopusSupport} from "./draftopus-auth-ui.mjs";
+import {draftopusAccountPage, draftopusPublicHome, draftopusSupport} from "./draftopus-auth-ui.mjs";
 import {legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccount} from "./draftopus-identities.mjs";
 import {readOnlyDemo} from "./read-only-demo.mjs";
 import {paddleCommerceWebhook, commerceAvailable, readCloudEntitlement} from "./paddle-commerce.mjs";
@@ -68,6 +68,12 @@ export default {
     const publicProtocol = ["/mcp", "/api/app-version", "/app-version.json"].includes(url.pathname);
     const legacyEmails = legacyDraftopusEmails(env);
     const config = legacyEmails?.size && env.DB ? draftopusAuthConfig(request, env) : null;
+    const appOrigin = config?.origin === "https://app.draftopus.com";
+    const readPage = request.method === "GET" || request.method === "HEAD";
+    if (appOrigin && readPage && url.pathname === "/robots.txt") {
+      const rules = "User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /account\nDisallow: /auth/\nDisallow: /checkout\nDisallow: /demo\n";
+      return new Response(request.method === "HEAD" ? null : rules, {headers: {"Content-Type": MIME.txt}});
+    }
     if (url.pathname === "/auth/email-hook") {
       return config ? sendDraftopusAuthEmail(request, env, config) : new Response("Not found", { status: 404, headers: privateHeaders });
     }
@@ -153,6 +159,10 @@ export default {
     if (config && !publicProtocol && !publicAsset) {
       if (!account) {
         if (user) return withSession(draftopusAccountPage({ email: user.email, existingAccount: true }));
+        if (appOrigin && readPage && (url.pathname === "/" || url.pathname === "/index.html")) {
+          const authenticatedLink = ["settings", "folder-access", "project", "offer", "_ptxn"].some(key => url.searchParams.has(key));
+          if (!authenticatedLink) return withSession(draftopusPublicHome(request));
+        }
         if (url.pathname === "/checkout") {
           const offer = url.searchParams.get("offer")==="cloud" ? "cloud" : "lifetime";
           const transaction = url.searchParams.get("_ptxn");

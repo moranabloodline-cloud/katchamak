@@ -66,6 +66,88 @@ function renderPage(title, content, status = 200, providerOrigin) {
 }
 
 export const readAuthDestination = value => ['demo', 'account', 'membership'].includes(value) ? value : '';
+
+const publicHomeStyles = `
+  .public-home{display:block;place-items:normal;padding:0}
+  .public-home .shell{width:min(100% - 2.5rem,66rem);margin-inline:auto}
+  .public-home header{border-bottom:1px solid var(--line)}
+  .public-home .bar,.public-home .links{display:flex;align-items:center;flex-wrap:wrap;gap:1.25rem}
+  .public-home .bar{justify-content:space-between;min-height:4.25rem;padding-block:.6rem}
+  .public-home .brand{margin:0;font-size:1.4rem;gap:.5rem}
+  .public-home .links{font-size:.92rem}
+  .public-home .links a{color:var(--muted);text-decoration:none}
+  .public-home .links a:hover{text-decoration:underline;color:var(--ink)}
+  .public-home section{border:0;border-radius:0;padding:0;background:transparent;box-shadow:none}
+  .public-home .hero{display:grid;grid-template-columns:1fr 1.1fr;align-items:center;
+    gap:clamp(2rem,5vw,4.5rem);padding-block:clamp(2.5rem,6vw,5rem)}
+  .public-home h1{font:700 clamp(2.45rem,4.65vw,3.75rem)/1.04 Georgia,serif;letter-spacing:-.04em;margin-bottom:1.25rem}
+  .public-home h1 em{display:block;color:var(--accent);font-weight:500}
+  .public-home .intro{font-size:1.08rem;color:var(--muted);max-width:39ch}
+  .public-home .note,.public-home figcaption{font-size:.88rem;color:var(--muted)}
+  .public-home .note{margin-top:.75rem}
+  .public-home figure{margin:0;min-width:0}
+  .public-home figure img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:.65rem}
+  .public-home figcaption{margin-top:.5rem}
+  .public-home .prices{border-top:1px solid var(--line);padding-block:clamp(1.75rem,4vw,3rem)}
+  .public-home h2{margin:0 0 1.25rem;font:700 1.75rem/1.2 Georgia,serif}
+  .public-home .plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+  .public-home article{padding:clamp(1.15rem,3vw,1.65rem);border:1px solid var(--line);background:var(--panel);border-radius:.65rem}
+  .public-home h3{margin:0;font-size:1.06rem}
+  .public-home .price{margin:.45rem 0 .75rem;font-size:.95rem;color:var(--muted)}
+  .public-home .price strong{font:700 2rem/1.1 Georgia,serif;color:var(--ink);margin-right:.25rem}
+  .public-home article p:last-child{color:var(--muted);max-width:52ch}
+  .public-home footer{margin:0;padding-block:1.15rem 1.75rem}
+  @media(max-width:44rem){.public-home .hero,.public-home .plans{grid-template-columns:1fr}
+    .public-home figure{max-width:32rem}.public-home .intro{max-width:none}}
+  @media(max-width:24rem){.public-home .shell{width:calc(100% - 2rem)}.public-home .bar,.public-home .links{gap:.8rem}}
+`;
+
+export function draftopusPublicHome(request) {
+  const headers = {
+    'Cache-Control': 'private, no-store',
+    'Content-Type': 'text/html; charset=utf-8',
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; img-src 'self' https://draftopus.com; style-src 'unsafe-inline'",
+  };
+  if (request.method === 'HEAD') return new Response(null, { headers });
+  if (request.method !== 'GET') return new Response(null, { status: 405, headers: { ...headers, Allow: 'GET, HEAD' } });
+  return new Response(`<!doctype html>
+<html lang="en"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Draftopus — Writing workspace and pricing</title>
+  <meta name="description" content="Write, organize and export your manuscript in Draftopus. Explore the read-only demo, the €20 lifetime license and optional €5 monthly Cloud storage.">
+  <style>${styles}${publicHomeStyles}</style>
+</head><body class="public-home">
+  <header><div class="shell bar">
+    <a class="brand" href="https://draftopus.com"><img src="/draftopus-logo.png" alt="" width="32" height="32">Draftopus</a>
+    <nav class="links" aria-label="Product"><a href="https://draftopus.com/#tour">Product tour</a><a href="#pricing">Pricing</a></nav>
+  </div></header>
+  <main class="shell">
+    <section class="hero" aria-labelledby="overview">
+      <div><h1 id="overview">Write the book. <em>Build its world.</em></h1>
+        <p class="intro">Keep the manuscript, its people and its places in one writing workspace. Plan your story, build its world and prepare your book for publication.</p>
+        <div class="actions"><a class="action primary" href="/auth/sign-up">Create account</a><a class="action" href="/auth/sign-in">Sign in</a></div>
+        <p class="note">A free account opens the read-only demo.</p>
+      </div>
+      <figure><img src="https://draftopus.com/assets/screens/canvas-home.webp" alt="Draftopus Canvas showing the novel’s chapters, characters and places." width="2048" height="1305"><figcaption><i>Morrigan’s Ocean</i> in Draftopus Canvas</figcaption></figure>
+    </section>
+    <section class="prices" id="pricing" aria-labelledby="pricing-title">
+      <h2 id="pricing-title">Pricing</h2>
+      <div class="plans">
+        <article><h3>Draftopus Lifetime</h3><p class="price"><strong>€20</strong> one time, plus applicable taxes</p>
+          <p>Write, organize and export projects on your device. Your lifetime license includes all editing tools. Cloud is optional.</p></article>
+        <article><h3>Draftopus Cloud</h3><p class="price"><strong>€5</strong> per month, plus applicable taxes</p>
+          <p>Sync selected projects between devices and recover earlier versions. Your licensed account shares 10 GB across its Cloud projects. Cancel renewal anytime.</p></article>
+      </div>
+    </section>
+  </main>
+  <footer><nav class="shell links" aria-label="Policies and support">
+    <a href="https://draftopus.com/terms.html">Terms</a><a href="https://draftopus.com/privacy.html">Privacy</a>
+    <a href="https://draftopus.com/refunds.html">Refunds</a><a href="/support">Contact</a>
+  </nav></footer>
+</body></html>`, { headers });
+}
 export const authDestinationQuery = value => readAuthDestination(value) ? '?next=' + value : '';
 
 // Keeping the receiving mailbox server-side lets customers contact the operator without signing in.
