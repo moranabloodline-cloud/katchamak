@@ -24,6 +24,7 @@ import {TimelineEventEditor} from "./TimelineEventEditor";
 import {GREGORIAN} from "@/lib/kachamak/story-calendar";
 import {FamilyTreeGraph,FamilyTreeEditor} from './FamilyTree';
 import { TimelineView } from "./TimelineView";
+import {isDemoWorkspace} from "@/lib/kachamak/demo-workspace";
 import { ListView } from "./ListView";
 import { clampInspectorWidth, inspectorOpen, inspectorWidth } from "@/lib/kachamak/inspector-tabs";
 import { PublishWorkspace } from "./PublishWorkspace";
@@ -329,6 +330,18 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   const [publishInspector,setPublishInspector]=useState<'tools'|'manuscript'>('tools');
   useEffect(()=>setPublishInspector('tools'),[activeNovelId,section]);
   const [canvasToolsHost,setCanvasToolsHost]=useState<HTMLDivElement|null>(null);
+  const [timelineToolsHost,setTimelineToolsHost]=useState<HTMLDivElement|null>(null);
+  const [timelineToolsActive,setTimelineToolsActive]=useState(true);
+  const [compactTimeline,setCompactTimeline]=useState(false);
+  useEffect(()=>{
+    setTimelineToolsActive(true);
+    setCompactTimeline(false);
+  },[activeNovelId,view]);
+  const showTimelineTools=()=>{
+    setTimelineToolsActive(true);
+    setCompactTimeline(true);
+    if(!inspectorOpen(useKachamak.getState()))useKachamak.getState().setRightPanelOpen(true);
+  };
   const [compactCanvas,setCompactCanvas]=useState(false);
   useEffect(()=>setCompactCanvas(false),[activeNovelId,view]);
   const [compactFamily,setCompactFamily]=useState(false);
@@ -468,7 +481,7 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
           {view === "corkboard" && <Corkboard section={section} rootId={rootId} />}
           {view==='family' && novel && <FamilyTreeGraph key={treeScopeKey+':'+selected?.id} novel={novel} tree={selected}
             onCreate={()=>useKachamak.getState().addNode('family',rootId??null,'doc','New family tree')} onEdit={openFamilyInspector}/>}
-          {view === "timeline" && <TimelineView key={treeScopeKey} section={section} rootId={rootId} onRevealNote={id => setTreeReveal({ id, scope: treeScopeKey })} />}
+          {view === "timeline" && <TimelineView key={treeScopeKey} section={section} rootId={rootId} toolsHost={timelineToolsHost} toolsPanelOpen={rightPanelOpen} onShowTools={showTimelineTools} onRevealNote={id => setTreeReveal({ id, scope: treeScopeKey })} />}
           {view === "list" && <ListView section={section} rootId={rootId} />}
           {(view === "write" || view === "split" || view === "continuous") && <DocumentOutline title={view === "continuous" && selectedSection !== section ? novel?.title ?? "Manuscript" : selected?.title ?? ""} scopeKey={`${activeNovelId}:${section}:${rootId ?? ""}:${selectedNodeId}:${view}`} pane={view === "split" ? activePane : undefined}>
             {view === "split" && <SplitEditors section={section} />}
@@ -477,7 +490,6 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
           </DocumentOutline>}
         </div>
 
-        {/* The extra Timeline workspace controls need more room before the count can be centered. */}
         <div data-workspace-chrome className="@container relative flex h-10 shrink-0 items-center border-t border-amber-500/25">
           {!finance && <><DocumentTarget node={selected} section={selectedSection}/>
           <WorkspaceWordCount novel={novel} section={section} selectedSection={selectedSection} selected={selected} view={storedView} rootId={rootId}/></>}
@@ -486,8 +498,7 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
             aria-label="View mode"
             className="ml-auto flex min-w-0 items-center gap-0.5 overflow-x-auto px-1 @[440px]:px-2"
           >
-            {view==="timeline"&&<span aria-hidden="true" className="hidden shrink-0 border-r border-border pr-2 text-[11px] font-medium text-muted-foreground @[440px]:mr-1 @[440px]:inline">Workspace</span>}
-            {(finance?[{key:'write' as const,label:'Dashboard'},{key:'list' as const,label:'List'}]:section==="timeline"?[{key:"timeline" as const,label:"Timeline"},...VIEW_BTNS]:section==="family"?[{key:"family" as const,label:"Tree"},...VIEW_BTNS]:VIEW_BTNS).map((b) => (
+            {(finance?[{key:'write' as const,label:'Dashboard'},{key:'list' as const,label:'List'}]:section==="timeline"&&view!=="timeline"?[{key:"timeline" as const,label:"Timeline"},...VIEW_BTNS]:section==="family"?[{key:"family" as const,label:"Tree"},...VIEW_BTNS]:VIEW_BTNS).map((b) => (
               <button
                 key={b.key}
                 type="button"
@@ -517,20 +528,21 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
             data-workspace-chrome
             ref={rightPanelRef}
             style={{width: `var(--inspector-drag-width, ${rightPanelWidth}px)`}}
-            className={(homePage || publish || maps) && compactCanvas || view==='family' && compactFamily && familySettings ? "absolute right-0 top-10 bottom-0 z-30 flex max-w-[95vw] flex-col border-l border-border bg-background lg:static lg:z-auto lg:shrink-0" : "col-start-3 row-start-1 hidden min-w-0 shrink-0 flex-col bg-black/20 lg:flex"}
+            className={(homePage || publish || maps) && compactCanvas || view==='family' && compactFamily && familySettings || view==='timeline' && compactTimeline ? "absolute right-0 top-10 bottom-0 z-30 flex max-w-[95vw] flex-col border-l border-border bg-background lg:static lg:z-auto lg:shrink-0" : "col-start-3 row-start-1 hidden min-w-0 shrink-0 flex-col bg-black/20 lg:flex"}
           >
             <CtrlZoom panel="right" targetRef={rightPanelRef} />
             {novel && <div className="min-h-0 flex-1">
-              <RightPanel mapTools={maps?setCanvasToolsHost:undefined} publishTools={publish?{host:setCanvasToolsHost,tab:publishInspector,select:setPublishInspector}:undefined} canvas={homePage?{page:homePage,toolsRef:setCanvasToolsHost}:undefined} key={homePage?'canvas:'+novel.id+':'+homeId:finance?'finance:'+novel.id+':'+(selected?.id??''):novel.id}
+              <RightPanel timelineTools={view==='timeline'?{host:setTimelineToolsHost, active:timelineToolsActive, setActive:setTimelineToolsActive}:undefined} mapTools={maps?setCanvasToolsHost:undefined} publishTools={publish?{host:setCanvasToolsHost,tab:publishInspector,select:setPublishInspector}:undefined} canvas={homePage?{page:homePage,toolsRef:setCanvasToolsHost}:undefined} key={homePage?'canvas:'+novel.id+':'+homeId:finance?'finance:'+novel.id+':'+(selected?.id??''):novel.id}
                 novel={novel} node={selected} section={selectedSection} familySettings={familySettings} infoOnly={finance}
                 infoEditor={finance && selected?.transaction ? <FinanceEditor key={selected.id} node={selected} currency={novel.financeCurrency??'EUR'}/> : undefined}
                 emptyInfo={trash ? <TrashInfo/> : finance ? <p>Select a transaction to edit its details.</p> : undefined}
                 onHide={()=>{
                   if((homePage || publish || maps) && !window.matchMedia('(min-width:64rem)').matches){setCompactCanvas(false);return;}
+                  if(view==='timeline'&&!window.matchMedia('(min-width:64rem)').matches){setCompactTimeline(false);return;}
                   setCompactFamily(false);
                   if(!compactFamily || window.matchMedia('(min-width:64rem)').matches)toggleRightPanel();
                 }}
-                timelineSettings={selected && (selectedSection==='timeline' || view==='timeline' && selectedSection===section)
+                timelineSettings={!isDemoWorkspace() && selected && (selectedSection==='timeline' || view==='timeline' && selectedSection===section)
                   ? <TimelineEventEditor key={`${novel.id}:${selected.id}:${selected.title}:${JSON.stringify(selected.event)}:${selected.icon}:${JSON.stringify(selected.links)}:${JSON.stringify(novel.timeline?.calendar)}`}
                       embedded start={timelineDefaultStart(novel.sections[selectedSection],selected.id)} novel={novel}
                       calendar={novel.timeline?.calendar??GREGORIAN} current={{node:selected,section:selectedSection}}

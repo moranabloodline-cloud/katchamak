@@ -24,17 +24,21 @@ const field=label=>document.querySelector(`[aria-label="${label}"]`);
 const button=label=>[...document.querySelectorAll('button')].find(el=>el.getAttribute('aria-label')===label||el.textContent===label)??[...document.querySelectorAll('button')].find(el=>el.textContent.startsWith(label));
 const click=async(el)=>{assert.ok(el);await React.act(async()=>{el.dispatchEvent(new dom.MouseEvent('mousedown',{bubbles:true,button:0}));el.click();});await React.act(async()=>new Promise(resolve=>setTimeout(resolve,5)));};
 const change=async(label,value)=>{const el=field(label);assert.ok(el,label);await React.act(async()=>{Object.getOwnPropertyDescriptor(el.tagName==='SELECT'?dom.HTMLSelectElement.prototype:dom.HTMLInputElement.prototype,'value').set.call(el,value);el.dispatchEvent(new dom.Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));});};
-const option=async(label)=>{await click(button(label==='Go to date'?'Range':'Select timeline root'));await click(button(label));};
-assert.ok(!button('Go to date')&&!button('Time System'),'The axis starts without either toolbar');
+const option=async(label)=>{
+  const tools=document.querySelector('[aria-label="Timeline inspector"] [role="tab"]');
+  if(tools?.getAttribute('aria-selected')!=='true')await click(tools);
+  await click(button(label));
+};
+assert.ok(button('Go to date').closest('aside'),'Date navigation lives in the Tools tab');
 // Regression: a Time System draft must not survive switching to another book.
 await click(button('Gregorian'));await change('Time system name','Unsaved A calendar');
 await React.act(async()=>useKachamak.setState({activeNovelId:b.id,selectedNodeId:'period',paneAId:'period'}));
 assert.ok(!document.querySelector('[role="dialog"]'),'Book change closes the old calendar draft instead of offering to save it into the new book');
 assert.equal(JSON.stringify(b),untouchedB);
 await React.act(async()=>useKachamak.setState({activeNovelId:a.id,selectedNodeId:'period',paneAId:'period'}));
-const inspector=()=>document.querySelector('[aria-label="Note inspector"]');
+const inspector=()=>document.querySelector('[aria-label="Timeline inspector"], [aria-label="Note inspector"]');
 const tab=label=>[...inspector().querySelectorAll('[role="tab"]')].find(el=>el.textContent===label);
-assert.deepEqual([...inspector().querySelectorAll('[role="tab"]')].map(el=>el.textContent),['Info','Details','Mentions','Family']);
+assert.deepEqual([...inspector().querySelectorAll('[role="tab"]')].map(el=>el.textContent),['Tools','Info','Details','Mentions','Family']);
 assert.equal(document.querySelectorAll('[aria-label="Timeline note settings"]').length,1);
 assert.ok(field('Timeline note settings').closest('[role="tabpanel"]'),'The existing editor belongs to the standard panel, not a parallel block');
 await click(tab('Details'));assert.equal(field('Event title').value,'A period');assert.equal(field('Timeline note type').value,'period');assert.ok(button('End date'));
@@ -66,7 +70,7 @@ assert.deepEqual(a.sections.timeline[0].event,periodDates);
 await toggleMenu(field('Add block'));await click(menuItem('Timeline'));
 assert.equal(field('Timeline block').hidden,false);
 assert.equal(field('Event title').value,'Draft period title','Hiding and restoring keeps the unapplied editor draft');
-for(const label of ['Info','Details','Mentions','Family']){await click(tab(label));assert.equal(tab(label).getAttribute('aria-selected'),'true');}
+for(const label of ['Tools','Info','Details','Mentions','Family']){await click(tab(label));assert.equal(tab(label).getAttribute('aria-selected'),'true');}
 await click(tab('Details'));assert.equal(field('Event title').value,'Draft period title','Switching inspector tabs preserves unapplied form values');
 const settings=useKachamak.getState();
 await React.act(async()=>settings.setInspectorTabHidden(a.id,'details',true));
@@ -92,7 +96,7 @@ const event=a.sections.timeline[0].children[0];assert.equal(event.event.groupId,
 // Changes made by another existing editor must not be overwritten by a stale inspector.
 await React.act(async()=>useKachamak.getState().updateNode('timeline','event',{event:{...event.event,cardColor:'#123456',groupId:''},links:[]}));
 await click(button('Apply dates'));assert.equal(event.event.cardColor,'#123456');assert.equal(event.event.groupId,'');assert.deepEqual(event.links,[]);
-for(const mode of ['Timeline','Calendar','Cards']){const list=field('Timeline display');await click([...list.querySelectorAll('[role="tab"]')].find(el=>el.textContent===mode));assert.equal(inspector().querySelectorAll('[role="tab"]').length,4);assert.equal(field('Event title').value,'A event');}
+for(const mode of ['Timeline','Calendar','Cards']){const list=field('Timeline display');await click([...list.querySelectorAll('[role="tab"]')].find(el=>el.textContent===mode));assert.equal(inspector().querySelectorAll('[role="tab"]').length,5);assert.equal(field('Event title').value,'A event');}
 const cardRail=box.querySelector('article time');
 assert.ok(cardRail,'Cards show the start date beside the marker');
 assert.equal(cardRail.parentElement.textContent,cardRail.textContent,'The date rail has no additional type label');
@@ -214,7 +218,10 @@ dom.matchMedia=()=>({matches:false});
 const workspace=field('View mode');
 assert.deepEqual([...field('Timeline display').querySelectorAll('[role=tab]')].map(el=>el.textContent),['Timeline','Calendar','Cards']);
 assert.equal(field('Timeline display').textContent,'TimelineCalendarCards');
-assert.ok(workspace.textContent.startsWith('Workspace'));
+const toolsPanel=document.querySelector('aside div[aria-label="Timeline tools"]');
+assert.ok(toolsPanel);
+assert.deepEqual([...toolsPanel.querySelectorAll('section[aria-label$="options"]')].map(section=>section.getAttribute('aria-label')),['Timeline options','Calendar options','Cards options']);
+assert.doesNotMatch(workspace.textContent,/Workspace|Timeline/);
 await click([...workspace.querySelectorAll('button')].find(el=>el.textContent==='Grid'));
 assert.equal(useKachamak.getState().view,'corkboard');assert.equal(field('Timeline display'),null);
 await click([...workspace.querySelectorAll('button')].find(el=>el.textContent==='List'));

@@ -1,3 +1,5 @@
+> **2026-11-29 — Timeline Tools i veze.** Desni tab Tools ima odvojene postavke za Timeline, Calendar i Cards. Kartice iz Morrigan’s Ocean vode do poglavlja u Binderu i likova u Codexu. Prikaz i navigacija dostupni su u demou za čitanje.
+>
 > **2026-11-28 — Timeline demo.** Morrigan’s Ocean ima tri ilustrirana perioda sa dvanaest izdvojenih događaja. Kartice u javnom demou otvaraju pregled perioda i događaja.
 >
 > **2026-11-28 — Zaključane kontrole u demou.** Dugmad za dodavanje, uređivanje, premeštanje i čuvanje imaju prigušen izgled i izostavljena su iz redosleda fokusa. Svih 14 tabova zadržava navigaciju i pregled sadržaja.
@@ -843,6 +845,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-29 — Timeline Tools i veze.** Desni tab Tools ima odvojene postavke za Timeline, Calendar i Cards. Kartice iz Morrigan’s Ocean vode do poglavlja u Binderu i likova u Codexu. Prikaz i navigacija dostupni su u demou za čitanje.
 
 - **2026-11-28 — Timeline demo.** Morrigan’s Ocean ima tri ilustrirana perioda sa dvanaest izdvojenih događaja. Kartice u javnom demou otvaraju pregled perioda i događaja.
 

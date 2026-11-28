@@ -113,6 +113,7 @@ export function RightPanel({
   section,
   onHide,
   timelineSettings,
+  timelineTools,
   familySettings,
   emptyInfo,
   infoEditor,
@@ -126,6 +127,7 @@ export function RightPanel({
   section: SectionKey;
   onHide?: () => void;
   timelineSettings?: ReactNode;
+  timelineTools?: {host:(host:HTMLDivElement|null)=>void;active:boolean;setActive:(active:boolean)=>void};
   familySettings?: ReactNode;
   emptyInfo?: ReactNode;
   infoEditor?: ReactNode;
@@ -152,7 +154,7 @@ export function RightPanel({
     if(canvas)changeHomepage(novel.id,{type:'info',field,value:html},canvas.page.id,false,images);
     else if(node)updateNode(section,node.id,{[field]:html},images);
   };
-  const activeTab = mapTools ? 'tools' : publishTools ? publishTools.tab : canvas ? novel.inspectorByTab?.homepage?.selected ?? 'info' : infoOnly ? 'info' : selectedInspectorTab(settings, workspace) ?? '';
+  const activeTab = mapTools || timelineTools?.active ? 'tools' : publishTools ? publishTools.tab : canvas ? novel.inspectorByTab?.homepage?.selected ?? 'info' : infoOnly ? 'info' : selectedInspectorTab(settings, workspace) ?? '';
   const setInspectorTabHidden = useKachamak(s => s.setInspectorTabHidden);
   const selectInspectorTab = useKachamak(s => s.selectInspectorTab);
   const toolbarRef = useRef<HTMLDivElement>(null);
@@ -176,12 +178,13 @@ export function RightPanel({
     if (!hasTimelineSettings || !addRequest || addRequest.novelId !== activeNovelId || addRequest.section !== section
       || addRequest.noteId !== node?.id || usesTimelineDialog()) return;
     if(activeTab!=='details'){
+      timelineTools?.setActive(false);
       if (!changeNoteInspectorTab(novel, workspace, addRequest.noteId, 'details', 'select')) selectInspectorTab(novel.id, 'details');
       return;
     }
     detailsRef.current?.querySelector('[aria-label="Timeline block"]')?.scrollIntoView?.({block:"nearest"});
     finishTimelineAdd(addRequest);
-  }, [addRequest, activeNovelId, activeTab, hasTimelineSettings, node?.id, section, novel, workspace, selectInspectorTab]);
+  }, [addRequest, activeNovelId, activeTab, hasTimelineSettings, node?.id, section, novel, workspace, selectInspectorTab, timelineTools]);
 
 
   /* Info razdelnik — meri se nad kontejnerom oba polja (vidi SynopsisResizer) */
@@ -195,16 +198,22 @@ export function RightPanel({
     <Tabs value={activeTab} onValueChange={value => {
       if(publishTools){if(value==='tools'||value==='manuscript')publishTools.select(value);}
       else if(canvas){if(value==='info'||value==='tools')selectCanvasTab(novel.id,value);}
-      else if (!infoOnly)changeTab(value as InspectorTabKey,"select");
+      else if (!infoOnly) {
+        if (timelineTools && value==='tools') timelineTools.setActive(true);
+        else {
+          timelineTools?.setActive(false);
+          changeTab(value as InspectorTabKey,"select");
+        }
+      }
     }} className="flex h-full flex-col gap-0">
       {/* traka 2 (desno) — ista donja linija kao header stabla i editor toolbar;
           „Hide panel“ skroz desno u istom redu, ne zalepljen uz tabove */}
       <div ref={toolbarRef} className="flex h-10 min-w-0 shrink-0 items-center gap-1 border-b border-white/10 px-2">
-        <TabsList aria-label={mapTools?"Maps inspector":publishTools?"Publish inspector":canvas?"Canvas inspector":"Note inspector"} className={`h-auto min-w-0 justify-start gap-1 overflow-x-auto rounded-none bg-transparent p-0 ${!canvas && visibleTabs.length>3 ? '[&>[role=tab]]:px-2 [&>[role=tab]]:text-xs' : ''}`}>
+        <TabsList aria-label={mapTools?"Maps inspector":publishTools?"Publish inspector":canvas?"Canvas inspector":timelineTools?"Timeline inspector":"Note inspector"} className={`h-auto min-w-0 justify-start gap-1 overflow-x-auto rounded-none bg-transparent p-0 ${!canvas && visibleTabs.length>3 ? '[&>[role=tab]]:px-2 [&>[role=tab]]:text-xs' : ''}`}>
           {mapTools ? <TabsTrigger value="tools" className={tabCls}>Tools</TabsTrigger> : publishTools ? <><TabsTrigger value="tools" className={tabCls}>Tools</TabsTrigger><TabsTrigger value="manuscript" className={tabCls}>Manuscript</TabsTrigger></> : canvas ? <>
             <TabsTrigger value="info" className={tabCls}>Info</TabsTrigger>
             <TabsTrigger value="tools" className={tabCls}>Tools</TabsTrigger>
-          </> : visibleTabs.map(t=>{
+          </> : <>{timelineTools&&<TabsTrigger value="tools" className={tabCls}>Tools</TabsTrigger>}{visibleTabs.map(t=>{
             const trigger=<TabsTrigger key={t.key} value={t.key} className={tabCls}>{t.label}</TabsTrigger>;
             if(infoOnly) return trigger;
             return <ContextMenu key={t.key}>
@@ -213,7 +222,7 @@ export function RightPanel({
                 <ContextMenuItem onSelect={()=>hideTab(t.key)}>Hide tab</ContextMenuItem>
               </ContextMenuContent>
             </ContextMenu>;
-          })}
+          })}</>}
         </TabsList>
         {!mapTools && !publishTools && !canvas && !infoOnly && <DropdownMenu>
           <DropdownMenuTrigger asChild><button type="button" disabled={!hiddenTabs.length} aria-label="Show hidden inspector tabs" title={hiddenTabs.length?'Show hidden tabs':'All tabs are visible'} className="shrink-0 rounded p-1 text-muted-foreground hover:bg-white/10 disabled:opacity-40"><Plus className="size-4"/></button></DropdownMenuTrigger>
@@ -289,6 +298,7 @@ export function RightPanel({
             </div>
           </div>}
         </TabsContent>}
+        {timelineTools && <TabsContent value="tools" forceMount hidden={activeTab!=='tools'} className="mt-0 data-[state=inactive]:hidden"><div ref={timelineTools.host}/></TabsContent>}
         {mapTools && <TabsContent value="tools" className="mt-0"><div ref={mapTools}/></TabsContent>}
         {publishTools && <TabsContent value={publishTools.tab} className="mt-0"><div ref={publishTools.host}/></TabsContent>}
         {canvas && <TabsContent value="tools" className="mt-0"><div ref={canvas.toolsRef}/></TabsContent>}
@@ -320,7 +330,7 @@ export function RightPanel({
           <NoteConnections node={node} section={section} mode="mentions" />
         </TabsContent>
         </>}
-        {!mapTools && !publishTools && !info && activeTab && activeTab!=='family' && <TabsContent value={activeTab} className="mt-0 text-xs text-muted-foreground">{activeTab==='info' && emptyInfo ? emptyInfo : <>Select a note to see its {activeTab==='info'?'synopsis and notes':activeTab}.</>}</TabsContent>}
+        {!mapTools && !publishTools && !info && activeTab && activeTab!=='family' && activeTab!=='tools' && <TabsContent value={activeTab} className="mt-0 text-xs text-muted-foreground">{activeTab==='info' && emptyInfo ? emptyInfo : <>Select a note to see its {activeTab==='info'?'synopsis and notes':activeTab}.</>}</TabsContent>}
         {!canvas && <TabsContent value="family" forceMount={familySettings?true:undefined} hidden={activeTab!=='family'} className="mt-0 data-[state=inactive]:hidden">
           {familySettings ?? <p className="text-xs text-muted-foreground">Select a Family Tree note to edit its members and relationships.</p>}
         </TabsContent>}

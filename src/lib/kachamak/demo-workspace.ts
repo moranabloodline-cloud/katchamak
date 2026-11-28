@@ -58,7 +58,11 @@ export function lockDemoControls() {
   const handle = (event: Event) => {
     const target = event.target;
     if (!(target instanceof Element) || !target.closest(demoScope)) return;
-    if (['dragstart','drop','contextmenu','submit'].includes(event.type)) return stop(event);
+    if (event.type === 'submit') {
+      if (!target.matches('form[data-demo-view-action]')) stop(event);
+      return;
+    }
+    if (['dragstart','drop','contextmenu'].includes(event.type)) return stop(event);
     const control = target.closest(demoControl);
     const key = event instanceof KeyboardEvent ? event.key : '';
     if (control && isDemoEditControl(control) &&
@@ -86,7 +90,7 @@ const navigation = new Set([
   'setActivePane', 'setSplitRatio', 'setPanelZoom', 'setInfoSynopsisRatio', 'setTreeScope',
   'setSubtreeCollapsed', 'setAllNodesCollapsed', 'selectCanvasInspectorTab', 'selectInspectorTab',
 ]);
-const timelineNavigation = new Set(['display', 'detail', 'compact', 'pinnedRootId', 'center', 'span', 'toolsHidden', 'eventScope']);
+const timelineNavigation = new Set(['display', 'detail', 'compact', 'pinnedRootId', 'center', 'span', 'toolsHidden', 'eventScope', 'hiddenDisplayButtons']);
 
 export function openDemoWorkspace(project: Novel) {
   if (typeof project?.id !== 'string' || !project.sections) throw new Error('Invalid demo project');

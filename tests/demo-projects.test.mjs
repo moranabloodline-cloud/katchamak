@@ -21,6 +21,15 @@ const secret=newNovel('Bloodline Protocol','Private');const initial={novels:[sou
 assert.equal((await call(owner,'/api/library','POST',{revision:0,snapshot:initial})).status,200);
 const original=JSON.stringify(source),prepared=prepareMorriganDemo(source,1);
 assert.equal(JSON.stringify(source),original,'Preparing demo never changes original');assert.equal(prepared.chapterCount,3);assert.ok(isUsableBackup(prepared.novel));assert.ok(validTimelineExtra(prepared.novel.timeline));assert.equal(formatDate(prepared.novel.timeline.calendar,prepared.novel.sections.timeline[0].children[1].event.start,'time'),'14 October 2026 · 15:26');assert.equal(prepared.novel.trash.length,0);assert.equal(prepared.novel.sections.timeline[0].children[0].event.banner,source.cover.image);
+const edition = structuredClone(prepared.novel);
+edition.sections.timeline[0].hidden = true;
+const scene = {...note('curated-event','A question crosses the water'),event:edition.sections.timeline[0].children[0].event,links:['declan']};
+edition.sections.timeline.push(note('curated-root','Morrigan’s Ocean · Story Chronology',[scene]));
+edition.sections.codex[0].children.push(note('ciaran','Ciarán'),{...note('aisling','Aisling'),hidden:true});
+const linkedEdition = prepareMorriganDemo(edition,2);
+assert.deepEqual(linkedEdition.novel.sections.timeline[1].children[0].links,['declan','ch1','ciaran']);
+assert.deepEqual(scene.links,['declan'],'Publishing leaves input untouched and excludes hidden targets');
+assert.deepEqual(prepareMorriganDemo(linkedEdition.novel,3).novel.sections.timeline[1].children[0].links,['declan','ch1','ciaran']);
 assert.equal((await call(null,'/api/library/demo/install','POST')).status,401);
 assert.equal((await call(member,'/api/library/demo/publish','POST',{projectId:source.id})).status,403);
 assert.equal((await call(owner,'/api/library/demo/publish','POST',{projectId:secret.id})).status,400);

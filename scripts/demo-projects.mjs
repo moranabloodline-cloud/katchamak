@@ -35,11 +35,55 @@ function demoTimelineSection(novel) {
   }
   return novel;
 }
+// The curated demo is a separate Timeline branch. Resolve against the source
+// book so the links survive copying, even when the project uses different IDs.
+const chronologyDestinations = new Map([
+  ['A question crosses the water', [[1], ['Ciarán', 'Aisling']]],
+  ['The cost of crossing', [[2], ['Eoin the Driver', 'Aisling']]],
+  ['Rack B-7', [[3], ['Aisling', 'Declan', 'Eamonn Roche']]],
+  ['The silver connection', [[4, 5], ['Aisling', 'Aunt Mairead', 'Ciarán']]],
+  ['The console’s offer', [[6], ['Aisling', 'Declan']]],
+  ['Into the cardiac ward', [[7], ['Aisling', 'Darragh', 'Aunt Mairead']]],
+  ['A ledger begins to spool', [[8], ['Declan', 'Eamonn Roche']]],
+  ['03:11 in the ward', [[9, 10], ['Mr. Hennessey', 'Aisling', 'Declan']]],
+  ['The legacy vault', [[13, 14], ['Declan', 'Eamonn Roche', 'Arawn']]],
+  ['A breach at B-7', [[16, 17], ['Declan', 'Eamonn Roche']]],
+  ['Through the seam', [[18, 19], ['Morrigan', 'Aisling', 'Declan']]],
+  ['At the threshold', [[20, 21], ['Morrigan', 'Aisling', 'Ciarán']]],
+]);
+function visibleDemoNotes(nodes) {
+  return nodes.filter(node=>!node.hidden).flatMap(node=>[node,...visibleDemoNotes(node.children)]);
+}
+function linkMorriganChronology(novel) {
+  const root = novel.sections.timeline.find(note=>!note.hidden && note.title === 'Morrigan’s Ocean · Story Chronology');
+  if (!root) return;
+  const chapters = new Map();
+  const characters = new Map();
+  for (const note of visibleDemoNotes(novel.sections.binder ?? [])) {
+    const match = note.title.match(/^(?:Ch|Chapter)\s*(\d+)\s*[-–—]/i);
+    if (match && !chapters.has(Number(match[1]))) chapters.set(Number(match[1]), note.id);
+  }
+  for (const note of visibleDemoNotes(novel.sections.codex ?? [])) {
+    if (!characters.has(note.title)) characters.set(note.title, note.id);
+  }
+  for (const note of visibleDemoNotes(root.children)) {
+    const destination = chronologyDestinations.get(note.title);
+    if (!note.event || !destination) continue;
+    const [numbers, names] = destination;
+    const links = [...numbers.map(number=>chapters.get(number)),...names.map(name=>characters.get(name))].filter(Boolean);
+    if (links.length) note.links = [...new Set([...note.links ?? [],...links])];
+  }
+}
 export function prepareMorriganDemo(source,version=Date.now()) {
   const novel=demoTimelineSection(structuredClone(source));novel.trash=[];novel.archived=false;
   const find=(nodes,id)=>{for(const node of nodes){if(node.id===id)return node;const hit=find(node.children,id);if(hit)return hit;}return null;};
   const previous=source.demo?.edition===2&&demoSections.map(section=>find(novel.sections[section]||[],source.demo.timelineRootId)).find(Boolean);
-  if(previous){novel.demo={...source.demo,version};delete novel.demo.source;return {novel,chapterCount:previous.children.filter(n=>n.event).length};}
+  if(previous){
+    novel.demo={...source.demo,version};
+    delete novel.demo.source;
+    linkMorriganChronology(novel);
+    return {novel,chapterCount:visibleDemoNotes(novel.sections.timeline).filter(n=>n.event&&n.event.type!=='period').length};
+  }
 
   const groups=[],chapters=[],all=[];
   const walk=(nodes,act,recordChapters)=>{for(const node of nodes){all.push(node);const parent=/^Act\s+\d/i.test(node.title)?node:act;const match=node.title.match(/^(?:Ch|Chapter)\s*(\d+)\s*[-–—]/i);if(match&&recordChapters)chapters.push({node,act:parent,number:Number(match[1])});walk(node.children,parent,recordChapters);}};

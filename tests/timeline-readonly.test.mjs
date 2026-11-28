@@ -78,33 +78,32 @@ const click=async(label)=>{
   // Let the closing popover restore focus before the next toolbar click.
   await React.act(async()=>new Promise(resolve=>setTimeout(resolve,0)));
 };
-const options=()=>document.querySelector('[aria-label="Filter timeline dates"]');
-const openOptions=async()=>{if(!options())await click('Range');};
-const closeOptions=async()=>{if(options())await click('Range');};
-const clickOption=async(label)=>{await openOptions();await click(label);};
+const toolsHost=document.body.appendChild(document.createElement('aside'));
+const clickOption=click;
+const setSelect=async (select,value)=>React.act(async()=>{
+  Object.getOwnPropertyDescriptor(dom.HTMLSelectElement.prototype,'value').set.call(select,value);
+  select.dispatchEvent(new dom.Event('change',{bubbles:true}));
+});
 // Keep context while inspecting a nested event and changing chart views.
 const {TimelineView}=await import('../src/components/kachamak/TimelineView.tsx');
 const contextNovel=newNovel('Context QA','');
 contextNovel.sections.timeline=[note('World',tick(1900),tick(2001),[
   note('Later',tick(1990)),note('Era',tick(1960),tick(1980),[note('December event',tick(1965,11)),note('November event',tick(1965,10))])])];
 contextNovel.timeline={...contextNovel.timeline,display:'calendar'};
-await React.act(async()=>{useKachamak.setState({novels:[contextNovel],activeNovelId:contextNovel.id,selectedNodeId:'World',activeTab:'timeline'});root.render(React.createElement(TimelineView,{section:'timeline'}));});
-assert.equal(button('Next month'),undefined,'Month controls are available only in the options menu');
-await openOptions();
+await React.act(async()=>{useKachamak.setState({novels:[contextNovel],activeNovelId:contextNovel.id,selectedNodeId:'World',activeTab:'timeline'});root.render(React.createElement(TimelineView,{section:'timeline',toolsHost}));});
+assert.ok(toolsHost.contains(button('Next month')),'Month controls live in the inspector');
 assert.ok(button('November 1965 CE'),'Calendar starts with the first real event, not the midpoint of the scope');
 await React.act(async()=>button('Next month').click());assert.ok(button('December 1965 CE'));
 await React.act(async()=>[...box.querySelectorAll('button')].find(el=>el.textContent==='December event').click());
 assert.equal(useKachamak.getState().selectedNodeId,'December event');
 assert.ok(button('December 1965 CE'),'Inspecting an event keeps the visible calendar month');
-await closeOptions();await click('Select timeline root');
 const scope=()=>document.querySelector('[aria-label="Timeline location"] [aria-current="page"]')?.textContent;
 assert.equal(scope(),'World','Inspecting a nested event keeps the enclosing scope');
-await click('Select timeline root');await click('Cards');await click('Select timeline root');
-assert.equal(scope(),'World','Switching views keeps the inspected scope');await click('Select timeline root');
+await click('Cards');
+assert.equal(scope(),'World','Switching views keeps the inspected scope');
 assert.ok(box.textContent.includes('Synopsis'));
-await click('View');
 const detail=document.querySelector('[aria-label="Event card content"]');
-await React.act(async()=>{Object.getOwnPropertyDescriptor(dom.HTMLSelectElement.prototype,'value').set.call(detail,'titles');detail.dispatchEvent(new dom.Event('change',{bubbles:true}));});
+await setSelect(detail,'title');
 assert.ok(!box.textContent.includes('Synopsis'),'The global card detail option changes actual card content');
 assert.deepEqual(contextNovel.sections.timeline[0].children.map(node=>node.title),['Later','Era'],'Chronological rendering does not rewrite saved note order');
 // Older group filters must never conceal events after removal of the controls.
@@ -117,7 +116,7 @@ otherBook.sections.timeline=[structuredClone(sea)];otherBook.timeline={...otherB
 const sectionsBefore=JSON.stringify(filterBook.sections);
 await React.act(async()=>{
   useKachamak.setState({novels:[filterBook,otherBook],activeNovelId:filterBook.id,selectedNodeId:land.id,view:'timeline'});
-  root.render(React.createElement(TimelineView,{key:filterBook.id,section:'timeline'}));
+  root.render(React.createElement(TimelineView,{key:filterBook.id,section:'timeline',toolsHost}));
 });
 const viewTabs=()=>[...box.querySelectorAll('[aria-label="Timeline display"] [role="tab"]')];
 const chooseView=async label=>{
@@ -125,9 +124,7 @@ const chooseView=async label=>{
   assert.ok(tab,label);await React.act(async()=>tab.click());
   assert.equal(tab.getAttribute('aria-selected'),'true');
 };
-await openOptions();
 assert.ok(!button('Groups')&&!button('Sea watch')&&!button('Show all groups'));
-await closeOptions();
 for(const label of ['Calendar','Cards','Timeline']){
   await chooseView(label);
   assert.ok(box.textContent.includes(land.title)&&box.textContent.includes(sea.title),label+' shows formerly grouped events');
@@ -135,7 +132,7 @@ for(const label of ['Calendar','Cards','Timeline']){
 assert.deepEqual(filterBook.timeline.hiddenGroups,['sea']);
 const switchBook=async(book,id)=>React.act(async()=>{
   useKachamak.setState({activeNovelId:book.id,selectedNodeId:id});
-  root.render(React.createElement(TimelineView,{key:book.id,section:'timeline'}));
+  root.render(React.createElement(TimelineView,{key:book.id,section:'timeline',toolsHost}));
 });
 await switchBook(otherBook,sea.id);assert.ok(box.textContent.includes(sea.title));assert.ok(!box.textContent.includes(land.title));
 assert.equal(JSON.stringify(filterBook.sections),sectionsBefore);
@@ -151,10 +148,8 @@ cursorOther.timeline={...cursorOther.timeline,display:'calendar',groups:groupDef
 const cursorNotesBefore=JSON.stringify([cursorBook.sections,cursorOther.sections]);
 await React.act(async()=>useKachamak.setState({novels:[cursorBook,cursorOther]}));
 await switchBook(cursorBook,first.id);
-await openOptions();
 assert.ok(button('November 1965 CE'));
 await click('Open event November beacon');
-await openOptions();
 assert.ok(button('November 1965 CE'),'Calendar selection keeps the current month');
 await clickOption('Next month');await clickOption('Next month');
 assert.ok(button('January 1966 CE'));
@@ -162,7 +157,7 @@ await clickOption('January 1966 CE');
 const jumpDay=()=>box.ownerDocument.querySelector('[role="dialog"] [aria-label="Go to day"]');
 await React.act(async()=>{Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype,'value').set.call(jumpDay(),'14');jumpDay().dispatchEvent(new dom.Event('input',{bubbles:true}));});
 await click('Go');
-await openOptions();assert.ok(button('January 1966 CE'),'Jump keeps the chosen month');
+assert.ok(button('January 1966 CE'),'Jump keeps the chosen month');
 await clickOption('January 1966 CE');
 assert.equal(jumpDay().value,'14','Explicit day cursor is kept');
 await click('Close');
@@ -175,18 +170,17 @@ const customStart=minuteToDate(customCalendar,first.event.start);
 await React.act(async()=>useKachamak.getState().setTimeline({calendar:customCalendar}));
 assert.ok(button(customCalendar.months[customStart.month].name+' '+yearText(customCalendar,customStart.year)),'Changing Time System opens on the first event in the new calendar');
 await switchBook(cursorOther,distant.id);
-await openOptions();
 assert.ok(button('September 1987 CE'),'An obsolete group filter does not suppress the initial event');
 assert.equal(JSON.stringify([cursorBook.sections,cursorOther.sections]),cursorNotesBefore,'Browsing and filtering do not alter dates or prose');
 // Date range intersects each view independently of the visible navigation buttons.
 await React.act(async()=>useKachamak.setState({novels:[filterBook,otherBook]}));
 await switchBook(filterBook,land.id);
-const toolbar=()=>box.querySelector('nav[aria-label="Timeline tools"]');
+const toolbar=()=>toolsHost.querySelector('[aria-label="Timeline tools"]');
 const setRangeDay=async(label,day)=>{
   const field=document.querySelector('[aria-label="'+label+' day"]');
   await React.act(async()=>{Object.getOwnPropertyDescriptor(dom.HTMLInputElement.prototype,'value').set.call(field,String(day));field.dispatchEvent(new dom.Event('input',{bubbles:true}));});
 };
-await click('Range');await setRangeDay('From',10);await click('Apply range');
+await setRangeDay('From',10);await click('Apply range');
 assert.match(document.querySelector('[role="alert"]').textContent,/end date/);
 await setRangeDay('From',9);await click('Apply range');
 for(const label of ['Calendar','Cards','Timeline']){
@@ -196,15 +190,14 @@ for(const label of ['Calendar','Cards','Timeline']){
   assert.ok(!box.textContent.includes(sea.title),label+' filters the earlier event');
 }
 assert.equal(JSON.stringify(filterBook.sections),sectionsBefore);
-await click('Range');await click('Clear range');assert.ok(box.textContent.includes(sea.title));
-await click('Range');await setRangeDay('From',9);await click('Apply range');
+await click('Clear range');assert.ok(box.textContent.includes(sea.title));
+await setRangeDay('From',9);await click('Apply range');
 await switchBook(otherBook,sea.id);assert.ok(box.textContent.includes(sea.title),'The other book starts with its full range');
 await switchBook(filterBook,land.id);
-const rootMenu=()=>document.querySelector('[aria-label="Timeline root notes"]');
+const rootMenu=()=>toolsHost.querySelector('select[aria-label="Select timeline root"]');
 async function pick(label){
-  await click('Select timeline root');
-  const item=[...rootMenu().querySelectorAll('button')].find(el=>el.textContent===label);assert.ok(item,label);
-  await React.act(async()=>item.click());
+  const item=[...rootMenu().options].find(option=>option.textContent.trim()===label);assert.ok(item,label);
+  await setSelect(rootMenu(),item.value);
 }
 const nested=note('Subperiod',tick(1965),tick(1966),[sea]);
 const invisible={...note('Hidden branch',tick(1900)),hidden:true};
@@ -213,9 +206,7 @@ const branchBook=newNovel('Nested roots QA','');branchBook.sections.timeline=[tr
 const initialBranches=JSON.stringify(branchBook.sections),untouchedOther=JSON.stringify(otherBook.sections);
 await React.act(async()=>useKachamak.setState({novels:[branchBook,otherBook],treeScope:'all'}));
 await switchBook(branchBook,tree.id);
-await click('Select timeline root');
-assert.deepEqual([...rootMenu().querySelectorAll('[aria-label="Choose a root note"] button')].map(b=>b.textContent),['Tree','Subperiod',sea.title,land.title]);
-await click('Select timeline root');
+assert.deepEqual([...rootMenu().options].map(option=>option.textContent.trim()),['Follow tree selection','Tree','Subperiod',sea.title,land.title]);
 await pick(nested.title);assert.equal(useKachamak.getState().selectedNodeId,nested.id);
 const activePrefs=()=>useKachamak.getState().novels.find(n=>n.id===branchBook.id).timeline;
 assert.equal(activePrefs().pinnedRootId,nested.id);
@@ -229,29 +220,25 @@ for(const label of ['Cards','Calendar','Timeline']){
   await chooseView(label);assert.ok(box.textContent.includes(sea.title)&&!box.textContent.includes(land.title),label+' shows the leaf without its sibling');
   if(label==='Cards')assert.deepEqual([...box.querySelectorAll('[aria-label^="Edit event "]')].map(el=>el.getAttribute('aria-label')),['Edit event '+sea.title]);
 }
-const hideTools=async()=>{
-  await click('Hide timeline tools');
-  assert.equal(button('Show timeline tools').getAttribute('aria-expanded'),'false');
-  assert.ok(document.getElementById(button('Show timeline tools').getAttribute('aria-controls')).hidden);
-  assert.equal(button('Timeline options'),undefined);
-};
-for(const label of ['Calendar','Cards','Timeline']){
-  await chooseView(label);await hideTools();assert.equal(viewTabs().find(tab=>tab.textContent===label).getAttribute('aria-selected'),'true');
-  await click('Show timeline tools');assert.equal(button('Hide timeline tools').getAttribute('aria-expanded'),'true');
-}
-await click('View');
-const toggle=async label=>{
-  const option=[...document.querySelectorAll('[aria-label="Visible view buttons"] label')].find(el=>el.textContent===label);
+const toggle=async (section,label)=>{
+  const option=[...toolsHost.querySelectorAll('[aria-label="'+section+' options"] label')].find(el=>el.textContent===label);
   assert.ok(option,label);await React.act(async()=>option.querySelector('input').click());
 };
-for(const label of ['Timeline','Calendar','Cards'])await toggle(label);
+await chooseView('Timeline');
+await toggle('Timeline','Show dates under titles');
+assert.equal(box.querySelector('[data-timeline-row-date]'),null);
+await toggle('Timeline','Compact rows');
+assert.equal(toolsHost.querySelector('[aria-label="Calendar options"] input').checked,false,'Compact Timeline does not compact the Calendar');
+assert.equal(toolsHost.querySelector('[aria-label="Cards options"] input[type="checkbox"]').checked,false,'Compact Timeline does not compact Cards');
+for(const label of ['Timeline','Calendar','Cards'])await toggle(label,'Show bottom tab');
 assert.equal(viewTabs().length,0);assert.ok(box.querySelector('[aria-label="Timeline chart"]'),'Hiding the active button keeps the chart open');
-await toggle('Cards');await click('View');assert.deepEqual(viewTabs().map(el=>el.textContent),['Cards']);await chooseView('Cards');
-await hideTools();
-await switchBook(otherBook,sea.id);assert.ok(button('Hide timeline tools'),'Other books keep their own toolbar preference');
+await toggle('Cards','Show bottom tab');
+assert.deepEqual(viewTabs().map(el=>el.textContent),['Cards']);await chooseView('Cards');
+await switchBook(otherBook,sea.id);
 assert.deepEqual(viewTabs().map(el=>el.textContent),['Timeline','Calendar','Cards']);
 assert.equal(useKachamak.getState().novels.find(n=>n.id===otherBook.id).timeline.pinnedRootId,undefined);
-await switchBook(branchBook,land.id);assert.ok(button('Show timeline tools'));await click('Show timeline tools');assert.deepEqual(viewTabs().map(el=>el.textContent),['Cards']);
+await switchBook(branchBook,land.id);
+assert.deepEqual(viewTabs().map(el=>el.textContent),['Cards']);
 assert.ok(box.textContent.includes(sea.title)&&!box.textContent.includes(land.title));
 await pick('Follow tree selection');assert.equal(activePrefs().pinnedRootId,null);assert.ok(box.textContent.includes(land.title));
 assert.equal(JSON.stringify(branchBook.sections),initialBranches);assert.equal(JSON.stringify(otherBook.sections),untouchedOther);
