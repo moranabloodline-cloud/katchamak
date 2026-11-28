@@ -66,6 +66,7 @@ test('Cloud migration, quota, ownership, immutable content, recovery, expiry and
       return projectCloudApi(new Request(site+url,{...options,headers}),env,recoveryOwner);
     }
     const parsed=new URL(url); assert.equal(parsed.hostname,'storage.invalid');
+    assert.equal(options.redirect,'manual','Private service requests must use the Workers redirect policy');
     assert.equal(options.headers.apikey,'sb_secret_test');
     if(parsed.pathname.startsWith('/rest/v1/rpc/')){
       const args=JSON.parse(options.body);

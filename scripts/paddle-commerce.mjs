@@ -6,6 +6,13 @@ const plan = {
 };
 const entity = (value, prefix) => typeof value === 'string' && new RegExp('^'+prefix+'_[a-z0-9]{26}$').test(value);
 const timestamp = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? Date.parse(value) : null;
+// Paddle entity versions include microseconds. Two separate updates can share a JavaScript millisecond.
+function providerVersion(value) {
+  const ms=timestamp(value);
+  if(ms===null)return null;
+  const fraction=(value.match(/\.(\d+)/)?.[1]??'').padEnd(6,'0');
+  return ms*1000+Number(fraction.slice(3,6));
+}
 const sql = (db, query, ...params) => db.prepare(query).bind(...params);
 const reply = (data, status=200) => Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}});
 const environment = (env, request) => {
@@ -40,7 +47,7 @@ export function commerceAvailable(env,offer,request) {
 }
 
 async function provider(config,path,method='GET',payload) {
-  const result=await fetch(config.root+path,{method,redirect:'error',signal:AbortSignal.timeout(8000),headers:{
+  const result=await fetch(config.root+path,{method,redirect:'manual',signal:AbortSignal.timeout(8000),headers:{
     Authorization:'Bearer '+config.key,'Paddle-Version':'1',...(payload?{'Content-Type':'application/json'}:{})},
     ...(payload?{body:JSON.stringify(payload)}:{})});
   if(!result.ok) {
@@ -122,14 +129,15 @@ async function contact(db,config,account,email) {
 async function subscriptionSnapshot(db,config,order,id,price,fromProvider) {
   if(!entity(id,'sub'))throw new Error('Subscription pending.');
   const sub=fromProvider??await provider(config,'/subscriptions/'+id);
-  const changed=timestamp(sub.updated_at);
+  const changed=providerVersion(sub.updated_at);
   if(sub.id!==id || sub.customer_id!==order.customer_id || sub.items?.length!==1 || !lineMatches(order,sub.items[0]) ||
      sub.items[0].price.id!==price || !changed)throw new Error('Subscription does not match its original purchase.');
   await sql(db,`INSERT INTO commerce_subscriptions(environment,subscription_id,order_id,customer_id,price_id,status,scheduled_action,
      scheduled_at,next_billed_at,ended_at,provider_updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)
      ON CONFLICT(environment,subscription_id) DO UPDATE SET status=excluded.status,scheduled_action=excluded.scheduled_action,
        scheduled_at=excluded.scheduled_at,next_billed_at=excluded.next_billed_at,ended_at=excluded.ended_at,provider_updated_at=excluded.provider_updated_at
-     WHERE commerce_subscriptions.order_id=excluded.order_id AND excluded.provider_updated_at>commerce_subscriptions.provider_updated_at`,
+     WHERE commerce_subscriptions.order_id=excluded.order_id AND excluded.provider_updated_at>
+       (CASE WHEN commerce_subscriptions.provider_updated_at<100000000000000 THEN commerce_subscriptions.provider_updated_at*1000 ELSE commerce_subscriptions.provider_updated_at END)`,
      config.mode,id,order.id,sub.customer_id,price,sub.status,sub.scheduled_change?.action??null,timestamp(sub.scheduled_change?.effective_at),
      timestamp(sub.next_billed_at),timestamp(sub.canceled_at),changed).run();
   return sub;
@@ -204,11 +212,12 @@ async function applyAdjustment(db,config,data) {
     if(await processTransaction(db,config,t)!=='complete')return;
     receipt=await readReceipt();
   }
-  const amount=Number(a.totals?.total),updated=timestamp(a.updated_at??a.created_at);
+  const amount=Number(a.totals?.total),updated=providerVersion(a.updated_at??a.created_at);
   if(!Number.isSafeInteger(amount)||amount<0||!updated||a.currency_code!==receipt?.currency)throw new Error('Unverified adjustment.');
   await sql(db,`INSERT INTO commerce_adjustments(environment,adjustment_id,transaction_id,action,status,amount_minor,provider_updated_at)
     VALUES(?,?,?,?,?,?,?) ON CONFLICT(environment,adjustment_id) DO UPDATE SET status=excluded.status,amount_minor=excluded.amount_minor,
-    provider_updated_at=excluded.provider_updated_at WHERE excluded.provider_updated_at>commerce_adjustments.provider_updated_at`,
+    provider_updated_at=excluded.provider_updated_at WHERE excluded.provider_updated_at>
+      (CASE WHEN commerce_adjustments.provider_updated_at<100000000000000 THEN commerce_adjustments.provider_updated_at*1000 ELSE commerce_adjustments.provider_updated_at END)`,
     config.mode,a.id,a.transaction_id,a.action,a.status,amount,updated).run();
 }
 

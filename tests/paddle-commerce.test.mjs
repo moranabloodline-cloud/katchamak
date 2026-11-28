@@ -23,7 +23,9 @@ const requests=[], customers=[], transactions=new Map(),subscriptions=new Map(),
 const nativeFetch=globalThis.fetch;
 globalThis.fetch=async (input,init={})=>{
   const u=new URL(input),p=u.pathname,b=init.body&&JSON.parse(init.body);
-  assert.equal(u.origin,'https://sandbox-api.paddle.com');requests.push([init.method,p]);
+  assert.equal(u.origin,'https://sandbox-api.paddle.com');
+  assert.equal(init.redirect,'manual','Workers must receive the 3xx response without forwarding credentials.');
+  requests.push([init.method,p]);
   const result=data=>Response.json({data});
   if(p==='/customers'&&init.method==='GET')return result(customers.filter(c=>c.email===u.searchParams.get('email')));
   if(p==='/customers'){const c={...b,id:id('ctm')};customers.push(c);return result(c);}
@@ -97,6 +99,14 @@ try {
   await event('subscription.updated',sub);
   assert.equal((await readCloudEntitlement(DB,'writer',env,now+2000)).active,true);
   assert.equal((await readCloudEntitlement(DB,'writer',env,now+86400001)).active,false);
+  sub.scheduled_change=null;
+  sub.updated_at=iso(now+1000).replace('Z','001Z');
+  await event('subscription.updated',sub);
+  assert.equal((await readCloudEntitlement(DB,'writer',env,now)).scheduledCancelAt,null);
+  sub.scheduled_change={action:'cancel',effective_at:iso(now+86400000)};
+  sub.updated_at=iso(now+1000);
+  await event('subscription.updated',sub);
+  assert.equal((await readCloudEntitlement(DB,'writer',env,now)).scheduledCancelAt,null);
   sub.scheduled_change=null;sub.status='past_due';sub.updated_at=iso(now+2000);
   await event('subscription.past_due',sub);
   assert.equal((await readCloudEntitlement(DB,'writer',env,now+86400001)).active,false);

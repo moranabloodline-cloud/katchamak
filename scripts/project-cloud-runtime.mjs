@@ -56,7 +56,7 @@ export async function projectCloudUsage(env,accountId) {
 async function rpc(config, name, body) {
   const res = await fetch(config.url + '/rest/v1/rpc/' + name, {
     method: 'POST', headers: {...config.headers, 'Content-Type':'application/json'},
-    body: JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(20_000),
+    body: JSON.stringify(body), redirect: 'manual', signal: AbortSignal.timeout(20_000),
   });
   if (res.ok) return res.json();
   const fault = await res.json().catch(() => null);
@@ -108,7 +108,7 @@ const hexDigest = async bytes => Array.from(new Uint8Array(await crypto.subtle.d
   n=>n.toString(16).padStart(2,'0')).join('');
 async function verifyRevisionManifest(config,projectId,item) {
   const stored = await fetch(storageUrl(config,item.objectPath,true),{
-    headers:config.headers,redirect:'error',signal:AbortSignal.timeout(45_000),
+    headers:config.headers,redirect:'manual',signal:AbortSignal.timeout(45_000),
   });
   if (!stored.ok) fail('incomplete');
   const bytes = await readBytes(stored,chunkLimit);
@@ -143,7 +143,7 @@ export async function maintainProjectCloud(env) {
   if (!paths.length) return {configured:true,processed:0};
   const response = await fetch(config.url+'/storage/v1/object/'+bucket, {
     method:'DELETE',headers:{...config.headers,'Content-Type':'application/json'},body:JSON.stringify({prefixes:paths}),
-    redirect:'error',signal:AbortSignal.timeout(30_000),
+    redirect:'manual',signal:AbortSignal.timeout(30_000),
   });
   if (!response.ok) fail('unavailable');
   await rpc(config,'draftopus_cloud_maintenance',{acknowledged:paths});
@@ -204,7 +204,7 @@ export async function projectCloudApi(request, env, access) {
       if (digest!==action) fail('invalid');
       const stored = await fetch(storageUrl(config,slot.objectPath),{method:'POST',headers:{
         ...config.headers,'Content-Type':'application/octet-stream','x-upsert':'false',
-      },body:bytes,redirect:'error',signal:AbortSignal.timeout(45_000)});
+      },body:bytes,redirect:'manual',signal:AbortSignal.timeout(45_000)});
       if (!stored.ok) {
         const error = await stored.json().catch(()=>null);
         if (!['Duplicate','ResourceAlreadyExists','KeyAlreadyExists'].includes(error?.code ?? error?.error)) fail('unavailable');
@@ -214,7 +214,7 @@ export async function projectCloudApi(request, env, access) {
     if (group==='blobs' && parts.length===2 && request.method==='GET' && sha256.test(id)) {
       const item = await call('read',{hash:id});
       const stored = await fetch(storageUrl(config,item.objectPath,true),{
-        headers:config.headers,redirect:'error',signal:AbortSignal.timeout(45_000),
+        headers:config.headers,redirect:'manual',signal:AbortSignal.timeout(45_000),
       });
       if (!stored.ok) fail('unavailable');
       return new Response(stored.body,{headers:{...noCache,'Content-Type':'application/octet-stream',
