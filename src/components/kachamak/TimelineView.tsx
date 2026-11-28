@@ -18,9 +18,11 @@ import {timelineDefaultStart,timelineScope,timelineLevelIds,visibleNoteTree} fro
 import {addTimelineNote,finishTimelineAdd,usesTimelineDialog,useTimelineAddRequest} from '@/lib/kachamak/timeline-actions';
 import {importTimeline} from '@/lib/kachamak/timeline-import';
 import {toast} from 'sonner';
+import {isDemoWorkspace} from '@/lib/kachamak/demo-workspace';
 
 export function TimelineView({section='binder',rootId,onRevealNote}:{section?:SectionKey;rootId?:string;onRevealNote?:(id:string)=>void}) {
   const state=useKachamak(),novel=state.novels.find(n=>n.id===state.activeNovelId);
+  const demo = isDemoWorkspace();
   const [settings,setSettings]=useState(false);
   const [editing,setEditing]=useState<{id?:string;start:number}|null>(null);
   const [jump,setJump]=useState<StoryDate|null>(null),[jumpError,setJumpError]=useState('');
@@ -79,7 +81,10 @@ export function TimelineView({section='binder',rootId,onRevealNote}:{section?:Se
   const date=minuteToDate(calendar,center);
   const selected=selectedScope;
   const current=editing?.id?findNodeInNovel(novel,editing.id):undefined;
-  const edit=(r:EventRow)=>{if(eventType(r.event)==='event')setViewSelection({id:r.node.id,scopeId});state.select(r.node.id);if(mode==='calendar')onRevealNote?.(r.node.id);if(usesTimelineDialog())setEditing({id:r.node.id,start:r.event.start});else state.setRightPanelOpen(true);};
+  const edit=(r:EventRow)=>{if(eventType(r.event)==='event')setViewSelection({id:r.node.id,scopeId});state.select(r.node.id);if(mode==='calendar')onRevealNote?.(r.node.id);if(demo){
+    if(eventType(r.event)==='event')state.setRightPanelOpen(true);
+    return;
+  }if(usesTimelineDialog())setEditing({id:r.node.id,start:r.event.start});else state.setRightPanelOpen(true);};
   const changeViewport=(patch:Partial<{center:number;span:number}>)=>{
     const next=boundedViewport(patch.center??center,patch.span??span);
     saveZoomSetting(zoomKey,'timeline-viewport',[signature,next.center,next.span].join(' '));
@@ -125,7 +130,7 @@ export function TimelineView({section='binder',rootId,onRevealNote}:{section?:Se
       }}/>
     {mode==='axis'&&<TimelineAxis calendar={calendar} rows={rows} groups={groups} center={center} span={span} compact={prefs?.compact??false} onOpen={edit} selectedId={state.selectedNodeId??undefined} onPan={changeCenter} onZoom={changeViewport} defaultSpan={defaultSpan}/>}
     {mode==='calendar'&&<TimelineCalendar gallery={novel.gallery} selectedId={state.selectedNodeId??undefined} rows={rows} calendar={calendar} groups={groups} center={center} compact={prefs?.compact??false} onOpen={edit} onAdd={start=>setEditing({start})}/>}
-    {mode==='chronicle'&&<TimelineCards gallery={novel.gallery} calendar={calendar} rows={rows} groups={groups} compact={prefs?.compact??false} synopsis={prefs?.detail!=='titles'} selectedId={state.selectedNodeId??undefined} onEdit={edit} onAdd={()=>setEditing({start:scopeId?findNode(novel.sections[section],scopeId)?.event?.start??center:firstEvent?.event.start??center})}/>}
+    {mode==='chronicle'&&<TimelineCards readOnly={demo} gallery={novel.gallery} calendar={calendar} rows={rows} groups={groups} compact={prefs?.compact??false} synopsis={prefs?.detail!=='titles'} selectedId={state.selectedNodeId??undefined} onEdit={edit} onAdd={()=>setEditing({start:scopeId?findNode(novel.sections[section],scopeId)?.event?.start??center:firstEvent?.event.start??center})}/>}
     {all.length>0&&!rows.length&&<div className="p-5 text-center text-xs text-muted-foreground">{range?<><p>No dated notes in this range.</p><button className={`${timeButton} mt-2`} onClick={()=>setRange(null)}>Clear range</button></>:<p>No dated notes in this period yet.</p>}</div>}
     {!all.length&&mode!=='chronicle' &&<div className="shrink-0 border-t border-white/10 p-4 text-center"><button className={timeButton} onClick={()=>setEditing({start:scopeId?timelineDefaultStart(novel.sections[section],scopeId):center})}><Plus className="size-3.5"/>Add Event</button>{selected&&<button className={`${timeButton} ml-2`} onClick={()=>setEditing({id:selected.node.id,start:center})}>Date “<span style={{color:selected.node.color || undefined}}>{selected.node.title}</span>”</button>}</div>}
     {hiddenButtons.length<timelineDisplays.length&&<div className="flex shrink-0 justify-center border-t border-border bg-background px-3 py-2"><div role="tablist" aria-label="Timeline display" className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-1">{timelineDisplays.filter(([key])=>!hiddenButtons.includes(key)).map(([key,label])=><button key={key} role="tab" aria-selected={mode===key} className={`${timeButton} ${mode===key?'border-amber-500/60 bg-amber-500/15 text-amber-300':''}`} onClick={()=>state.setTimeline({display:key})}>{label}</button>)}</div></div>}
