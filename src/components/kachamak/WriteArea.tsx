@@ -1,6 +1,5 @@
 "use client";
 
-import {isDemoWorkspace} from '@/lib/kachamak/demo-workspace';
 import {TimelineEventBacklinks} from './TimelineRelatedNotes';
 import { useEffect, useRef, useState } from "react";
 import {
@@ -364,7 +363,7 @@ export function EditorPage({ node, section, continuous=false }: { node: NoteNode
               placeholder="Title"
             />
           </div>
-          {!continuous && isDemoWorkspace() && (section==='binder' || section==='codex') && <TimelineEventBacklinks noteId={node.id}/>}
+          {!continuous && (section==='binder' || section==='codex') && <TimelineEventBacklinks noteId={node.id}/>}
           <div>
             <RichEditor
               colorizeAnnotations={appearance.page.colorizeAnnotations}

@@ -67,7 +67,7 @@ export function TimelineView({section='binder',rootId,onRevealNote,toolsHost,onS
     if(viewSelection?.id!==state.selectedNodeId)setViewSelection(null);
   },[state.selectedNodeId,viewSelection]);
   const selectedScope=novel&&state.selectedNodeId?findNodeInNovel(novel,state.selectedNodeId):null;
-  const linkedEvent = demo && section==='timeline' && linkId===state.selectedNodeId
+  const linkedEvent = section==='timeline' && linkId===state.selectedNodeId
     && selectedScope?.section==='timeline' ? selectedScope.node.event : undefined;
   useEffect(()=>{
     if (!linkedEvent) return;
