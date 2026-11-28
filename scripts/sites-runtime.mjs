@@ -2,7 +2,7 @@ import {draftopusAuthConfig, openDraftopusAuth, handleDraftopusAuth} from "./dra
 import {sendDraftopusAuthEmail} from "./draftopus-auth-email.mjs";
 import {draftopusAccountPage, draftopusPublicHome, draftopusSupport} from "./draftopus-auth-ui.mjs";
 import {legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccount} from "./draftopus-identities.mjs";
-import {readOnlyDemo} from "./read-only-demo.mjs";
+import {demoWorkspaceData, readOnlyDemo} from "./read-only-demo.mjs";
 import {paddleCommerceWebhook, commerceAvailable, readCloudEntitlement} from "./paddle-commerce.mjs";
 import {projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell} from "./project-cloud-runtime.mjs";
 import {manageProjectApiKeys, readProjectWithApiKey} from "./project-api-keys.mjs";
@@ -137,6 +137,11 @@ export default {
       ? user && await independentDraftopusAccount(env.DB, config.providerOrigin, user, legacyEmails)
       : legacyDraftopusAccount(request, legacyEmails);
     const accountRequest = ["/api/account", "/api/account/billing"].includes(url.pathname) || url.pathname.startsWith("/api/admin/");
+    if (url.pathname === "/api/demo-workspace" || url.pathname.startsWith("/api/demo-workspace/files/")) {
+      if (!config || !account) return Response.json({error:"Sign in required."},{status:401,headers:privateHeaders});
+      const {error} = await getProfile(account);
+      return withSession(error ?? await demoWorkspaceData(request, env));
+    }
     if (/^\/api\/projects\/[^/]+\/api-keys(?:\/|$)/.test(url.pathname)) {
       if (!account) return withSession(Response.json({error:"Sign in required."},{status:401,headers:privateHeaders}));
       try {
@@ -209,12 +214,14 @@ export default {
       if (["/", "/index.html", "/demo", "/account"].includes(url.pathname)) {
         const { profile, error } = await getProfile(account);
         if (error) return withSession(error);
-        if (url.pathname === "/demo") return withSession(await readOnlyDemo(request, env));
+        if (url.pathname === "/demo" && (!readPage || url.searchParams.has("reader"))) {
+          return withSession(await readOnlyDemo(request, env));
+        }
         if (url.pathname === "/account") {
           if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
           return withSession(draftopusAccountPage({ email: profile.email, active: profile.applicationAccess, licensePlan: profile.license.plan, billingAvailable: commerceAvailable(env, "lifetime", request) }));
         }
-        if (!profile.applicationAccess) return withSession(toPage("/demo"));
+        if (url.pathname !== "/demo" && !profile.applicationAccess) return withSession(toPage("/demo"));
       }
     } else if (!config && !account && !publicProtocol && !(!legacyEmails && request.headers.get("oai-authenticated-user-id"))) {
       if (legacyEmails && request.headers.has("oai-authenticated-user-id")) {
@@ -260,7 +267,7 @@ export default {
     if (!["GET", "HEAD"].includes(request.method)) return new Response("Method not allowed", { status: 405 });
     let file;
     try { file = decodeURIComponent(url.pathname); } catch { return new Response("Bad path", { status: 400 }); }
-    if (file === "/") file = "/index.html";
+    if (file === "/" || (file === "/demo" && config && account)) file = "/index.html";
     else if (file.endsWith("/")) file += "index.html";
     if (!(file in (release?.paths ?? ASSETS)) && file + ".html" in (release?.paths ?? ASSETS)) file += ".html";
     const hosted = await releaseAsset(env.BUCKET, release, file);

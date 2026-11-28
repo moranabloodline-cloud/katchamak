@@ -840,6 +840,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
 
 ## 7. Dnevnik izmena (najnovije prvo)
 
+- **2026-11-28 — Radni prostor za čitanje.** Ruta `/demo` koristi postojeći radni prostor i zaseban GET endpoint za objavljeni projekat. Demo ne pokreće učitavanje i čuvanje korisničke biblioteke. Raniji čitač je dostupan preko `/demo?reader=1`.
+
 - **2026-11-28 — My Account i Google.** Ispravljena je politika referera na stranicama sa formularima. Opcija Google podešava se kroz `DRAFTOPUS_GOOGLE_ENABLED` u Sites-u i radi preko Google provajdera u postojećem projektu Draftopus Auth.
 
 - **2026-11-28 — Developers / API Keys.** Vlasnik upravlja ključevima u postojećem panelu Settings. Novi endpoint vraća tekst beležaka jednog projekta iz privatne biblioteke ili iz odabrane Cloud revizije, uz proveru vlasništva i važećeg pristupa. Migracija 0017 dodaje posebnu tabelu za ključeve. Tajna se prikazuje jednom, a opoziv odmah zatvara pristup. Integracioni testovi koriste izdvojene probne podatke.
@@ -1780,4 +1782,6 @@ Za objavu treba podesiti slanje verifikacionih mejlova, Google OAuth i tačne po
 
 
 > **2026-11-28 — Registracija za nove korisnike.** My Account prikazuje Google i registraciju mejlom. Formulari na domenu aplikacije zadržavaju Origin potreban za slanje, a zahtevi sa drugih domena podležu postojećoj proveri.
+>
+> **2026-11-28 — Demo u radnom prostoru.** Posle prijave otvara se Draftopus sa svim radnim tabovima i objavljenom kopijom Morrigan’s Ocean. Navigacija, pretraga i prikazi su dostupni, a uređivanje, premeštanje sadržaja i čuvanje projekta su zaključani.
 >

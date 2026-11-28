@@ -86,6 +86,30 @@ async function readPublishedDemo({ DB, BUCKET }) {
   }
 }
 
+export async function demoWorkspaceData(request, env) {
+  const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
+  if (request.method !== 'GET') return new Response(null, { status: 405, headers: { ...headers, Allow: 'GET' } });
+  const file = /^\/api\/demo-workspace\/files\/([a-zA-Z0-9_-]{1,128})\/([a-zA-Z0-9_-]{1,128})$/.exec(new URL(request.url).pathname);
+  if (file) {
+    const catalog = await env.DB.prepare('SELECT object_key FROM demo_catalog WHERE demo_key=?').bind(demoKey).first();
+    if (!catalog || !catalogPath.test(catalog.object_key)) return new Response(null, {status:404, headers});
+    const object = await env.BUCKET.get(catalog.object_key.replace(/project\.json$/, 'files/') + file[2]);
+    if (!object) return new Response(null, {status:404, headers});
+    const name = encodeURIComponent(object.customMetadata?.name || 'attachment');
+    return new Response(object.body, {headers:{...headers,'Content-Type':'application/octet-stream','Content-Disposition':"attachment; filename*=UTF-8''" + name}});
+  }
+  if (new URL(request.url).pathname !== '/api/demo-workspace') return new Response(null, { status: 404, headers });
+  const novel = await readPublishedDemo(env);
+  if (!novel) return Response.json({ error: 'The demo is unavailable.' }, { status: 503, headers });
+  const visibleNotes = notes => notes.filter(note => !note.hidden).map(note => ({
+    ...note, children: visibleNotes(Array.isArray(note.children) ? note.children : []),
+  }));
+  const sections = Object.fromEntries(Object.entries(novel.sections).map(([key, notes]) => [
+    key, visibleNotes(Array.isArray(notes) ? notes : []),
+  ]));
+  return Response.json({ project: {...novel, sections, trash:[]} }, { headers });
+}
+
 function sectionLink(key, label, selected) {
   return `<a href="/demo?tab=${key}"${selected ? ' aria-current="page"' : ''}>${label}</a>`;
 }

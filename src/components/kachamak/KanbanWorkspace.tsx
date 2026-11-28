@@ -170,8 +170,8 @@ export function KanbanWorkspace({novel, rootId, selected, zoom, onShowTree}:{
           <div className={css.stack}>
             {col.cards.map((card,i)=><article key={card.id} data-kanban-card={card.id}
               className={[css.card,dragging===card.id?css.dragging:'',drop?.column===col.id&&drop.before===card.id?css.insert:''].join(' ')}
-              draggable onDragStart={e=>{e.dataTransfer.setData(cardDrag,JSON.stringify([novel.id,node.id,card.id]));e.dataTransfer.effectAllowed='move';setDragging(card.id);}} onDragEnd={finishDrag}>
-              <button className={css.cardBody} onClick={()=>editCard(col,card)} aria-label={'Edit '+card.title}>
+              draggable={typeof window !== 'undefined' && window.location.pathname !== '/demo'} onDragStart={e=>{e.dataTransfer.setData(cardDrag,JSON.stringify([novel.id,node.id,card.id]));e.dataTransfer.effectAllowed='move';setDragging(card.id);}} onDragEnd={finishDrag}>
+              <button className={css.cardBody} onClick={()=>editCard(col,card)} aria-label={(typeof window !== 'undefined' && window.location.pathname === '/demo' ? 'View ' : 'Edit ')+card.title}>
                 {card.cover&&<img className={css.tileCover} alt="" loading="lazy" draggable={false} src={projectImageSrc(novel.gallery,card.cover)}/>}
                 {!!card.labels?.length&&<span className={css.tileLabels}>{card.labels.map(label=><span key={label.name} style={{borderColor:label.color}}>{label.name}</span>)}</span>}
                 <strong>{card.complete&&<CircleCheck size={14} className={css.doneIcon} aria-label="Complete"/>}{card.title}</strong>{card.description && <span className={css.excerpt}>{card.description}</span>}

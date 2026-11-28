@@ -17,6 +17,7 @@ import { NoteLinkDialog } from "./NoteLinkDialog";
 import { NotesSection } from "./NotesSection";
 
 import { AccountMenu } from "./AccountMenu";
+import { isDemoWorkspace, lockDemoControls } from "@/lib/kachamak/demo-workspace";
 
 
 
@@ -25,6 +26,8 @@ import { AccountMenu } from "./AccountMenu";
 /* ---------- workspace ---------- */
 
 export function Workspace() {
+  const demo = isDemoWorkspace();
+  useEffect(()=>demo ? lockDemoControls() : undefined,[demo]);
   const novels = useKachamak((s) => s.novels);
   const activeNovelId = useKachamak((s) => s.activeNovelId);
   const activeTab = useKachamak((s) => s.activeTab);
@@ -33,7 +36,7 @@ export function Workspace() {
   useEffect(()=>{
     const keyboard=(event:KeyboardEvent)=>{
       if(!(event.ctrlKey||event.metaKey))return;
-      if(event.key.toLowerCase()==='s'&&!event.altKey&&!event.shiftKey&&!event.isComposing){event.preventDefault();if(!event.repeat)requestLinkReview();}
+      if(event.key.toLowerCase()==='s'&&!event.altKey&&!event.shiftKey&&!event.isComposing){event.preventDefault();if(!demo&&!event.repeat)requestLinkReview();}
       if(event.shiftKey && !event.altKey && event.key.toLowerCase()==='f' && !event.defaultPrevented
         && !document.querySelector('[role="dialog"],[role="alertdialog"]')){
         event.preventDefault();
@@ -49,7 +52,7 @@ export function Workspace() {
       window.removeEventListener('keydown', resetZoomUnderPointer, true);
       document.removeEventListener('keydown', keyboard);
     };
-  },[]);
+  },[demo]);
   const setTreeScope = useKachamak((s) => s.setTreeScope);
   useEffect(()=>{if(useKachamak.getState().treeScope!=="all")setTreeScope("all");},[setTreeScope]);
   const leftPanelOpen = useKachamak((s) => s.leftPanelOpen);
@@ -85,7 +88,7 @@ export function Workspace() {
   if (!novel) return null;
 
   return (
-    <div data-workspace data-focus-mode={focusMode} onBlur={event=>{
+    <div data-workspace data-demo-workspace={demo || undefined} data-focus-mode={focusMode} onBlur={event=>{
       if(event.target instanceof HTMLInputElement && event.target.hasAttribute('data-project-search'))setSearchShortcut(false);
     }} className="flex h-screen flex-col bg-[#0d0d0d] text-foreground">
       {focusMode&&<button type="button" aria-label="Exit focus" title="Exit focus (Esc)" onMouseDown={event=>event.preventDefault()} onClick={()=>setFocusMode(false)} className="fixed right-4 top-4 z-40 flex items-center gap-2 rounded-md border border-border bg-background/90 px-3 py-2 text-xs text-muted-foreground opacity-30 shadow transition-opacity hover:opacity-100 focus:opacity-100"><Minimize2 className="h-4 w-4"/>Exit focus · Esc</button>}
@@ -101,7 +104,7 @@ export function Workspace() {
           className={`@container flex shrink-0 items-center gap-1 sm:gap-1.5 overflow-hidden max-xl:h-10 max-xl:max-w-[min(50%,calc(100%_-_11.5rem))] border-r border-white/10 bg-black/20 ${leftPanelOpen?"px-1 sm:pl-3":"px-0"}`}
           style={{ width: leftPanelOpen ? leftPanelWidth + 1 : 28 }}
         >
-          <WorkspaceBrand compact={!leftPanelOpen} />
+          {demo ? <a className="px-2 text-xs font-medium" href="/account">My Account</a> : <WorkspaceBrand compact={!leftPanelOpen} />}
           {leftPanelOpen&&<button type="button" aria-label="Hide left panel" title="Hide panel" onClick={toggleLeftPanel} className="ml-auto shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-white/10 hover:text-foreground"><ChevronLeft className="h-4 w-4"/></button>}
         </div>
 
@@ -115,20 +118,21 @@ export function Workspace() {
             onMouseDown={event=>event.preventDefault()} onClick={enterFocus} className="workspace-action text-sky-300">
             <EyeOff aria-hidden="true"/>
           </button>
+          {demo ? <span className="col-span-3 whitespace-nowrap px-2 text-xs text-amber-200">Read-only demo</span> : <>
           <PageFormatMenu key={novel.id+':'+formatTab} projectId={novel.id} tab={formatTab==='trash'||formatTab==='gallery'||formatTab==='maps'||folder?.section==='maps'||formatTab==='publish'||folder?.section==='publish'||formatTab==='kanban'||folder?.section==='kanban'?null:formatTab} label={formatLabel}/>
           <button type="button" aria-label="Trash" title="Trash" aria-current={trashOpen?'page':undefined}
             onClick={()=>openTab('trash')} className="workspace-action text-rose-300">
             <Trash2 aria-hidden="true"/>
           </button>
           <AccountMenu workspace/>
+          </>}
         </div>
       </header>
 
       <NotesSection section={folder?.section ?? (activeTab==="trash" || activeTab==="gallery" || activeTab.startsWith("note:") ? "binder" : activeTab as SectionKey)}
         rootId={folder?.node.id} revealSearch={searchShortcut} trash={trashOpen} gallery={galleryOpen}/>
 
-      <AutoLinkReview />
-      <NoteLinkDialog />
+      {!demo && <><AutoLinkReview /><NoteLinkDialog /></>}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readOnlyDemo } from '../scripts/read-only-demo.mjs';
+import { demoWorkspaceData, readOnlyDemo } from '../scripts/read-only-demo.mjs';
 import { calendarPreset, dateToMinute } from '../src/lib/kachamak/story-calendar.ts';
 
 const app = 'https://app.draftopus.com';
@@ -96,4 +96,12 @@ const post = await readOnlyDemo(new Request(app + '/demo', { method: 'POST' }), 
 assert.equal(post.status, 405);
 assert.equal(post.headers.get('Allow'), 'GET');
 assert.equal((await readOnlyDemo(new Request(app + '/demo/media/example'), {})).status, 404);
+const workspace = await demoWorkspaceData(new Request(app + '/api/demo-workspace'), env);
+assert.equal(workspace.status, 200);
+const {project} = await workspace.json();
+assert.equal(project.sections.research[0].title, 'private research note');
+assert.equal(project.sections.codex.some(note => note.hidden), false);
+assert.deepEqual(project.trash, []);
+assert.equal((await demoWorkspaceData(new Request(app + '/api/demo-workspace', {method:'PUT'}), {})).status,405);
+assert.equal((await demoWorkspaceData(new Request(app + '/api/demo-workspace'), privateObject)).status,503);
 console.log('Read-only demo passed: Binder, Codex, Timeline, and Canvas, with safe output and no writes.');

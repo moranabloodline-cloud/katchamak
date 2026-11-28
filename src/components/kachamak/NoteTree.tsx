@@ -294,7 +294,7 @@ function TreeRow({ node, section, depth, novelTitle, dnd, revealed, onDismissRev
             requestDelete();
           }
         }}
-        draggable={!renaming && node.id!==dnd.rootId}
+        draggable={typeof window !== 'undefined' && window.location.pathname !== '/demo' && !renaming && node.id!==dnd.rootId}
         onDragStart={(e) => dnd.onDragStart(e, node.id)}
         onDragEnd={dnd.onDragEnd}
         onDragOver={(e) => dnd.onDragOverRow(e, node.id)}

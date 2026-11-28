@@ -249,7 +249,8 @@ export function RichEditor({
         data-note-link-scope={linkScope}
         ref={ref}
         spellCheck={spellCheck}
-        contentEditable
+        contentEditable={typeof window !== 'undefined' && window.location.pathname !== '/demo'}
+        aria-readonly={typeof window !== 'undefined' && window.location.pathname === '/demo' || undefined}
         data-note-id={noteId}
         role="textbox"
         aria-label={ariaLabel ?? (noteId ? "Note content" : placeholder || "Text")}
@@ -257,12 +258,14 @@ export function RichEditor({
         suppressContentEditableWarning
         onDoubleClick={event=>{if(!event.shiftKey&&!event.ctrlKey&&!event.metaKey&&!event.altKey)trimWordSelection(ref.current);}}
         onContextMenu={event=>{
+          if (event.currentTarget.getAttribute('contenteditable') === 'false') return;
           if(openTableMenu(event.currentTarget,event.target as Node,{x:event.clientX,y:event.clientY})){
             event.preventDefault();
             event.stopPropagation();
           }
         }}
         onKeyDown={event => {
+          if (event.currentTarget.getAttribute('contenteditable') === 'false') return;
           const key=event.key.toLowerCase();
           if(key==='v'&&(event.ctrlKey||event.metaKey)&&!event.altKey)plainPasteKey.current=event.shiftKey?Date.now():0;
           if((key==='contextmenu'||key==='f10'&&event.shiftKey)&&
@@ -304,6 +307,7 @@ export function RichEditor({
         }}
         onPaste={event => {
           event.preventDefault();
+          if (event.currentTarget.getAttribute('contenteditable') === 'false') return;
           const mode=Date.now()-plainPasteKey.current<1000?'plain':nextPasteMode.current??'rich';
           plainPasteKey.current=0;
           nextPasteMode.current=null;

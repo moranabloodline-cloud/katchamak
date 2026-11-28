@@ -1,11 +1,12 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useKachamak } from "@/lib/kachamak/store";
 import { DraftopusLoading } from "@/components/kachamak/DraftopusLoading";
 import { Dashboard } from "@/components/kachamak/Dashboard";
 import { ProjectFileStorage } from "@/components/kachamak/ProjectFileStorage";
 import { Workspace } from "@/components/kachamak/Workspace";
+import { isDemoWorkspace, openDemoWorkspace } from "@/lib/kachamak/demo-workspace";
 
 const emptySubscribe = () => () => {};
 
@@ -29,6 +30,30 @@ function useStoreHydrated(): boolean {
   );
 }
 
+function DemoWorkspace() {
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch('/api/demo-workspace', {signal:controller.signal, cache:'no-store'});
+        if (!response.ok) throw new Error('Demo unavailable');
+        const {project} = await response.json();
+        if (controller.signal.aborted) return;
+        openDemoWorkspace(project);
+        setState('ready');
+      } catch {
+        if (!controller.signal.aborted) setState('error');
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, []);
+  if (state === 'ready') return <Workspace/>;
+  if (state === 'error') return <main className="grid min-h-screen place-content-center gap-4 p-6 text-center"><h1>Could not load the read-only workspace</h1><a className="underline" href="/demo">Try again</a><a className="underline" href="/demo?reader=1">Open the reader</a></main>;
+  return <DraftopusLoading/>;
+}
+
 export default function Page() {
   const activeNovelId = useKachamak((s) => s.activeNovelId);
   const hydrated = useStoreHydrated();
@@ -39,6 +64,7 @@ export default function Page() {
   );
 
   if (!mounted || !hydrated) return <DraftopusLoading />;
+  if (isDemoWorkspace()) return <DemoWorkspace/>;
 
   return <ProjectFileStorage>{activeNovelId ? <Workspace /> : <Dashboard />}</ProjectFileStorage>;
 }

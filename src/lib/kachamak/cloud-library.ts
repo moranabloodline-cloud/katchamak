@@ -812,7 +812,11 @@ export async function importWebProject(file: string | Blob, collectionId: string
     throw new Error('This backup contains project data that cannot be saved to your cloud library.');
   addNovel(migrateBookArtwork(novel), collectionId); await flushWebLibrary();
 }
-function filesPath(id: string | null) { if (!id) throw new Error('Open a project first.'); return '/api/library/files/' + encodeURIComponent(id); }
+function filesPath(id: string | null) {
+  if (!id) throw new Error('Open a project first.');
+  const files = typeof window !== 'undefined' && window.location.pathname === '/demo' ? '/api/demo-workspace/files/' : '/api/library/files/';
+  return files + encodeURIComponent(id);
+}
 function signedOwner() {
   if(!accountId||!useWebLibrary.getState().ready||useLocalRecovery.getState().owner!==accountId)throw new Error('Sign in again to access your projects.');
   return accountId;

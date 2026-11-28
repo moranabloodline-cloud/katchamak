@@ -457,7 +457,7 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
       <div className={view==='gallery' ? 'grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)]' : 'contents'}>
       <main ref={mainRef} tabIndex={-1} style={{"--workspace-canvas-zoom":canvasZoom} as CSSProperties} className={view==='gallery' ? 'contents' : 'flex min-w-0 flex-1 flex-col outline-none'}>
         <CtrlZoom panel="mid" targetRef={mainRef} />
-        <EditorToolbar node={view==='write' || view==='split' ? selected : null} inspectorId={homePage?.id ?? selected?.id} />
+        <EditorToolbar node={typeof window !== 'undefined' && window.location.pathname !== '/demo' && (view==='write' || view==='split') ? selected : null} inspectorId={homePage?.id ?? selected?.id} />
         {trash ? <TrashView key={activeNovelId}/> : view==='gallery' && novel ? <GalleryCanvas key={novel.id} novel={novel} setDrag={setGalleryDrag} folderId={folderId} openFolder={openFolder}/> : view==='homepage' && novel ? (homePage ? <ProjectHomepage key={novel.id+':'+homeId} novel={novel} pageId={homeId} toolsHost={canvasToolsHost}
           onShowInspector={()=>{setCompactCanvas(true);if(!rightPanelOpen)toggleRightPanel();}} onToolPicked={()=>setCompactCanvas(false)} onShowPages={()=>setMobilePages(true)} /> : <div className="grid flex-1 content-center justify-items-center gap-3 p-6 text-center">
           <p className="text-sm text-muted-foreground">No canvas pages. Right-click in the Canvas tree to create one.</p>
