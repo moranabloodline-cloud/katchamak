@@ -58,7 +58,8 @@ function renderPage(title, content, status = 200, providerOrigin) {
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'private, no-store',
-      'Referrer-Policy': 'no-referrer',
+      // Same-origin form posts need a non-null Origin for the server's CSRF check.
+      'Referrer-Policy': 'same-origin',
       'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': `default-src 'none'; base-uri 'none'; form-action 'self'${oauthOrigins}; frame-ancestors 'none'; img-src 'self'; style-src 'unsafe-inline'`,
     },
@@ -220,18 +221,18 @@ export function draftopusAuthPage({ mode, next, googleEnabled, providerOrigin, e
   const label = newAccount ? 'Create account' : 'Sign in';
   const route = newAccount ? 'sign-up' : 'sign-in';
   const title = newAccount ? 'Create your Draftopus account' : 'Sign in to Draftopus';
-  const intro = newAccount ? 'Create an account for free. A lifetime license unlocks project editing.'
+  const intro = newAccount ? 'Create a free account to explore the read-only demo. A lifetime license unlocks project editing.'
     : 'Open your account, writing workspace, and license.';
   return renderPage(title, `<p class="muted">${intro}</p>
     ${error ? `<p class="message" role="alert">${escapeHtml(error)}</p>` : ''}
+    ${googleEnabled ? `<form class="actions" method="post" action="/auth/google${submitQuery}"><button class="action full" type="submit">Continue with Google</button></form>
+      <div class="alternative">or use email</div>` : ''}
     <form class="fields" method="post" action="/auth/${route}${submitQuery}">
       <label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
       <label>Password${newAccount ? '<span>Use at least 8 characters.</span>' : ''}
         <input type="password" name="password" autocomplete="${newAccount ? 'new-password' : 'current-password'}" ${newAccount ? 'minlength="8"' : ''} maxlength="128" required></label>
       <button class="action primary full" type="submit">${label}</button>
     </form>
-    ${googleEnabled ? `<div class="alternative">or</div>
-      <form method="post" action="/auth/google${submitQuery}"><button class="action full" type="submit">Continue with Google</button></form>` : ''}
     <footer>
       ${newAccount ? '' : '<p><a href="/auth/forgot-password">Forgot password?</a></p>'}
       <p>${newAccount ? `Already have an account? <a href="/auth/sign-in${query}">Sign in</a>`

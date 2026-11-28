@@ -840,6 +840,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
 
 ## 7. Dnevnik izmena (najnovije prvo)
 
+- **2026-11-28 — My Account i Google.** Ispravljena je politika referera na stranicama sa formularima. Opcija Google podešava se kroz `DRAFTOPUS_GOOGLE_ENABLED` u Sites-u i radi preko Google provajdera u postojećem projektu Draftopus Auth.
+
 - **2026-11-28 — Developers / API Keys.** Vlasnik upravlja ključevima u postojećem panelu Settings. Novi endpoint vraća tekst beležaka jednog projekta iz privatne biblioteke ili iz odabrane Cloud revizije, uz proveru vlasništva i važećeg pristupa. Migracija 0017 dodaje posebnu tabelu za ključeve. Tajna se prikazuje jednom, a opoziv odmah zatvara pristup. Integracioni testovi koriste izdvojene probne podatke.
 
 - **28.11.2026.** Na javni ulaz poddomena aplikacije dodati su opis, cene, podrška, pravila kupovine i zasebna dugmad za registraciju i prijavu. Posetioci mogu da pročitaju ponudu bez naloga. Pristup demou, privatnoj biblioteci i naplati i dalje ide kroz njihove postojeće rute.
@@ -1777,3 +1779,5 @@ Za objavu treba podesiti slanje verifikacionih mejlova, Google OAuth i tačne po
 
 
 
+> **2026-11-28 — Registracija za nove korisnike.** My Account prikazuje Google i registraciju mejlom. Formulari na domenu aplikacije zadržavaju Origin potreban za slanje, a zahtevi sa drugih domena podležu postojećoj proveri.
+>
