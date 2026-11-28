@@ -22,6 +22,7 @@ import {addTimelineNote,finishTimelineAdd,usesTimelineDialog,useTimelineAddReque
 import {importTimeline} from '@/lib/kachamak/timeline-import';
 import {toast} from 'sonner';
 import {isDemoWorkspace} from '@/lib/kachamak/demo-workspace';
+import {useNoteTrail} from '@/lib/kachamak/note-navigation';
 
 type DisplayOptions = {
   compact?: boolean; nested?: boolean; dates?: boolean;
@@ -49,10 +50,13 @@ export function TimelineView({section='binder',rootId,onRevealNote,toolsHost,onS
 }) {
   const state=useKachamak(),novel=state.novels.find(n=>n.id===state.activeNovelId);
   const demo = isDemoWorkspace();
+  const linkId = useNoteTrail(trail=>trail.timelineDestination);
+  const viewRef = useRef<HTMLDivElement>(null);
   const [settings,setSettings]=useState(false);
   const [editing,setEditing]=useState<{id?:string;start:number}|null>(null);
   const [jump,setJump]=useState<StoryDate|null>(null),[jumpError,setJumpError]=useState('');
   const [range,setRange]=useState<DisplayRange|null>(null);
+  const [linkedViewport,setLinkedViewport]=useState<{scope:string;center:number;span:number}|null>(null);
   const importFile=useRef<HTMLInputElement>(null),[importing,setImporting]=useState(false);
   // Editing a card selects its note for the inspector without drilling into it.
   const [viewSelection,setViewSelection]=useState<{id:string;scopeId?:string}|null>(null);
@@ -63,9 +67,17 @@ export function TimelineView({section='binder',rootId,onRevealNote,toolsHost,onS
     if(viewSelection?.id!==state.selectedNodeId)setViewSelection(null);
   },[state.selectedNodeId,viewSelection]);
   const selectedScope=novel&&state.selectedNodeId?findNodeInNovel(novel,state.selectedNodeId):null;
+  const linkedEvent = demo && section==='timeline' && linkId===state.selectedNodeId
+    && selectedScope?.section==='timeline' ? selectedScope.node.event : undefined;
+  useEffect(()=>{
+    if (!linkedEvent) return;
+    const target = viewRef.current?.querySelector<HTMLButtonElement>('[data-timeline-selection]');
+    target?.scrollIntoView({block:'nearest',inline:'nearest'});
+    target?.focus({preventScroll:true});
+  },[linkedEvent,mode]);
   const folderScope=novel&&rootId?findNode(novel.sections[section],rootId):null;
   const roots=useMemo(()=>novel?visibleNoteTree(folderScope?[folderScope]:novel.sections[section],section,state.treeScope):[],[novel,folderScope,section,state.treeScope]);
-  const pickedRoot=novel?.timeline?.pinnedRootId?findNode(roots,novel.timeline.pinnedRootId):null;
+  const pickedRoot=!linkedEvent&&novel?.timeline?.pinnedRootId?findNode(roots,novel.timeline.pinnedRootId):null;
   const followedScopeId=viewSelection?.id===state.selectedNodeId?viewSelection.scopeId:novel&&section==="timeline"?timelineScope(novel.sections.timeline,state.selectedNodeId,rootId):selectedScope?.section===section&&(!folderScope||findNode([folderScope],selectedScope.node.id))?selectedScope.node.id:rootId;
   const scopeId=pickedRoot?.id??followedScopeId;
   const zoomKey=zoomScope(state);
@@ -106,19 +118,20 @@ export function TimelineView({section='binder',rootId,onRevealNote,toolsHost,onS
   const rows=range?inScope.filter(({event})=>event.start<=range.end&&(event.end??event.start)>=range.start):inScope;
   const day=minutesPerDay(calendar),fit=fittedRange(rows,day,1);
   const defaultViewport=range?boundedViewport(range.start+(range.end-range.start)/2,range.end-range.start+1):fit;
-  const scopeKey=novel.id+':'+section+':'+mode+':'+(scopeId??'all')+':'+(range?range.start+','+range.end:'all')+':'+(mode==='calendar'?JSON.stringify(calendar)+':':'')+rows.map(r=>r.node.id+','+r.event.start+','+r.event.end).join(';');
+  const scopeKey=novel.id+':'+section+':'+mode+':'+(linkedEvent?linkId+':':'')+(scopeId??'all')+':'+(range?range.start+','+range.end:'all')+':'+(mode==='calendar'?JSON.stringify(calendar)+':':'')+rows.map(r=>r.node.id+','+r.event.start+','+r.event.end).join(';');
   // Invalidate an old framing when the dates or range change. Store only a
   // numeric signature and coordinates, even for a timeline with many notes.
   let signature=2166136261;
   for(let i=0;i<scopeKey.length;i++)signature=Math.imul(signature^scopeKey.charCodeAt(i),16777619);
   const [savedSignature,savedCenter,savedSpan]=savedViewport?.split(' ').map(Number)??[];
-  const local=savedSignature===signature && Number.isFinite(savedCenter) && savedSpan>0 && Number.isFinite(savedSpan)
+  const savedFrame=savedSignature===signature && Number.isFinite(savedCenter) && savedSpan>0 && Number.isFinite(savedSpan)
     ? boundedViewport(savedCenter,savedSpan):null;
+  const local = linkedEvent ? linkedViewport?.scope===scopeKey ? linkedViewport : null : savedFrame;
   const firstEvent=rows.find(r=>eventType(r.event)==='event')??rows[0];
   const calendarStart=mode==='calendar'?firstEvent?.event.start:undefined;
   const scoped=!!scopeId||section==='timeline'||!!range;
   const calendarCenter=range?Math.max(range.start,calendarStart??range.start):calendarStart??fit.center;
-  const center=local?.center??(mode==='calendar'?calendarCenter:scoped?defaultViewport.center:prefs?.center??fit.center);
+  const center=local?.center??linkedEvent?.start??(mode==='calendar'?calendarCenter:scoped?defaultViewport.center:prefs?.center??fit.center);
   const defaultSpan=scoped?defaultViewport.span:prefs?.span??fit.span;
   const span=local?.span??defaultSpan;
   const date=minuteToDate(calendar,center);
@@ -139,11 +152,12 @@ export function TimelineView({section='binder',rootId,onRevealNote,toolsHost,onS
   };
   const changeViewport=(patch:Partial<{center:number;span:number}>)=>{
     const next=boundedViewport(patch.center??center,patch.span??span);
-    saveZoomSetting(zoomKey,viewportKey,[signature,next.center,next.span].join(' '));
+    if (linkedEvent) setLinkedViewport({scope:scopeKey,...next});
+    else saveZoomSetting(zoomKey,viewportKey,[signature,next.center,next.span].join(' '));
   };
   const changeCenter=(value:number)=>changeViewport({center:Math.max(-TIMELINE_LIMIT,Math.min(TIMELINE_LIMIT,Math.round(value)))});
   const monthMove=(delta:number)=>{try{changeCenter(shiftMonth(calendar,center,delta));}catch{/* Limit reached. */}};
-  const navigate=(id:string|null)=>{if(pickedRoot)state.setTimeline({pinnedRootId:null});setViewSelection(null);state.select(id);};
+  const navigate=(id:string|null)=>{if(linkedEvent)useNoteTrail.setState({timelineDestination:null});if(prefs?.pinnedRootId)state.setTimeline({pinnedRootId:null});setViewSelection(null);state.select(id);};
   const trail:NoteNode[]=[];let trailId=scopeId;while(trailId){const node=findNode(novel.sections[section],trailId);if(!node)break;trail.unshift(node);trailId=locateNode(novel.sections[section],trailId)?.parentId??undefined;}
   const bottomButton = (display:TimelineDisplay)=><ViewToggle value={!hiddenButtons.includes(display)}
     onChange={value=>state.setTimeline({hiddenDisplayButtons:value?hiddenButtons.filter(item=>item!==display):[...hiddenButtons,display]})}>
@@ -208,10 +222,11 @@ export function TimelineView({section='binder',rootId,onRevealNote,toolsHost,onS
       }}
       onCalendar={()=>setSettings(true)} onRange={setRange}
       onPickRoot={id=>{
+        if(linkedEvent)useNoteTrail.setState({timelineDestination:null});
         state.setTimeline({pinnedRootId:id});setRange(null);setViewSelection(null);
         if(id){state.select(id);onRevealNote?.(id);}
       }}/>;
-  return <div className="flex h-full min-w-0 flex-col bg-background">
+  return <div ref={viewRef} className="flex h-full min-w-0 flex-col bg-background">
     {toolsHost && createPortal(tools,toolsHost)}
     {mode==='axis'&&<TimelineAxis calendar={calendar} rows={rows} groups={groups} center={center} span={span} compact={axis.compact??compact} showDates={axis.dates??true} onOpen={edit} selectedId={state.selectedNodeId??undefined} onPan={changeCenter} onZoom={changeViewport} defaultSpan={defaultSpan}/>}
     {mode==='calendar'&&<TimelineCalendar gallery={novel.gallery} selectedId={state.selectedNodeId??undefined} rows={rows} calendar={calendar} groups={groups} center={center} compact={month.compact??compact} showIcons={month.icons??true} showBanners={month.banners??true} onOpen={edit} onAdd={start=>setEditing({start})}/>}

@@ -242,5 +242,48 @@ assert.deepEqual(viewTabs().map(el=>el.textContent),['Cards']);
 assert.ok(box.textContent.includes(sea.title)&&!box.textContent.includes(land.title));
 await pick('Follow tree selection');assert.equal(activePrefs().pinnedRootId,null);assert.ok(box.textContent.includes(land.title));
 assert.equal(JSON.stringify(branchBook.sections),initialBranches);assert.equal(JSON.stringify(otherBook.sections),untouchedOther);
+// Demo links derive from the published event without changes to the book.
+const {TimelineEventBacklinks}=await import('../src/components/kachamak/TimelineRelatedNotes.tsx');
+const {openDemoWorkspace}=await import('../src/lib/kachamak/demo-workspace.ts');
+const {returnToPreviousNote}=await import('../src/lib/kachamak/note-navigation.ts');
+const linkBook=newNovel('Linked demo','');
+const linked=note('Linked crossing',tick(1965,10,12));
+linked.links=['chapter','character'];
+const hiddenTimeline={...note('Hidden timeline',tick(1900),tick(2000),[
+  {...note('Hidden event',tick(1966)),links:['chapter']},
+]),hidden:true};
+linkBook.sections.timeline=[note('Elsewhere',tick(1965),tick(1966)),note('Crossing',tick(1965),tick(1966),[linked]),hiddenTimeline];
+linkBook.sections.binder=[note('chapter')];
+linkBook.sections.codex=[note('character')];
+linkBook.timeline={...linkBook.timeline,display:'chronicle',pinnedRootId:'Elsewhere'};
+const publishedContent=JSON.stringify(linkBook.sections);
+dom.history.replaceState(null,'','/demo');
+await React.act(async()=>openDemoWorkspace(linkBook));
+function DemoLinks() {
+  const tab=useKachamak(state=>state.activeTab);
+  const selectedId=useKachamak(state=>state.selectedNodeId);
+  return tab==='timeline'
+    ? React.createElement(TimelineView,{section:'timeline',toolsHost})
+    : React.createElement(TimelineEventBacklinks,{noteId:selectedId});
+}
+for(const [tab,id] of [['binder','chapter'],['codex','character']]){
+  await React.act(async()=>{
+    const state=useKachamak.getState();
+    state.setTab(tab);state.setView('write');state.select(id);
+    root.render(React.createElement(DemoLinks));
+  });
+  assert.equal(box.querySelectorAll('[aria-label^="Open in Timeline:"]').length,1,'Only the visible linked event appears');
+  await click('Open in Timeline: Linked crossing');
+  assert.equal(useKachamak.getState().view,'timeline');
+  assert.equal(box.querySelector('[data-timeline-selection]').getAttribute('aria-label'),'Open event Linked crossing','A linked event opens even when another period is pinned');
+  await click('Open in Codex: character');
+  await React.act(async()=>returnToPreviousNote());
+  assert.ok(box.querySelector('[data-timeline-selection]'),'Returning from another link restores the selected event');
+  await React.act(async()=>returnToPreviousNote());
+  assert.equal(useKachamak.getState().activeTab,tab);
+  assert.equal(useKachamak.getState().selectedNodeId,id);
+}
+assert.equal(useKachamak.getState().novels[0].timeline.pinnedRootId,'Elsewhere');
+assert.equal(JSON.stringify(useKachamak.getState().novels[0].sections),publishedContent);
 await React.act(async()=>root.unmount());dom.close();
 console.log('Timeline read-only passed: hierarchy, exact/clipped range geometry, boundary dates, containment validation, broad calendar precision, rounded scales, no drag mutations, viewport-only pan, rejected invalid form, calendar/view context, card details, legacy group visibility, stable dates, root selection, per-book button visibility, and range filtering.');
