@@ -420,6 +420,37 @@ const literalInput = { kind: 'input', id: 'literal-text', label: 'Instructions',
 assert.equal(composePrompt([literalInput], new Map(), new Map(), { projectLanguage: 'British English' }).parts[0].text, '{novel.language}');
 await click(button('Reset inputs'));
 assert.equal(componentPreview.querySelector('pre'), null);
+
+const codexId = await treeMenu('New prompt component');
+await act(async () => actions.updateNode('prompts', codexId, { title: 'Codex' }));
+await change(field('Component text'), '{codex.context}');
+await go('Advanced');
+assert.match(preview(), /Use the following Codex glossary.*<codex>\n<entry name="Ciarán &amp; &quot;the Tide&quot;"[^>]*field="synopsis">/s);
+assert.ok(!field('Prompt inputs'));
+assert.match(field('Included Components').textContent, /No components included yet/);
+const glossaryText = field('Component text preview').querySelector('pre').textContent;
+await click(button('Copy Component text'));
+assert.equal(copied, glossaryText);
+const glossaryXml = new DOMParser().parseFromString('<message>' + glossaryText + '</message>', 'application/xml');
+assert.equal(glossaryXml.querySelectorAll('codex > entry').length, 1, 'Hidden entries and non-Codex content stay out');
+assert.equal(glossaryXml.querySelector('codex > entry').textContent.trim(), 'Lantern & tide </codex>.');
+
+const codexComponent = findNode(current().sections.prompts, codexId);
+const codexLink = makePromptComponentLink(codexComponent, 'system');
+const codexOptions = { components: promptLibrary(current()).components };
+assert.deepEqual(composePrompt([codexLink], new Map(), new Map(), codexOptions).parts, [], 'An empty Codex omits the entire section');
+const glossaryNotes = promptContextNotes(current());
+const glossaryNote = glossaryNotes.get(synopsisOnly);
+glossaryNotes.set(synopsisOnly, { ...glossaryNote, node: { ...glossaryNote.node, content: '<p>Live character profile.</p>' } });
+const linkedCodex = composePrompt([codexLink], glossaryNotes, new Map(), codexOptions);
+assert.deepEqual(linkedCodex.inputDefinitions, []);
+assert.equal(linkedCodex.parts[0].role, 'system');
+assert.match(linkedCodex.parts[0].text, /Live character profile/);
+const manualCodex = { ...direct, message: 'system', context: { deduplicate: true } };
+const selectedGlossary = composePrompt([codexLink, manualCodex], glossaryNotes, new Map(), codexOptions);
+assert.equal(selectedGlossary.parts.length, 1, 'A selected Codex field takes precedence in the same message');
+assert.match(selectedGlossary.parts[0].text, /Lantern &amp; tide/);
+
 await selectNote(id);
 
 dom.history.pushState({}, '', '/demo');

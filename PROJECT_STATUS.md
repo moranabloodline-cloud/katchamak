@@ -1,3 +1,5 @@
+> **2026-11-29 — Codex komponenta.** Oznaka `{codex.context}` u zasebnom tekstualnom bloku sklapa glosar iz vidljivih zapisa Codexa otvorenog romana. Ako zapis nema glavni tekst, koristi se Synopsis. Prazan glosar se izostavlja.
+>
 > **2026-11-29 — Chat/DefaultInstructions.** Pregled prikazuje naziv sačuvanog jezika romana umesto oznake `{novel.language}`. Ako je polje prazno, koristi General English.
 >
 > **2026-11-29 — Additional Instructions.** Jedno neobavezno polje Instructions dodaje uvod i blok `<instructions>` kad je unet tekst.
@@ -873,6 +875,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-29 — Glosar iz Codexa.** Preview i kopiranje koriste sadržaj aktuelnog projekta u bloku `<codex>`. Komponenta ne dodaje polja za unos. Ručno izabrani Codex zapis zadržava izabrano polje i pojavljuje se jednom u istoj poruci.
 
 - **2026-11-29 — Jezik u porukama prompta.** Oznaka `{novel.language}` u tekstu poruke koristi podešavanje romana u Preview i kopiji. Unosi korisnika tokom pregleda ostaju doslovni.
 

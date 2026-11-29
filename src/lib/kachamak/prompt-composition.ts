@@ -431,21 +431,43 @@ export function composePrompt(
   const sourceText = new Map<string, string>();
   const noteTexts = new Map<string, string>();
   const supplied = { system: new Set<string>(), user: new Set<string>() };
+  const selectedCodex = { system: new Set<string>(), user: new Set<string>() };
+  const resolveReference = (note: ContextNote, field: PromptSourceField) => {
+    const key = JSON.stringify([note.node.id, field]);
+    if (!noteTexts.has(key)) noteTexts.set(key, promptSourceText(note.node[field] ?? ''));
+    return { key, note, field, body: noteTexts.get(key)! };
+  };
+  let codexReferences: ReturnType<typeof resolveReference>[] | undefined;
   const withInputs = entries.map(entry => {
-    const { block, inputKey, role } = entry;
-    const input = isPromptInput(block) && !block.hideInput ? inputs.get(inputKey) : undefined;
-    const references = block.kind === 'context' ? promptContextSelection(block, input?.sources).flatMap(source =>
-      promptSourceNotes(source, notes).flatMap(note => {
-        const key = JSON.stringify([note.node.id, source.field]);
-        if (!noteTexts.has(key)) noteTexts.set(key, promptSourceText(note.node[source.field] ?? ''));
-        const body = noteTexts.get(key)!;
-        if (!body) return [];
-        if (!block.context?.deduplicate && block.context?.includeNotes !== false) supplied[role].add(note.node.id);
-        return [{ key, note, field: source.field, body }];
-      })) : [];
-    return { ...entry, input, references };
+    const { inputKey, role } = entry;
+    const input = isPromptInput(entry.block) && !entry.block.hideInput ? inputs.get(inputKey) : undefined;
+    const glossary = entry.block.kind === 'text' && entry.block.showLabel === false && entry.block.text.trim() === '{codex.context}';
+    let block = entry.block;
+    let references: ReturnType<typeof resolveReference>[] = [];
+    if (glossary) {
+      block = { ...block, kind: 'context', text: '', sources: [], context: {
+        deduplicate: true,
+        introduction: 'Use the following Codex glossary to keep characters, places, objects, and lore consistent.',
+      } };
+      codexReferences ??= [...notes.values()].filter(note => note.section === 'codex').map(note => {
+        const content = resolveReference(note, 'content');
+        return content.body ? content : resolveReference(note, 'synopsis');
+      }).filter(reference => reference.body);
+      references = codexReferences;
+    }
+    if (!glossary && block.kind === 'context') {
+      references = promptContextSelection(block, input?.sources).flatMap(source =>
+        promptSourceNotes(source, notes).map(note => resolveReference(note, source.field))).filter(reference => reference.body);
+      if (block.context?.includeNotes !== false) {
+        for (const { note } of references) {
+          if (note.section === 'codex') selectedCodex[role].add(note.node.id);
+          if (!block.context?.deduplicate) supplied[role].add(note.node.id);
+        }
+      }
+    }
+    return { ...entry, block, input, references, glossary };
   });
-  const drafts = withInputs.map(({ id, block, role, inputKey, input, references }) => {
+  const drafts = withInputs.map(({ id, block, role, inputKey, input, references, glossary }) => {
     const text = block.kind === 'context' && block.context?.customText === false ? '' : (input?.text ?? block.text).trim();
     const counted = isPromptInput(block) && block.sourceText;
     if (counted && text) sourceText.set('input/' + inputKey, text);
@@ -458,6 +480,7 @@ export function composePrompt(
       }
       const added = new Set<string>();
       for (const { key, note, field, body } of block.context?.includeNotes === false ? [] : references) {
+        if (glossary && selectedCodex[role].has(note.node.id)) continue;
         if (added.has(key) || (block.context?.deduplicate && supplied[role].has(note.node.id))) continue;
         added.add(key);
         if (block.context?.deduplicate) supplied[role].add(note.node.id);
