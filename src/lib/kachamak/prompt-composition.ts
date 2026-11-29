@@ -88,7 +88,12 @@ export type PromptSceneBeat = {
   tense?: 'past tense' | 'present tense';
   textBefore?: string;
   usePreviousScene?: boolean;
+  includePersonas?: boolean;
 };
+
+export function promptInputForUse(input: PromptInput | undefined, startEmpty: boolean): PromptInput | undefined {
+  return startEmpty ? { text: input?.text ?? '', sources: input?.sources ?? [], choiceIds: input?.choiceIds ?? [] } : input;
+}
 
 export function isPromptInput(block: PromptBlock): block is PromptTextBlock | PromptContextBlock {
   return block.kind === 'input' || block.kind === 'context';
@@ -136,7 +141,7 @@ export function makePromptBlock(kind: keyof typeof PROMPT_BLOCK_MENU): PromptBlo
     return {
       id: uid(), kind: 'input', label: 'Words', text: '', message: 'user', required: true, wordCount: true,
       description: 'Target length for the continuation.',
-      choices: { options, defaults: [options[1].id], multiple: false, combineWithText: false },
+      choices: { options, defaults: [], multiple: false, combineWithText: false },
     };
   }
   if (kind === 'source-passage') {
@@ -465,15 +470,18 @@ function resolveSceneBeat(notes: ReadonlyMap<string, ContextNote>, beat: PromptS
   const previousText = previous ? promptSourceText(previous.node.content) : '';
   const preceding = beat.textBefore?.trim() || currentText || (beat.usePreviousScene ? previousText : '');
   const words = preceding.match(/\S+\s*/g) ?? [];
-  const pointOfView = beat.pointOfView?.trim() || 'Third person';
-  const instruction = [promptXmlBlock('pointOfView', escapePromptXml(pointOfView))];
-  if (beat.beat?.trim()) instruction.push(promptXmlBlock('beat', escapePromptXml(beat.beat.trim())));
+  const pointOfView = beat.pointOfView?.trim();
+  const beatText = beat.beat?.trim();
+  const instruction: string[] = [];
+  if (pointOfView) instruction.push(promptXmlBlock('pointOfView', escapePromptXml(pointOfView)));
+  if (beatText) instruction.push(promptXmlBlock('beat', escapePromptXml(beatText)));
   return {
+    hasPersonas: false,
     scenePath: scene?.path,
     previousTitle: previousText ? previous?.node.title : undefined,
     storySoFar: summaries ? 'The story so far.\n\n' + promptXmlBlock('storySoFar', summaries) : '',
     textBefore: words.slice(-650).join('').trimEnd(),
-    instructions: promptXmlBlock('instructions', instruction.join('\n')),
+    instructions: instruction.length ? promptXmlBlock('instructions', instruction.join('\n')) : '',
   };
 }
 
@@ -554,10 +562,13 @@ export function composePrompt(
     if (!noteTexts.has(key)) noteTexts.set(key, promptSourceText(note.node[field] ?? ''));
     return { key, note, field, body: noteTexts.get(key)! };
   };
+  const chosenCodex: Record<PromptRole, ReturnType<typeof resolveReference>[]> = { system: [], user: [], assistant: [] };
   let codexReferences: ReturnType<typeof resolveReference>[] | undefined;
   const withInputs = entries.map(entry => {
     const { inputKey, role } = entry;
-    const input = isPromptInput(entry.block) && !entry.block.hideInput ? inputs.get(inputKey) : undefined;
+    const input = isPromptInput(entry.block)
+      ? promptInputForUse(entry.block.hideInput ? undefined : inputs.get(inputKey), !!scene)
+      : undefined;
     const glossary = entry.block.kind === 'text' && entry.block.showLabel === false && entry.block.text.trim() === '{codex.context}';
     let block = entry.block;
     let references: ReturnType<typeof resolveReference>[] = [];
@@ -566,18 +577,24 @@ export function composePrompt(
         deduplicate: true,
         introduction: 'Use the following Codex glossary to keep characters, places, objects, and lore consistent.',
       } };
-      codexReferences ??= [...notes.values()].filter(note => note.section === 'codex').map(note => {
-        const content = resolveReference(note, 'content');
-        return content.body ? content : resolveReference(note, 'synopsis');
-      }).filter(reference => reference.body);
-      references = codexReferences;
+      if (!scene) {
+        codexReferences ??= [...notes.values()].filter(note => note.section === 'codex').map(note => {
+          const content = resolveReference(note, 'content');
+          return content.body ? content : resolveReference(note, 'synopsis');
+        }).filter(reference => reference.body);
+        references = codexReferences;
+      }
     }
     if (!glossary && block.kind === 'context') {
       references = promptContextSelection(block, input?.sources).flatMap(source =>
         promptSourceNotes(source, notes).map(note => resolveReference(note, source.field))).filter(reference => reference.body);
       if (block.context?.includeNotes !== false) {
-        for (const { note } of references) {
-          if (note.section === 'codex') selectedCodex[role].add(note.node.id);
+        for (const reference of references) {
+          const { note } = reference;
+          if (note.section === 'codex') {
+            if (scene && block.context?.deduplicate) chosenCodex[role].push(reference);
+            if (!scene) selectedCodex[role].add(note.node.id);
+          }
           if (!block.context?.deduplicate) supplied[role].add(note.node.id);
         }
       }
@@ -611,7 +628,8 @@ export function composePrompt(
         else groups.set('additional_context', [escapePromptXml(text)]);
       }
       const added = new Set<string>();
-      for (const { key, note, field, body } of block.context?.includeNotes === false ? [] : references) {
+      const contextReferences = glossary && scene ? chosenCodex[role] : references;
+      for (const { key, note, field, body } of block.context?.includeNotes === false ? [] : contextReferences) {
         if (glossary && selectedCodex[role].has(note.node.id)) continue;
         if (added.has(key) || (block.context?.deduplicate && supplied[role].has(note.node.id))) continue;
         added.add(key);
@@ -631,10 +649,13 @@ export function composePrompt(
       const introduction = block.context?.introduction?.trim();
       if (content.length && introduction) content.unshift(introduction);
     } else if (contextType === 'personas') {
-      if (contextBody) content.push(
-        'Use these author preferences when preparing your response.',
-        promptXmlBlock('personas', escapePromptXml(contextBody)),
-      );
+      if (contextBody) {
+        if (scene) scene.hasPersonas = true;
+        if (!scene || sceneBeat?.includePersonas) content.push(
+          'Use these author preferences when preparing your response.',
+          promptXmlBlock('personas', escapePromptXml(contextBody)),
+        );
+      }
     } else if (contextType === 'series.context') {
       const series = projectSeries?.trim();
       if (series) {
@@ -650,7 +671,7 @@ export function composePrompt(
     } else {
       content.push(rawText
         ? text.replace(/\{(?:novel\.language|scene\.tense)\}/g, marker => marker === '{novel.language}'
-          ? promptLanguageLabel(projectLanguage) : sceneBeat?.tense ?? 'past tense')
+          ? promptLanguageLabel(projectLanguage) : sceneBeat?.tense ?? 'the narrative tense of the supplied prose')
         : text);
     }
     return {

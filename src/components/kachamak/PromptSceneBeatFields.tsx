@@ -5,12 +5,13 @@ import { MAX_PROMPT_TEXT, type PromptSceneBeat } from '@/lib/kachamak/prompt-com
 import { ProjectNotePicker, type NotePickerSource } from './ProjectNotePicker';
 import { promptFieldClass as fieldClass } from './PromptChoices';
 
-export function PromptSceneBeatFields({ value, onChange, binder, scenePath, previousTitle, inputRef }: {
+export function PromptSceneBeatFields({ value, onChange, binder, scenePath, previousTitle, hasPersonas, inputRef }: {
   value: PromptSceneBeat;
   onChange: (patch: PromptSceneBeat) => void;
   binder: NotePickerSource;
   scenePath?: string;
   previousTitle?: string;
+  hasPersonas: boolean;
   inputRef: (element: HTMLElement | null) => void;
 }) {
   return (
@@ -29,13 +30,17 @@ export function PromptSceneBeatFields({ value, onChange, binder, scenePath, prev
       <div className="grid min-w-0 gap-2 @sm:grid-cols-2">
         <label className="grid min-w-0 gap-1 text-xs">
           Point of view
-          <input className={fieldClass} maxLength={150} value={value.pointOfView ?? ''} placeholder="Third person"
+          <input className={fieldClass} maxLength={150} value={value.pointOfView ?? ''}
             onChange={event => onChange({ pointOfView: event.target.value })} />
         </label>
         <label className="grid min-w-0 gap-1 text-xs">
           Tense
-          <select className={fieldClass} value={value.tense ?? 'past tense'}
-            onChange={event => onChange({ tense: event.target.value === 'present tense' ? 'present tense' : 'past tense' })}>
+          <select className={fieldClass} value={value.tense ?? ''}
+            onChange={event => {
+              const tense = event.target.value;
+              onChange({ tense: tense === 'past tense' || tense === 'present tense' ? tense : undefined });
+            }}>
+            <option value="">Select tense</option>
             <option value="past tense">Past tense</option>
             <option value="present tense">Present tense</option>
           </select>
@@ -46,6 +51,11 @@ export function PromptSceneBeatFields({ value, onChange, binder, scenePath, prev
         <textarea className={fieldClass + ' min-h-20 resize-y'} value={value.beat ?? ''} maxLength={MAX_PROMPT_TEXT}
           onChange={event => onChange({ beat: event.target.value })} />
       </label>
+      {hasPersonas && <label className="flex items-center gap-2 text-xs">
+        <input type="checkbox" className="accent-primary" checked={value.includePersonas ?? false}
+          onChange={event => onChange({ includePersonas: event.target.checked })} />
+        Include saved Personas
+      </label>}
       <details className="min-w-0">
         <summary className="cursor-pointer text-xs font-medium">Text before the beat</summary>
         <div className="mt-2 grid gap-2">

@@ -10,7 +10,7 @@ import { openProjectNote } from '@/lib/kachamak/note-navigation';
 import {
   canIncludeComponent, composePrompt, groupPromptMessages, isPromptComponentLink, isPromptInput, isPromptScene,
   makePromptBlock, makePromptComponentLink, promptBlockLabel, promptBlockRole, promptContextNotes, promptLibrary,
-  promptComponentReference, promptContextSelection, readPromptComponentReference, readPromptWordCount, selectedPromptChoices, togglePromptChoice,
+  promptComponentReference, promptContextSelection, promptInputForUse, readPromptComponentReference, readPromptWordCount, selectedPromptChoices, togglePromptChoice,
   MAX_PROMPT_BLOCKS, MAX_PROMPT_DESCRIPTION, MAX_PROMPT_LABEL, MAX_PROMPT_TEXT,
   PROMPT_BLOCK_MENU, PROMPT_BLOCKS, PROMPT_MESSAGES,
   type PromptBlock, type PromptInput, type PromptLibraryEntry, type PromptRole, type PromptSceneBeat,
@@ -263,7 +263,7 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
     if (readOnly || block.kind !== 'context') return;
     setInputs(previous => {
       const input = previous.get(id);
-      const sources = input?.sources ?? block.sources;
+      const sources = promptInputForUse(input, hasSceneBeat)?.sources ?? block.sources;
       const next = change(sources);
       return next === sources ? previous : new Map(previous).set(id, { ...input, sources: next });
     });
@@ -303,7 +303,8 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
           </div>
           <div className="grid min-w-0 gap-3 @[580px]:grid-cols-2">
             {previewInputs.map(({ key, block, from }) => <PromptUseInput key={key} block={block}
-              from={from} notes={notes} noteChoices={noteChoices} input={inputs.get(key)} incomplete={preview.missing.some(item => item.id === key)}
+              from={from} notes={notes} noteChoices={noteChoices} input={promptInputForUse(inputs.get(key), hasSceneBeat)}
+              incomplete={preview.missing.some(item => item.id === key)}
               onChange={patch => setInput(key, patch)} onChangeSources={change => changePreviewSources(key, block, change)} inputRef={element => {
                 if (element) inputElements.current.set(key, element);
                 else inputElements.current.delete(key);
@@ -312,7 +313,7 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
         </section>
       )}
       {!readOnly && preview.scene && binderScenes && <PromptSceneBeatFields value={sceneBeat} binder={binderScenes}
-        scenePath={preview.scene.scenePath} previousTitle={preview.scene.previousTitle}
+        scenePath={preview.scene.scenePath} previousTitle={preview.scene.previousTitle} hasPersonas={preview.scene.hasPersonas}
         onChange={patch => setSceneBeat(current => ({ ...current, ...patch }))} inputRef={element => {
           if (element) inputElements.current.set('scene-beat', element);
           else inputElements.current.delete('scene-beat');
@@ -413,7 +414,7 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
                   <Button type="button" variant="ghost" size="sm" className="h-auto min-w-0 justify-start whitespace-normal break-words text-left"
                     onClick={() => showInput(key)}>{promptBlockLabel(block)}{from ? ' · ' + from.node.title : ''}</Button>
                   {block.kind === 'context' && <AddContext block={block} notes={notes} choices={noteChoices}
-                    sources={promptContextSelection(block, inputs.get(key)?.sources)}
+                    sources={promptContextSelection(block, promptInputForUse(inputs.get(key), hasSceneBeat)?.sources)}
                     onChange={change => { changePreviewSources(key, block, change); showInput(key); }} />}
                 </div>
               ))}
