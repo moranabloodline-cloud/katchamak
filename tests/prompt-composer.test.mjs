@@ -24,6 +24,7 @@ const { NotesSection } = await import('../src/components/kachamak/NotesSection.t
 const { useKachamak } = await import('../src/lib/kachamak/store.ts');
 const { findNode } = await import('../src/lib/kachamak/utils.ts');
 const { isReadableProject } = await import('../src/lib/kachamak/project-validation.ts');
+const { composePrompt, validPromptBlocks } = await import('../src/lib/kachamak/prompt-composition.ts');
 const { createLibraryNotePatch, applyLibraryNotePatch } = await import('../src/lib/kachamak/cloud-note-patch.mjs');
 
 const actions = useKachamak.getState();
@@ -41,7 +42,7 @@ actions.select(parent);
 const root = createRoot(document.body.appendChild(document.createElement('div')));
 const render = key => act(async () => root.render(createElement(NotesSection, { section: 'prompts', key })));
 const field = label => document.querySelector(`[aria-label="${label}"]`);
-const button = label => [...document.querySelectorAll('button')].find(el => el.textContent === label || el.getAttribute('aria-label') === label);
+const button = (label, scope = document) => [...scope.querySelectorAll('button')].find(el => el.textContent === label || el.getAttribute('aria-label') === label);
 async function click(el) {
   assert.ok(el);
   await act(async () => {
@@ -78,6 +79,23 @@ assert.equal(button('Copy prompt').disabled, true);
 
 const base = snapshot();
 await change(textarea(), 'Review this chapter for continuity.');
+assert.match(field('System Message preview').textContent, /Review this chapter/);
+assert.doesNotMatch(field('User Message preview').textContent, /Review this chapter/);
+await click(button('Instructions'));
+await click(button('Add choice'));
+const newOption = [...field('Prompt tools').querySelectorAll('details')].find(panel => panel.querySelector('summary')?.textContent === 'Untitled choice');
+assert.ok(newOption);
+await click(newOption.querySelector('summary'));
+await change(newOption.querySelector('input'), 'Tension');
+await change(newOption.querySelector('textarea'), 'Build tension through setup and delay.');
+await click(button('Setting', field('Default choices')));
+await click(button('Tension', field('Default choices')));
+assert.match(field('System Message preview').textContent, /specific details of its setting.*Build tension through setup and delay/s);
+await click(button('Length'));
+await click([...field('Prompt tools').querySelectorAll('label')].find(label => label.textContent === 'Required input').querySelector('input'));
+assert.equal(button('Copy prompt').disabled, true);
+await click(button('Double', field('Default choices')));
+assert.equal(button('Copy prompt').disabled, false);
 await click(button('Project context'));
 await click(button('Binder / A chapter'));
 assert.ok(!button('Codex / Hidden character'), 'Hidden notes stay out of the context picker');
@@ -88,6 +106,7 @@ await change(textarea(), 'Return three observations.');
 await click(button('Move Output format up'));
 assert.match(preview(), /Review this chapter.*Output format.*Return three observations.*Project context.*First & second\.\nThird line\..*Saved character synopsis\./s);
 assert.doesNotMatch(preview(), /Character body|Hidden text/);
+assert.match(field('User Message preview').textContent, /Return three observations/);
 
 const saved = snapshot();
 assert.equal(isReadableProject(saved.novels[0]), true);
@@ -98,21 +117,58 @@ const invalid = structuredClone(saved.novels[0]);
 const invalidPrompt = findNode(invalid.sections.prompts, id);
 invalidPrompt.promptBlocks.push(invalidPrompt.promptBlocks[0]);
 assert.equal(isReadableProject(invalid), false, 'Duplicate block IDs are rejected');
+invalidPrompt.promptBlocks.pop();
+const lengthBlock = invalidPrompt.promptBlocks.find(block => block.label === 'Length');
+lengthBlock.choices.defaults = ['removed-choice'];
+assert.equal(isReadableProject(invalid), false, 'A default must point to a saved choice');
+
+const legacy = [{ id: 'instructions', kind: 'instructions', label: 'Instructions', text: 'Keep this' },
+  { id: 'body', kind: 'text', label: 'Text', text: 'Sample' }];
+assert.ok(validPromptBlocks(legacy));
+assert.deepEqual(composePrompt(legacy, new Map(), new Map()).parts.map(part => [part.role, part.text]), [
+  ['system', 'Keep this'], ['user', 'Sample'],
+]);
 
 await click(button('Use'));
-await change(textarea(), 'Only look at the final paragraph.');
-await click(button('Remove Codex / A character'));
-await click(button('Copy prompt'));
-assert.equal(copied, [
-  'Instructions\nReview this chapter for continuity.',
+const useInputs = field('Prompt inputs');
+const lengthChoices = field('Length choices');
+assert.equal(button('Double', lengthChoices).getAttribute('aria-pressed'), 'true');
+await click(button('Triple', lengthChoices));
+assert.equal(button('Double', lengthChoices).getAttribute('aria-pressed'), 'false');
+assert.match(field('System Message preview').textContent, /roughly three times/);
+await click(button('Clear', lengthChoices));
+assert.equal(button('Copy prompt').disabled, true);
+await change(field('Length custom text'), '450 words');
+assert.equal(button('Triple', lengthChoices).getAttribute('aria-pressed'), 'false');
+await click(button('Sensory detail', field('Instructions choices')));
+await change(field('Instructions custom text'), 'Preserve the point of view.');
+await click([...useInputs.querySelectorAll('summary')].find(summary => summary.textContent.trim() === 'Project context'));
+await change(field('Project context additional text'), 'Only look at the final paragraph.');
+await click(button('Remove Codex / A character', useInputs));
+const expectedSystem = [
+  'Review this chapter for continuity.',
+  'Instructions\nGround the passage in specific details of its setting.\n\nAdd sensory details that the viewpoint character would notice.\n\nBuild tension through setup and delay.\n\nPreserve the point of view.',
+  'Length\n450 words',
+].join('\n\n');
+const expectedUser = [
   'Output format\nReturn three observations.',
   'Project context\nOnly look at the final paragraph.\n\nBinder / A chapter\nFirst & second.\nThird line.',
-].join('\n\n'));
+].join('\n\n');
+await click(button('Copy System Message'));
+assert.equal(copied, expectedSystem);
+await click(button('Copy User Message'));
+assert.equal(copied, expectedUser);
+await click(button('Copy prompt'));
+assert.equal(copied, 'System Message\n' + expectedSystem + '\n\nUser Message\n' + expectedUser);
+await click(button('Reset inputs'));
+assert.equal(button('Double', lengthChoices).getAttribute('aria-pressed'), 'true');
+assert.doesNotMatch(field('System Message preview').textContent, /450 words|Preserve the point of view/);
 assert.deepEqual(snapshot(), saved, 'Use does not change the saved prompt');
 
 await render('reopened');
 assert.doesNotMatch(preview(), /Only look/);
 assert.match(preview(), /Saved character synopsis/);
+assert.match(field('System Message preview').textContent, /roughly twice/);
 await act(async () => actions.updateNode('binder', chapter, { content: '<p>Revised chapter.</p>' }));
 assert.match(preview(), /Revised chapter/);
 await act(async () => actions.deleteNode('codex', character));
@@ -123,7 +179,7 @@ assert.match(field('Prompt tools').textContent, /Unavailable note/);
 dom.history.pushState({}, '', '/demo');
 await render('read-only');
 assert.match(preview(), /Revised chapter/);
-assert.ok(!textarea() && !field('Add prompt block') && !button('Use') && !button('Copy prompt'));
+assert.ok(!textarea() && !field('Add prompt block') && !button('Use') && !button('Copy prompt') && !button('Copy System Message'));
 await act(async () => root.unmount());
 dom.close();
-console.log('Prompt composition, cloud persistence, reuse and read-only preview passed.');
+console.log('Prompt messages, choices and defaults, cloud persistence, reuse and read-only preview passed.');
