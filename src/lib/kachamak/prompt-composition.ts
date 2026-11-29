@@ -68,6 +68,7 @@ export type PromptChoices = {
   defaults: string[];
   multiple: boolean;
   combineWithText: boolean;
+  presentation?: 'select';
 };
 type PromptBlockFields = { id: string; label: string; text: string; message?: PromptRole; showLabel?: false; componentId?: string | null };
 type InputFields = { description?: string; required?: boolean; sourceText?: true; hideInput?: true };
@@ -265,6 +266,7 @@ const limitedText = (value: unknown, limit: number): value is string =>
 
 function validPromptChoices(value: unknown): boolean {
   if (!isRecord(value) || typeof value.multiple !== 'boolean' || typeof value.combineWithText !== 'boolean'
+    || (value.presentation !== undefined && value.presentation !== 'select')
     || !Array.isArray(value.options) || value.options.length > MAX_PROMPT_CHOICES || !Array.isArray(value.defaults)
     || value.defaults.length > (value.multiple ? value.options.length : 1)) return false;
   const ids = new Set<string>();
@@ -400,8 +402,17 @@ export function makeSceneSummaryPrompt(novel: Novel): PromptBlock[] {
   ];
 }
 
-export function makeExpandPrompt(novel: Novel): PromptBlock[] {
+function textReplacementUserBlocks(novel: Novel, label: string = PROMPT_MESSAGES.user): PromptBlock[] {
   const components = [...promptLibrary(novel).components.values()];
+  return [
+    ...includeNovelcrafterComponent(components, 'Personas', 'user'),
+    ...includeNovelcrafterComponent(components, 'Codex', 'user'),
+    ...includeNovelcrafterComponent(components, 'Additional Context', 'user'),
+    { ...message('user', textReplacementMarker), label },
+  ];
+}
+
+export function makeExpandPrompt(novel: Novel): PromptBlock[] {
   const instructions: PromptTextBlock = {
     id: uid(), kind: 'input', label: 'Instructions', text: '', message: 'system', format: 'expand-instructions',
     description: 'How should the selected passage be expanded?',
@@ -423,10 +434,37 @@ export function makeExpandPrompt(novel: Novel): PromptBlock[] {
       'Start a new paragraph when the speaker or location changes, a character enters, or the focus shifts between thought and action.',
       'Treat the text before and after the selection as background. Return only the expanded selection.',
     ].join('\n\n')),
-    ...includeNovelcrafterComponent(components, 'Personas', 'user'),
-    ...includeNovelcrafterComponent(components, 'Codex', 'user'),
-    ...includeNovelcrafterComponent(components, 'Additional Context', 'user'),
-    message('user', textReplacementMarker),
+    ...textReplacementUserBlocks(novel),
+  ];
+}
+
+export function makeRephrasePrompt(novel: Novel): PromptBlock[] {
+  const instructions: PromptTextBlock = {
+    id: uid(), kind: 'input', label: 'Instructions', message: 'system', text: '', required: true,
+    description: 'How should the text be rephrased?', instructionIntroduction: '',
+    choices: {
+      defaults: [], multiple: false, combineWithText: false, presentation: 'select',
+      options: [
+        makePromptOption('Add inner thoughts', 'Add inner thoughts that fit the viewpoint character and the moment.'),
+        makePromptOption('Convert to dialogue', 'Express the selected material as dialogue that fits each speaker.'),
+        makePromptOption('Use active voice', 'Rewrite passive constructions in active voice where the actor is clear.'),
+        makePromptOption('Use different words', 'Vary the wording while preserving the passage’s meaning and voice.'),
+        makePromptOption("Show, don't tell", 'Convey the meaning through concrete action, reactions, and details.'),
+        makePromptOption('First person POV', 'Rewrite the selection in first person from the viewpoint character’s perspective.'),
+        makePromptOption('Third person POV', 'Rewrite the selection in third person and preserve the viewpoint character’s perspective.'),
+        makePromptOption('Past tense', 'Rewrite the selection in past tense.'),
+        makePromptOption('Present tense', 'Rewrite the selection in present tense.'),
+      ],
+    },
+  };
+  return [
+    message('system', 'Rephrase the selected passage as a prose editor. Follow the supplied directions and use {novel.language} spelling and grammar.'),
+    instructions,
+    message('system', [
+      'Preserve the meaning, voice, mannerisms, diction, sentence rhythm, and tense wherever they fit the requested edit. You may remove redundant lines of dialogue.',
+      'Use surrounding prose for context. Return only the rephrased selection.',
+    ].join('\n\n')),
+    ...textReplacementUserBlocks(novel, 'Text to rephrase'),
   ];
 }
 
@@ -674,9 +712,13 @@ export function composePrompt(
   const summary = entries.some(({ block }) =>
     block.kind === 'text' && block.showLabel === false && block.text.trim() === sceneSummaryMarker)
     ? resolveSceneSummary(notes, sceneSummary) : undefined;
-  const replacement = entries.some(({ block }) =>
-    block.kind === 'text' && block.showLabel === false && block.text.trim() === textReplacementMarker)
-    ? resolveTextReplacement(notes, textReplacement) : undefined;
+  const replacementBlock = entries.find(({ block }) =>
+    block.kind === 'text' && block.showLabel === false && block.text.trim() === textReplacementMarker)?.block;
+  const replacementLabel = replacementBlock?.label.trim();
+  const replacement = replacementBlock ? {
+    ...resolveTextReplacement(notes, textReplacement),
+    label: replacementLabel && replacementLabel !== PROMPT_MESSAGES.user ? replacementLabel : 'Text to expand',
+  } : undefined;
   const explicitContext = !!(scene || replacement);
 
   const sourceText = new Map<string, string>();

@@ -6,7 +6,8 @@ import { MAX_PROMPT_TEXT, type PromptTextReplacement } from '@/lib/kachamak/prom
 import { ProjectNotePicker, type NotePickerSource } from './ProjectNotePicker';
 import { promptFieldClass as fieldClass } from './PromptChoices';
 
-export function PromptTextReplacementFields({ value, onChange, binder, binderPath, binderText, hasPersonas, inputRef }: {
+export function PromptTextReplacementFields({ label, value, onChange, binder, binderPath, binderText, hasPersonas, inputRef }: {
+  label: string;
   value: PromptTextReplacement;
   onChange: (patch: PromptTextReplacement) => void;
   binder: NotePickerSource;
@@ -31,10 +32,10 @@ export function PromptTextReplacementFields({ value, onChange, binder, binderPat
   };
 
   return (
-    <section ref={inputRef} tabIndex={-1} aria-label="Text to expand"
+    <section ref={inputRef} tabIndex={-1} aria-label={label}
       className="grid min-w-0 gap-3 rounded-md border border-border bg-background/70 p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-semibold">Text to expand</h3>
+        <h3 className="text-sm font-semibold">{label}</h3>
         <ProjectNotePicker sources={[binder]} excluded={value.noteId ? [value.noteId] : []}
           buttonLabel="Choose text from Binder" buttonText="Binder text" label="Choose text from Binder" searchPath
           onPick={changeSource} />

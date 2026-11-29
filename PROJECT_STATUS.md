@@ -1,3 +1,5 @@
+> **2026-11-29 — Rephrase u Text Replacements.** Obavezno polje Instructions nudi devet izbora ili slobodan unos. User Message počinje prazan i prikazuje označeni odlomak ili dodat kontekst za taj pregled.
+>
 > **2026-11-29 — Expand u Text Replacements.** Preview prihvata označeni odlomak iz Bindera ili nalepljeni tekst. Dužina se računa iz odlomka i korisnička poruka počinje prazna dok se ne doda tekst ili kontekst.
 >
 > **2026-11-29 — Default za Scene Summarizations.** System Message koristi jezik romana i ograničenje od 80 reči po otvaranju. User Message se popunjava izborom scene iz Bindera ili dodavanjem konteksta za taj pregled.
@@ -885,6 +887,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-29 — Rephrase.** Koristi izbor teksta iz Bindera, broj reči i okolni tekst iz sastavljača za Text Replacements. Instructions prima jedan izbor ili slobodan tekst i sklapa se u System Message. Additional Context može samostalno da popuni User Message.
 
 - **2026-11-29 — Expand.** Instructions kombinuje čulne detalje, osećanja, introspekciju i slobodan unos. Length prihvata Double, Triple ili sopstvenu dužinu. User Message povezuje Personas, Codex i Additional Context i odvojeno prikazuje označeni tekst i do 200 reči okolnog teksta sa svake strane.
 

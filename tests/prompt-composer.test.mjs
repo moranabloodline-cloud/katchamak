@@ -753,6 +753,48 @@ await selectNote(expandId);
 await go('Preview');
 assertEmptyExpand();
 
+const rephraseId = await treeMenu('New Rephrase prompt', replacementFolder);
+const rephrase = findNode(current().sections.prompts, rephraseId);
+assert.equal(rephrase.title, 'Rephrase');
+assert.ok(isReadableProject(current()));
+await go('Advanced');
+assert.deepEqual([...field('Input definitions').querySelectorAll('h3')].map(heading => heading.textContent),
+  ['Instructions', 'Additional Context']);
+assert.deepEqual([...field('Included Components').querySelectorAll('li button')].map(item => item.textContent.split(' / ').pop()),
+  ['Personas', 'Codex', 'Additional Context']);
+await go('Preview');
+const rephraseChoices = field('Instructions choices');
+const rephraseText = field('Text to rephrase').querySelector('textarea');
+const customRephrase = field('Instructions custom text');
+assert.ok(rephraseChoices instanceof dom.HTMLSelectElement);
+assert.equal(rephraseChoices.options.length, 10);
+assert.equal(rephraseChoices.value, '');
+assert.match(userPreview(), /No content in this message/);
+assert.equal(button('Copy prompt').disabled, true);
+await change(rephraseText, 'The lantern went dark.');
+assert.match(userPreview(), /<text words="4">\s+The lantern went dark\./);
+assert.equal(button('Copy prompt').disabled, true);
+const showChoice = [...rephraseChoices.options].find(option => option.textContent === "Show, don't tell");
+await change(rephraseChoices, showChoice.value);
+assert.match(systemPreview(), /<instructions>\s+Convey the meaning through concrete action/);
+assert.equal(button('Copy prompt').disabled, false);
+await change(customRephrase, 'Make it more dramatic & keep <subtext>.');
+assert.equal(rephraseChoices.value, '');
+assert.match(systemPreview(), /<instructions>\s+Make it more dramatic &amp; keep &lt;subtext&gt;\./);
+await change(rephraseChoices, showChoice.value);
+assert.equal(customRephrase.value, '');
+await click(button('Reset inputs'));
+assert.match(userPreview(), /No content in this message/);
+assert.equal(button('Copy prompt').disabled, true);
+await chooseContext('Additional Context', 'Codex', 'Harbor lighthouse');
+assert.match(userPreview(), /<codex>.*Harbor lighthouse/s);
+assert.doesNotMatch(userPreview(), /<text words=|<personas>|Lantern &amp; tide/);
+await selectNote(expandId);
+await selectNote(rephraseId);
+await go('Preview');
+assert.match(userPreview(), /No content in this message/);
+assert.equal(field('Instructions choices').value, '');
+
 await selectNote(id);
 
 dom.history.pushState({}, '', '/demo');

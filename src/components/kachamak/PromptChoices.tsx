@@ -12,13 +12,24 @@ export const promptFieldClass = 'w-full min-w-0 rounded-md border border-border 
 
 const optionLabel = (option: PromptOption) => option.label.trim() || 'Untitled choice';
 
-export function PromptChoiceButtons({ label, choices, selected, onSelect, onClear }: {
+export function PromptChoiceControl({ label, choices, selected, onSelect, onClear }: {
   label: string;
   choices: PromptChoices;
   selected: string[];
   onSelect: (id: string) => void;
   onClear: () => void;
 }) {
+  if (choices.presentation === 'select' && !choices.multiple) {
+    return <select className={promptFieldClass} aria-label={label} value={selected[0] ?? ''}
+      onChange={event => {
+        const id = event.currentTarget.value;
+        if (id) onSelect(id);
+        else onClear();
+      }}>
+      <option value="">Select a choice</option>
+      {choices.options.map(option => <option key={option.id} value={option.id}>{optionLabel(option)}</option>)}
+    </select>;
+  }
   return (
     <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1.5">
       {choices.options.map(option => (
@@ -47,7 +58,9 @@ export function PromptChoiceSettings({ block, onChange }: {
 
   return (
     <fieldset className="grid min-w-0 gap-2 rounded-lg border border-border p-2.5">
-      <legend className="px-1 text-xs font-medium text-muted-foreground">Choice buttons</legend>
+      <legend className="px-1 text-xs font-medium text-muted-foreground">
+        {choices.presentation === 'select' && !choices.multiple ? 'Dropdown choices' : 'Choice buttons'}
+      </legend>
       {choices.options.length > 0 && <>
         <label className="flex items-start gap-2 text-xs">
           <input type="checkbox" className="mt-0.5 accent-primary" checked={choices.multiple} onChange={event => {
@@ -65,7 +78,7 @@ export function PromptChoiceSettings({ block, onChange }: {
         </label>
         <div className="grid gap-1 border-y border-border py-2">
           <span className="text-xs text-muted-foreground">Default choices</span>
-          <PromptChoiceButtons label="Default choices" choices={choices} selected={selected}
+          <PromptChoiceControl label="Default choices" choices={choices} selected={selected}
             onSelect={id => onChange({
               choices: { ...choices, defaults: togglePromptChoice(choices, selected, id) },
               ...(choices.combineWithText ? {} : { text: '' }),

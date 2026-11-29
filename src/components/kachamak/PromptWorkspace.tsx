@@ -18,7 +18,7 @@ import {
 import { useKachamak } from '@/lib/kachamak/store';
 import type { NoteNode, Novel, SectionKey } from '@/lib/kachamak/types';
 import { findNode, uid } from '@/lib/kachamak/utils';
-import { PromptChoiceButtons, PromptChoiceSettings, promptFieldClass as fieldClass } from './PromptChoices';
+import { PromptChoiceControl, PromptChoiceSettings, promptFieldClass as fieldClass } from './PromptChoices';
 import { PromptAdvanced, PromptReferenceList } from './PromptAdvanced';
 import { PromptComponentPicker, PromptInstructions } from './PromptInstructions';
 import { PromptSceneBeatFields } from './PromptSceneBeatFields';
@@ -54,6 +54,7 @@ function PromptUseInput({ block, from, input, notes, noteChoices, incomplete, on
   const placeholder = block.kind === 'input' && (
     block.format === 'target-word-count' ? 'e.g. 400 words' :
     block.format === 'expand-instructions' ? 'e.g. Describe the setting.' :
+    choices?.presentation === 'select' ? 'Enter your own instructions.' :
     block.instructionIntroduction !== undefined ? 'e.g. Respond as a developmental editor.' : undefined
   );
   const customField = block.kind === 'input' && block.wordCount ? (
@@ -111,7 +112,7 @@ function PromptUseInput({ block, from, input, notes, noteChoices, incomplete, on
       </div>
       {description}
       {origin}
-      {choices && <PromptChoiceButtons label={label + ' choices'} choices={choices} selected={selected}
+      {choices && <PromptChoiceControl label={label + ' choices'} choices={choices} selected={selected}
         onSelect={id => onChange({
           choiceIds: togglePromptChoice(choices, selected, id),
           ...(choices.combineWithText ? {} : { text: '' }),
@@ -368,7 +369,7 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
           }))} />
       </>}
       {!readOnly && preview.replacement && binderScenes && <PromptTextReplacementFields
-        value={textReplacement} binder={binderScenes} binderPath={preview.replacement.binderPath}
+        label={preview.replacement.label} value={textReplacement} binder={binderScenes} binderPath={preview.replacement.binderPath}
         binderText={preview.replacement.binderText} hasPersonas={preview.replacement.hasPersonas}
         onChange={patch => setTextReplacement(current => ({ ...current, ...patch }))} inputRef={element => {
           if (element) inputElements.current.set('text-replacement', element);
@@ -479,7 +480,7 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
               {!readOnly && preview.summary && <Button type="button" variant="ghost" size="sm"
                 className="justify-start" onClick={() => showInput('scene-summary')}>Scene to summarize</Button>}
               {!readOnly && preview.replacement && <Button type="button" variant="ghost" size="sm"
-                className="justify-start" onClick={() => showInput('text-replacement')}>Text to expand</Button>}
+                className="justify-start" onClick={() => showInput('text-replacement')}>{preview.replacement.label}</Button>}
               {!readOnly && !previewInputs.length && !needsBinderPicker && <p className="text-xs text-muted-foreground">No inputs available for this preview.</p>}
               {readOnly && <p className="text-xs text-muted-foreground">This preview uses the saved values.</p>}
             </div>
