@@ -69,13 +69,13 @@ export function PromptChoiceSettings({ block, onChange }: {
           }} />
           Allow multiple choices
         </label>
-        <label className="flex items-start gap-2 text-xs">
+        {block.format !== 'workshop-feedback' && <label className="flex items-start gap-2 text-xs">
           <input type="checkbox" className="mt-0.5 accent-primary" checked={choices.combineWithText} onChange={event => {
             const combineWithText = event.target.checked;
             save({ combineWithText, defaults: !combineWithText && block.text.trim() ? [] : choices.defaults });
           }} />
           Combine choices with custom text
-        </label>
+        </label>}
         <div className="grid gap-1 border-y border-border py-2">
           <span className="text-xs text-muted-foreground">Default choices</span>
           <PromptChoiceControl label="Default choices" choices={choices} selected={selected}

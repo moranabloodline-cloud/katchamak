@@ -507,6 +507,7 @@ let sceneFolder;
 let sceneToContinue;
 let summaryFolder;
 let replacementFolder;
+let workshopFolder;
 await act(async () => {
   const usedComponents = [instructionsId, personasId, codexId, additionalId]
     .map(componentId => findNode(current().sections.prompts, componentId));
@@ -519,9 +520,21 @@ await act(async () => {
     if (component.title === 'Additional Instructions') promptBlocks[0].text = 'Saved wording from the component.';
     actions.updateNode('prompts', newId, { promptBlocks });
   }
+  const workshopComponents = findNode(current().sections.prompts, reusableFolder).children;
+  const chatContext = actions.addNode('prompts', reusableFolder, 'prompt-component', 'Chat/DefaultContext');
+  actions.updateNode('prompts', chatContext, {
+    promptBlocks: ['Personas', 'Additional Instructions', 'Codex', 'Additional Context']
+      .map(title => makePromptComponentLink(workshopComponents.find(node => node.title === title), 'user')),
+  });
+  const chatInstructions = actions.addNode('prompts', reusableFolder, 'prompt-component', 'Chat/DefaultInstructions');
+  const [chatRules] = findNode(current().sections.prompts, chatInstructions).promptBlocks;
+  actions.updateNode('prompts', chatInstructions, {
+    promptBlocks: [{ ...chatRules, text: 'Respond in Markdown and use {novel.language} spelling and grammar.' }],
+  });
   sceneFolder = actions.addNode('prompts', promptLibraryFolder, 'folder', 'Scene Beat Completions');
   summaryFolder = actions.addNode('prompts', promptLibraryFolder, 'folder', 'Scene Summarizations');
   replacementFolder = actions.addNode('prompts', promptLibraryFolder, 'folder', 'Text Replacements');
+  workshopFolder = actions.addNode('prompts', promptLibraryFolder, 'folder', 'Workshop Chats');
   const actId = actions.addNode('binder', null, 'act', 'Harbor Act');
   const chapterId = actions.addNode('binder', actId, 'chapter', 'Harbor Chapter');
   const sceneBefore = actions.addNode('binder', chapterId, 'scene', 'Before the beat');
@@ -846,6 +859,64 @@ await selectNote(rephraseId);
 await selectNote(shortenId);
 await go('Preview');
 assertEmptyShorten();
+
+const workshopId = await treeMenu('New Developmental Editor prompt', workshopFolder);
+const workshop = findNode(current().sections.prompts, workshopId);
+assert.equal(workshop.title, 'Developmental Editor');
+assert.ok(isReadableProject(current()));
+await go('Advanced');
+assert.deepEqual([...field('Input definitions').querySelectorAll('h3')].map(heading => heading.textContent),
+  ['Genre', 'Feedback', 'Instructions', 'Additional Context']);
+assert.deepEqual([...field('Included Components').querySelectorAll('li button')].map(item => item.textContent.split(' / Prompt Components / ').pop()),
+  ['Chat/DefaultContext', 'Chat/DefaultInstructions']);
+await go('Preview');
+const genreChoices = field('Genre choices');
+const feedbackChoices = field('Feedback choices');
+const workshopMessage = field('Prompt preview').querySelector('textarea[placeholder="What would you like feedback on?"]');
+const assertEmptyWorkshop = () => {
+  assert.match(userPreview(), /No content in this message/);
+  assert.match(systemPreview(), /editor for a novel.*general advice.*Respond in Markdown/s);
+  assert.doesNotMatch(systemPreview(), /<codex>|Saved wording from the component/);
+  assert.equal(button('Copy prompt').disabled, true);
+};
+assertEmptyWorkshop();
+assert.equal(field('Feedback custom text'), null);
+const fantasy = [...genreChoices.options].find(option => option.textContent === 'Fantasy');
+await change(genreChoices, fantasy.value);
+assert.match(systemPreview(), /specializing in “Fantasy”/);
+await change(field('Genre custom text'), 'Gothic mystery');
+assert.equal(genreChoices.value, '');
+assert.match(systemPreview(), /specializing in “Gothic mystery”/);
+for (const [focus, advice] of Object.entries({
+  Pacing: /tension stalls/,
+  Dialogue: /speaker’s voice/,
+  Characterization: /goals, motivations/,
+  Structural: /spacing of turning points/,
+  Developmental: /central conflict/,
+})) {
+  await click(button(focus, feedbackChoices));
+  assert.ok(systemPreview().includes('asking for “' + focus + '”'));
+  assert.match(systemPreview(), advice);
+}
+await change(field('Instructions value for this use'), 'Lead with the most consequential revision.');
+assert.match(systemPreview(), /<instructions>\s+Lead with the most consequential revision/);
+assert.match(userPreview(), /No content in this message/);
+await change(workshopMessage, 'Where does the second act lose momentum?\nKeep {novel.language} as a literal.');
+assert.match(userPreview(), /Where does the second act lose momentum\?\s+Keep \{novel\.language\} as a literal\./);
+assert.doesNotMatch(userPreview(), /<codex>|Lead with the most consequential revision/);
+await click(button('Reset inputs'));
+assertEmptyWorkshop();
+await chooseContext('Additional Context', 'Codex', 'Harbor lighthouse');
+assert.match(userPreview(), /<codex>.*Harbor lighthouse/s);
+assert.equal(userPreview().match(/<codex>/g).length, 1);
+assert.doesNotMatch(userPreview(), /Where does the second act|Lantern &amp; tide/);
+assert.doesNotMatch(systemPreview(), /<codex>|Harbor lighthouse/);
+await change(workshopMessage, 'Does the lighthouse clarify the setting?');
+assert.match(userPreview(), /Harbor lighthouse.*Does the lighthouse clarify the setting/s);
+await selectNote(shortenId);
+await selectNote(workshopId);
+await go('Preview');
+assertEmptyWorkshop();
 
 await selectNote(id);
 

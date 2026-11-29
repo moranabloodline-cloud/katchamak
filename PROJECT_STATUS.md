@@ -1,3 +1,5 @@
+> **2026-11-29 — Developmental Editor u Workshop Chats.** Genre prihvata izbor ili sopstveni žanr. Feedback bira jednu od pet vrsta uredničkih beleški. User Message počinje prazan i prima poruku ili izabrani kontekst za trenutni pregled.
+>
 > **2026-11-29 — Shorten u Text Replacements.** Length traži Half, Quarter, Single paragraph ili sopstvenu dužinu. Half i Quarter računaju zaokruženu gornju granicu iz označenog odlomka. User Message počinje prazan i popunjava se odlomkom ili dodatim kontekstom.
 >
 > **2026-11-29 — Rephrase u Text Replacements.** Obavezno polje Instructions nudi devet izbora ili slobodan unos. User Message počinje prazan i prikazuje označeni odlomak ili dodat kontekst za taj pregled.
@@ -889,6 +891,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-29 — Developmental Editor.** Prompt koristi Chat/DefaultContext i Chat/DefaultInstructions. Žanr, urednički fokus i opciona uputstva sklapaju se u System Message. Poruka i izabrani izvori sklapaju se u User Message.
 
 - **2026-11-29 — Shorten.** Preview povezuje Additional Instructions u sistemskoj poruci i Personas po izboru. Dodatni kontekst važi za trenutni pregled. Broj reči za Half i Quarter uzima se samo iz odlomka.
 

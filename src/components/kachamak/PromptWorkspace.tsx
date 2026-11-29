@@ -55,6 +55,7 @@ function PromptUseInput({ block, from, input, notes, noteChoices, incomplete, on
     block.format === 'target-word-count' ? 'e.g. 400 words' :
     block.format === 'shorten-length' ? 'e.g. 100 words' :
     block.format === 'expand-instructions' ? 'e.g. Describe the setting.' :
+    block.format === 'workshop-genre' ? 'Enter your genre.' :
     choices?.presentation === 'select' ? 'Enter your own instructions.' :
     block.instructionIntroduction !== undefined ? 'e.g. Respond as a developmental editor.' : undefined
   );
@@ -119,7 +120,7 @@ function PromptUseInput({ block, from, input, notes, noteChoices, incomplete, on
           ...(choices.combineWithText ? {} : { text: '' }),
         })}
         onClear={() => onChange({ text: '', choiceIds: [] })} />}
-      {customField}
+      {block.format !== 'workshop-feedback' && customField}
     </div>
   );
 }
@@ -139,6 +140,7 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
   const [sceneBeat, setSceneBeat] = useState<PromptSceneBeat>({});
   const [sceneSummary, setSceneSummary] = useState<PromptSceneSummary>({});
   const [textReplacement, setTextReplacement] = useState<PromptTextReplacement>({});
+  const [workshopMessage, setWorkshopMessage] = useState('');
   const inputElements = useRef(new Map<string, HTMLElement>());
   const readOnly = isDemoWorkspace();
   const component = node.promptComponent === true;
@@ -163,10 +165,10 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
   const library = useMemo(() => promptLibrary(novel), [novel]);
   const preview = useMemo(() => composePrompt(blocks, notes, inputs, {
     components: library.components, rootComponent: component ? node.id : undefined,
-    projectLanguage: novel.language, projectSeries: novel.series, sceneBeat, sceneSummary, textReplacement,
-  }), [blocks, notes, inputs, library, component, node.id, novel.language, novel.series, sceneBeat, sceneSummary, textReplacement]);
-  const explicitPreviewInputs = !!(preview.scene || preview.replacement);
-  const needsBinderPicker = explicitPreviewInputs || preview.summary !== undefined;
+    projectLanguage: novel.language, projectSeries: novel.series, sceneBeat, sceneSummary, textReplacement, workshopMessage,
+  }), [blocks, notes, inputs, library, component, node.id, novel.language, novel.series, sceneBeat, sceneSummary, textReplacement, workshopMessage]);
+  const explicitPreviewInputs = !!(preview.scene || preview.replacement || preview.workshop);
+  const needsBinderPicker = !!(preview.scene || preview.replacement || preview.summary);
   const binderScenes = useMemo(() => needsBinderPicker
     ? notePickerSource('Binder', novel.sections.binder, id => isPromptScene(notes.get(id))) : undefined,
   [needsBinderPicker, novel.sections.binder, notes]);
@@ -312,12 +314,13 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">Inputs for this use</h2>
             {(inputs.size > 0 || Object.keys(sceneBeat).length > 0 || Object.keys(sceneSummary).length > 0 ||
-              Object.keys(textReplacement).length > 0) &&
+              Object.keys(textReplacement).length > 0 || workshopMessage !== '') &&
               <Button size="sm" type="button" variant="ghost" onClick={() => {
                 setInputs(new Map());
                 setSceneBeat({});
                 setSceneSummary({});
                 setTextReplacement({});
+                setWorkshopMessage('');
               }}>Reset inputs</Button>}
           </div>
           <div className="grid min-w-0 gap-3 @[580px]:grid-cols-2">
@@ -384,6 +387,15 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
           if (element) inputElements.current.set('text-replacement', element);
           else inputElements.current.delete('text-replacement');
         }} />}
+      {!readOnly && preview.workshop && <label className="grid min-w-0 gap-2 rounded-md border border-border bg-background/70 p-3">
+        <span className="text-sm font-semibold">Message</span>
+        <textarea className={fieldClass + ' min-h-24 resize-y'} placeholder="What would you like feedback on?"
+          maxLength={MAX_PROMPT_TEXT} value={workshopMessage} onChange={event => setWorkshopMessage(event.target.value)}
+          ref={element => {
+            if (element) inputElements.current.set('workshop-message', element);
+            else inputElements.current.delete('workshop-message');
+          }} />
+      </label>}
       {preview.sourceWords > 0 && <p className="text-xs text-muted-foreground">Source passage · {preview.sourceWords.toLocaleString('en-US')} words</p>}
       {blocked && <ul role="alert" className="grid gap-1 rounded-md border border-destructive/40 p-2.5 text-xs text-destructive">
         {preview.issues.map(issue => <li key={issue}>{issue}</li>)}
@@ -490,7 +502,9 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
                 className="justify-start" onClick={() => showInput('scene-summary')}>Scene to summarize</Button>}
               {!readOnly && preview.replacement && <Button type="button" variant="ghost" size="sm"
                 className="justify-start" onClick={() => showInput('text-replacement')}>{preview.replacement.label}</Button>}
-              {!readOnly && !previewInputs.length && !needsBinderPicker && <p className="text-xs text-muted-foreground">No inputs available for this preview.</p>}
+              {!readOnly && preview.workshop && <Button type="button" variant="ghost" size="sm"
+                className="justify-start" onClick={() => showInput('workshop-message')}>Message</Button>}
+              {!readOnly && !previewInputs.length && !needsBinderPicker && !preview.workshop && <p className="text-xs text-muted-foreground">No inputs available for this preview.</p>}
               {readOnly && <p className="text-xs text-muted-foreground">This preview uses the saved values.</p>}
             </div>
           ) : <>
@@ -579,7 +593,8 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
               </>}
               {advanced && active.kind === 'context' && <ContextSettings block={active}
                 onChange={patch => updateBlock(active.id, block => block.kind === 'context' ? { ...block, context: { ...block.context, ...patch } } : block)} />}
-              {advanced && (active.kind !== 'context' || active.context?.customText !== false) && <label className="grid gap-1">
+              {advanced && (active.kind !== 'context' || active.context?.customText !== false) &&
+                (active.kind !== 'input' || active.format !== 'workshop-feedback') && <label className="grid gap-1">
                 <span className="text-xs font-medium text-muted-foreground">{active.kind === 'context' ? 'Additional text' : 'Default text'}</span>
                 <textarea className={fieldClass + ' min-h-24 resize-y'} maxLength={MAX_PROMPT_TEXT}
                   value={active.text} onChange={event => {

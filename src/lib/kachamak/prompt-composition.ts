@@ -1,5 +1,6 @@
 import { TABS, type NoteNode, type Novel, type SectionKey } from './types';
 import { stripHtml, uid } from './utils';
+import { houseGenres } from './house-genres';
 
 export const PROMPT_BLOCKS = {
   instructions: 'Instructions',
@@ -76,7 +77,7 @@ type PromptBlockFields = { id: string; label: string; text: string; message?: Pr
 type InputFields = { description?: string; required?: boolean; sourceText?: true; hideInput?: true };
 export type PromptTextBlock = PromptBlockFields & InputFields & {
   kind: 'input'; choices?: PromptChoices; instructionIntroduction?: string; wordCount?: true | 'summary-limit';
-  format?: 'expand-instructions' | 'target-word-count' | 'shorten-length';
+  format?: 'expand-instructions' | 'target-word-count' | 'shorten-length' | 'workshop-genre' | 'workshop-feedback';
 };
 export type PromptContextBlock = PromptBlockFields & InputFields & {
   kind: 'context'; sources: PromptSource[]; context?: PromptContextSettings;
@@ -114,6 +115,7 @@ export type PromptTextReplacement = {
 const sceneSummaryMarker = '{scene.summary}';
 const textReplacementMarker = '{text.replacement}';
 const replacementContextMarker = '{text.replacement.context}';
+const workshopMessageMarker = '{chat.message}';
 export const promptPreviewContext: PromptContextBlock = {
   id: 'preview-context', kind: 'context', label: 'Additional Context', text: '', sources: [],
   context: { allowed: DEFAULT_CONTEXT_TYPES, buttonLabel: 'Context', deduplicate: true },
@@ -316,7 +318,8 @@ export function validPromptBlocks(value: unknown): boolean {
         (block.kind !== 'input' || !limitedText(block.instructionIntroduction, MAX_PROMPT_DESCRIPTION)))
       || (block.wordCount !== undefined && (block.kind !== 'input' || (block.wordCount !== true && block.wordCount !== 'summary-limit')))
       || (block.format !== undefined && (block.kind !== 'input' ||
-        (block.format !== 'expand-instructions' && block.format !== 'target-word-count' && block.format !== 'shorten-length')))
+        (block.format !== 'expand-instructions' && block.format !== 'target-word-count' && block.format !== 'shorten-length' &&
+          block.format !== 'workshop-genre' && block.format !== 'workshop-feedback')))
       || (block.context !== undefined && (block.kind !== 'context' || !validContextSettings(block.context)))
       || (block.choices !== undefined && (block.kind !== 'input' || !validPromptChoices(block.choices)))) return false;
     ids.add(block.id);
@@ -497,6 +500,48 @@ export function makeShortenPrompt(novel: Novel): PromptBlock[] {
     ...includeNovelcrafterComponent(components, 'Personas', 'user'),
     message('user', replacementContextMarker),
     { ...message('user', textReplacementMarker), label: 'Text to shorten' },
+  ];
+}
+
+export function makeDevelopmentalEditorPrompt(novel: Novel): PromptBlock[] {
+  const components = [...promptLibrary(novel).components.values()];
+  const chatContext = includeNovelcrafterComponent(components, 'Chat/DefaultContext', 'system');
+  const chatInstructions = includeNovelcrafterComponent(components, 'Chat/DefaultInstructions', 'system');
+  const genre: PromptTextBlock = {
+    id: uid(), kind: 'input', label: 'Genre', message: 'system', text: '', required: true,
+    format: 'workshop-genre', description: 'Which genre should guide the editorial feedback?',
+    choices: {
+      defaults: [], multiple: false, combineWithText: false, presentation: 'select',
+      options: houseGenres.slice(0, MAX_PROMPT_CHOICES).map(name => makePromptOption(name)),
+    },
+  };
+  const feedback: PromptTextBlock = {
+    id: uid(), kind: 'input', label: 'Feedback', message: 'system', text: '',
+    format: 'workshop-feedback', description: 'What kind of feedback would you like?',
+    choices: {
+      defaults: [], multiple: false, combineWithText: false,
+      options: [
+        makePromptOption('Pacing', 'Find stretches where tension stalls or important beats pass too quickly. Check the alternation of action and reflection, then recommend where to compress, expand, or move a beat.'),
+        makePromptOption('Dialogue', 'Check each speaker’s voice, intent, and subtext. Flag repeated information, unclear speakers, and exposition that sounds unnatural. Show how a specific exchange could better serve the scene.'),
+        makePromptOption('Characterization', 'Trace the characters’ goals, motivations, and choices. Check whether their decisions follow from what they know and whether consequences develop their arcs. Point out places where voice or agency needs to be clearer.'),
+        makePromptOption('Structural', [
+          'Check how scene order, transitions, and the spacing of turning points affect momentum. Consider how action and reflection fit the genre and where a passage can be tightened.',
+          'For each scene under review, identify its purpose and what changes by the end. Check how that change advances the plot or develops a character.',
+        ].join('\n\n')),
+        makePromptOption('Developmental', [
+          'Evaluate the premise, its central conflict, and the dramatic question. Check whether the story develops its core idea consistently and expresses the theme through actions and decisions.',
+          'Trace the setup, complications, and resolution. Assess whether the stakes escalate, the subplots connect to the main arc, and the climax resolves the central conflict. Ask a focused question when the supplied material leaves a consequential gap.',
+        ].join('\n\n')),
+      ],
+    },
+  };
+  return [
+    genre,
+    feedback,
+    message('system', 'Read the supplied material before commenting. Ground the feedback in specific moments and explain how each issue affects the reader. Prioritize the revisions with the largest effect and suggest practical ways to make them.'),
+    ...(chatContext.length ? chatContext : [makePromptBlock('additional-instructions'), makePromptBlock('additional-context')]),
+    ...(chatInstructions.length ? chatInstructions : [message('system', 'Respond in Markdown and follow {novel.language} spelling and grammar.')]),
+    message('user', workshopMessageMarker),
   ];
 }
 
@@ -692,7 +737,7 @@ export function composePrompt(
   blocks: readonly PromptBlock[],
   notes: ReadonlyMap<string, ContextNote>,
   inputs: ReadonlyMap<string, PromptInput>,
-  { components, rootComponent, projectLanguage, projectSeries, sceneBeat, sceneSummary, textReplacement }: {
+  { components, rootComponent, projectLanguage, projectSeries, sceneBeat, sceneSummary, textReplacement, workshopMessage }: {
     components?: ReadonlyMap<string, PromptLibraryEntry>;
     rootComponent?: string;
     projectLanguage?: string;
@@ -700,11 +745,14 @@ export function composePrompt(
     sceneBeat?: PromptSceneBeat;
     sceneSummary?: PromptSceneSummary;
     textReplacement?: PromptTextReplacement;
+    workshopMessage?: string;
   } = {},
 ) {
   const included = new Map<string, PromptLibraryEntry>();
   const definitions = new Map<string, ResolvedPromptInput>();
-  const entries: { id: string; block: PromptBlock; role: PromptRole; inputKey: string }[] = [];
+  const entries: { id: string; block: PromptBlock; role: PromptRole; inputKey: string; from?: PromptLibraryEntry }[] = [];
+  const workshop = blocks.some(block =>
+    block.kind === 'text' && block.showLabel === false && block.text.trim() === workshopMessageMarker);
   const issues = new Set<string>();
   const visiting = new Set<string>(rootComponent ? [rootComponent] : []);
   let visitedBlocks = 0;
@@ -725,7 +773,7 @@ export function composePrompt(
         } else if (visiting.size >= MAX_COMPONENT_DEPTH) {
           issues.add('Component nesting limit · ' + component.node.title);
         } else {
-          included.set(component.node.id, component);
+          if (!workshop || !from) included.set(component.node.id, component);
           visiting.add(component.node.id);
           collect(component.node.promptBlocks ?? [], id + '/', component, destination);
           visiting.delete(component.node.id);
@@ -734,7 +782,7 @@ export function composePrompt(
       }
       const inputKey = from ? JSON.stringify([from.node.id, block.id]) : block.id;
       if (isPromptInput(block) && !definitions.has(inputKey)) definitions.set(inputKey, { key: inputKey, block, from });
-      entries.push({ id, block, role: destination, inputKey });
+      entries.push({ id, block, role: destination, inputKey, from });
     }
   }
   collect(blocks, '', undefined, rootComponent ? 'user' : undefined);
@@ -753,7 +801,7 @@ export function composePrompt(
     hasContextInput: entries.some(({ block }) =>
       block.kind === 'text' && block.showLabel === false && block.text.trim() === replacementContextMarker),
   } : undefined;
-  const explicitContext = !!(scene || replacement);
+  const explicitContext = !!(scene || replacement || workshop);
 
   const sourceText = new Map<string, string>();
   const noteTexts = new Map<string, string>();
@@ -767,7 +815,7 @@ export function composePrompt(
   const chosenCodex: Record<PromptRole, ReturnType<typeof resolveReference>[]> = { system: [], user: [], assistant: [] };
   let codexReferences: ReturnType<typeof resolveReference>[] | undefined;
   const withInputs = entries.map(entry => {
-    const { inputKey, role } = entry;
+    const { inputKey, from } = entry;
     const marker = entry.block.kind === 'text' && entry.block.showLabel === false ? entry.block.text.trim() : '';
     const summarySource = marker === sceneSummaryMarker;
     const replacementContext = marker === replacementContextMarker;
@@ -776,6 +824,8 @@ export function composePrompt(
       ? promptInputForUse(block.hideInput ? undefined : inputs.get(inputKey), explicitContext)
       : undefined;
     const glossary = marker === '{codex.context}';
+    // Selected material belongs with the chat message. Linked editorial rules stay in the system message.
+    const role = workshop && from && (glossary || block.kind === 'context') ? 'user' : entry.role;
     let references: ReturnType<typeof resolveReference>[] = [];
     if (glossary) {
       block = { ...block, kind: 'context', text: '', sources: [], context: {
@@ -804,10 +854,12 @@ export function composePrompt(
         }
       }
     }
-    return { ...entry, block, input, references, glossary, summarySource };
+    return { ...entry, block, input, references, glossary, summarySource, role };
   });
   const drafts = withInputs.map(({ id, block, role, inputKey, input, references, glossary, summarySource }) => {
-    const text = block.kind === 'context' && block.context?.customText === false ? '' : (input?.text ?? block.text).trim();
+    const choicesOnly = block.kind === 'input' && block.format === 'workshop-feedback';
+    const text = choicesOnly || (block.kind === 'context' && block.context?.customText === false)
+      ? '' : (input?.text ?? block.text).trim();
     const rawText = block.kind === 'text' && block.showLabel === false;
     const contextTemplate = rawText ? text.match(/^\{(personas|series\.context)\}(?:[ \t]*\r?\n([\s\S]*))?$/) : null;
     const contextType = contextTemplate?.[1];
@@ -882,6 +934,8 @@ export function composePrompt(
       content.push(scene.instructions);
     } else if (replacementSource && replacement) {
       content.push(replacement.message);
+    } else if (rawText && workshop && text === workshopMessageMarker) {
+      content.push(workshopMessage?.trim() ?? '');
     } else {
       content.push(rawText
         ? text.replace(/\{(?:novel\.language|scene\.tense)\}/g, marker => marker === '{novel.language}'
@@ -914,7 +968,20 @@ export function composePrompt(
       if (!satisfied && isPromptInput(block) && block.required && !missing.some(item => item.id === inputKey)) {
         missing.push({ id: inputKey, label: promptBlockLabel(block) });
       }
-      return [];
+      if (format !== 'workshop-genre' && format !== 'workshop-feedback') return [];
+    }
+    if (format === 'workshop-genre') {
+      const introduction = text ? 'You are a developmental editor specializing in “' + text + '”.' :
+        'You are a developmental editor for a novel.';
+      return [{ id, label: '', role, text: introduction, structured: false }];
+    }
+    if (format === 'workshop-feedback') {
+      const focus = selected.map(option => option.label.trim()).filter(Boolean).join(', ') || 'general advice';
+      const advice = text || 'Identify the strongest story elements and the most important opportunities for revision.';
+      return [{
+        id, label: '', role, structured: true,
+        text: 'The author is asking for “' + focus + '”.\n\n' + promptXmlBlock('generalAdvice', escapePromptXml(advice)),
+      }];
     }
     if (format === 'target-word-count') {
       const count = readPromptWordCount(text);
@@ -940,5 +1007,5 @@ export function composePrompt(
   });
   const inputDefinitions = [...definitions.values()].sort((a, b) =>
     Number(b.block.kind === 'input' && !!b.block.wordCount) - Number(a.block.kind === 'input' && !!a.block.wordCount));
-  return { parts, missing, inputDefinitions, included: [...included.values()], issues: [...issues], sourceWords, scene, summary, replacement };
+  return { parts, missing, inputDefinitions, included: [...included.values()], issues: [...issues], sourceWords, scene, summary, replacement, workshop };
 }
