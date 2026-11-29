@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import {
   MAX_PROMPT_CHOICES, MAX_PROMPT_CHOICE_TEXT, MAX_PROMPT_LABEL,
   makePromptOption, promptWordMultiplier, selectedPromptChoices, togglePromptChoice,
-  type PromptChoices, type PromptOption, type PromptTextBlock,
+  type PromptChoices, type PromptOption, type PromptTextBlock, type PromptWordMultiplier,
 } from '@/lib/kachamak/prompt-composition';
 
 export const promptFieldClass = 'w-full min-w-0 rounded-md border border-border bg-background px-2.5 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -104,8 +104,10 @@ export function PromptChoiceSettings({ block, onChange }: {
             <label className="grid gap-1">
               <span className="text-xs text-muted-foreground">Target from source length</span>
               <select className={promptFieldClass} value={promptWordMultiplier(option)}
-                onChange={event => updateOption(option.id, { wordMultiplier: Number(event.target.value) as 0 | 2 | 3 })}>
+                onChange={event => updateOption(option.id, { wordMultiplier: Number(event.target.value) as PromptWordMultiplier })}>
                 <option value={0}>No word target</option>
+                <option value={0.25}>¼ source words</option>
+                <option value={0.5}>½ source words</option>
                 <option value={2}>2× source words</option>
                 <option value={3}>3× source words</option>
               </select>

@@ -1,3 +1,5 @@
+> **2026-11-29 — Shorten u Text Replacements.** Length traži Half, Quarter, Single paragraph ili sopstvenu dužinu. Half i Quarter računaju zaokruženu gornju granicu iz označenog odlomka. User Message počinje prazan i popunjava se odlomkom ili dodatim kontekstom.
+>
 > **2026-11-29 — Rephrase u Text Replacements.** Obavezno polje Instructions nudi devet izbora ili slobodan unos. User Message počinje prazan i prikazuje označeni odlomak ili dodat kontekst za taj pregled.
 >
 > **2026-11-29 — Expand u Text Replacements.** Preview prihvata označeni odlomak iz Bindera ili nalepljeni tekst. Dužina se računa iz odlomka i korisnička poruka počinje prazna dok se ne doda tekst ili kontekst.
@@ -887,6 +889,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-29 — Shorten.** Preview povezuje Additional Instructions u sistemskoj poruci i Personas po izboru. Dodatni kontekst važi za trenutni pregled. Broj reči za Half i Quarter uzima se samo iz odlomka.
 
 - **2026-11-29 — Rephrase.** Koristi izbor teksta iz Bindera, broj reči i okolni tekst iz sastavljača za Text Replacements. Instructions prima jedan izbor ili slobodan tekst i sklapa se u System Message. Additional Context može samostalno da popuni User Message.
 

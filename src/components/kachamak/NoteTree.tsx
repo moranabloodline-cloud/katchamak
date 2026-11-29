@@ -404,6 +404,7 @@ function TreeRow({ node, section, depth, novelTitle, dnd, revealed, onDismissRev
                 {node.title === 'Text Replacements' && <>
                   <DropdownMenuItem onSelect={() => addNode(section, node.id, "expand-prompt")}>New Expand prompt</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => addNode(section, node.id, "rephrase-prompt")}>New Rephrase prompt</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => addNode(section, node.id, "shorten-prompt")}>New Shorten prompt</DropdownMenuItem>
                 </>}
                 <DropdownMenuItem onSelect={() => addNode(section, node.id, "prompt-component")}>New prompt component</DropdownMenuItem>
               </>}

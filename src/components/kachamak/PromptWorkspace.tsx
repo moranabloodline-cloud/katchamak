@@ -10,7 +10,7 @@ import { openProjectNote } from '@/lib/kachamak/note-navigation';
 import {
   canIncludeComponent, composePrompt, groupPromptMessages, isPromptComponentLink, isPromptInput, isPromptScene,
   makePromptBlock, makePromptComponentLink, promptBlockLabel, promptBlockRole, promptContextNotes, promptLibrary,
-  promptComponentReference, promptContextSelection, promptInputForUse, readPromptComponentReference, readPromptWordCount, sceneSummaryContext, selectedPromptChoices, togglePromptChoice,
+  promptComponentReference, promptContextSelection, promptInputForUse, promptPreviewContext, readPromptComponentReference, readPromptWordCount, selectedPromptChoices, togglePromptChoice,
   MAX_PROMPT_BLOCKS, MAX_PROMPT_DESCRIPTION, MAX_PROMPT_LABEL, MAX_PROMPT_TEXT,
   PROMPT_BLOCK_MENU, PROMPT_BLOCKS, PROMPT_MESSAGES,
   type PromptBlock, type PromptInput, type PromptLibraryEntry, type PromptRole, type PromptSceneBeat, type PromptSceneSummary, type PromptTextReplacement,
@@ -53,6 +53,7 @@ function PromptUseInput({ block, from, input, notes, noteChoices, incomplete, on
   const origin = from && <p className="break-words text-xs text-muted-foreground">From {from.node.title}</p>;
   const placeholder = block.kind === 'input' && (
     block.format === 'target-word-count' ? 'e.g. 400 words' :
+    block.format === 'shorten-length' ? 'e.g. 100 words' :
     block.format === 'expand-instructions' ? 'e.g. Describe the setting.' :
     choices?.presentation === 'select' ? 'Enter your own instructions.' :
     block.instructionIntroduction !== undefined ? 'e.g. Respond as a developmental editor.' : undefined
@@ -363,11 +364,19 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
             Include saved Personas
           </label>}
         </section>
-        <PromptUseInput block={sceneSummaryContext} input={sceneSummary} notes={notes} noteChoices={noteChoices} incomplete={false}
+        <PromptUseInput block={promptPreviewContext} input={sceneSummary} notes={notes} noteChoices={noteChoices} incomplete={false}
           onChange={changeSceneSummary} onChangeSources={change => setSceneSummary(current => ({
             ...current, sources: change(current.sources ?? []),
           }))} />
       </>}
+      {!readOnly && preview.replacement?.hasContextInput && <PromptUseInput
+        block={promptPreviewContext} input={textReplacement.context} notes={notes} noteChoices={noteChoices} incomplete={false}
+        onChange={patch => setTextReplacement(current => ({
+          ...current, context: { ...current.context, ...patch },
+        }))}
+        onChangeSources={change => setTextReplacement(current => ({
+          ...current, context: { ...current.context, sources: change(current.context?.sources ?? []) },
+        }))} />}
       {!readOnly && preview.replacement && binderScenes && <PromptTextReplacementFields
         label={preview.replacement.label} value={textReplacement} binder={binderScenes} binderPath={preview.replacement.binderPath}
         binderText={preview.replacement.binderText} hasPersonas={preview.replacement.hasPersonas}

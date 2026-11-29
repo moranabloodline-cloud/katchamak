@@ -795,6 +795,58 @@ await go('Preview');
 assert.match(userPreview(), /No content in this message/);
 assert.equal(field('Instructions choices').value, '');
 
+const shortenId = await treeMenu('New Shorten prompt', replacementFolder);
+const shorten = findNode(current().sections.prompts, shortenId);
+assert.equal(shorten.title, 'Shorten');
+assert.ok(isReadableProject(current()));
+await go('Advanced');
+assert.deepEqual([...field('Input definitions').querySelectorAll('h3')].map(heading => heading.textContent),
+  ['Length', 'Instructions']);
+assert.deepEqual([...field('Included Components').querySelectorAll('li button')].map(item => item.textContent.split(' / ').pop()),
+  ['Additional Instructions', 'Personas']);
+await go('Preview');
+const shortenLengths = field('Length choices');
+const shortenText = field('Text to shorten').querySelector('textarea');
+const assertEmptyShorten = () => {
+  assert.match(userPreview(), /No content in this message/);
+  assert.doesNotMatch(systemPreview(), /Keep the result within|Saved wording from the component/);
+  assert.equal(button('Copy prompt').disabled, true);
+};
+assertEmptyShorten();
+await click(button('Half', shortenLengths));
+assert.match(systemPreview(), /half its original length/);
+assert.doesNotMatch(systemPreview(), /within 0 words/);
+assert.match(userPreview(), /No content in this message/);
+await change(shortenText, 'Then the old lantern went completely dark.');
+assert.match(userPreview(), /<text words="7">/);
+assert.match(systemPreview(), /Keep the result within 4 words/);
+await click(button('Quarter', shortenLengths));
+assert.match(systemPreview(), /Keep the result within 2 words/);
+await click(button('Single paragraph', shortenLengths));
+assert.match(systemPreview(), /as one coherent paragraph/);
+assert.doesNotMatch(systemPreview(), /Keep the result within/);
+await change(field('Length custom text'), '100');
+assert.match(systemPreview(), /<instructions>\s+Keep the result within 100 words\./);
+assert.doesNotMatch(systemPreview(), /one coherent paragraph/);
+await change(field('Instructions value for this use'), 'Keep the opening image.');
+assert.match(systemPreview(), /<instructions>\s+Keep the opening image/);
+assert.doesNotMatch(userPreview(), /Keep the opening image|<personas>|<codex>/);
+await click(button('Reset inputs'));
+assertEmptyShorten();
+await click(button('Add context to Additional Context', field('Prompt preview')));
+await click(button('Codex', contextPicker()));
+await click(button('Harbor lighthouse', contextPicker()));
+assert.match(userPreview(), /<codex>.*Harbor lighthouse/s);
+assert.doesNotMatch(userPreview(), /<text words=|<personas>|Lantern &amp; tide/);
+await click(button('Quarter', shortenLengths));
+assert.doesNotMatch(systemPreview(), /Keep the result within/);
+await change(shortenText, 'Then the old lantern went completely dark.');
+assert.match(systemPreview(), /Keep the result within 2 words/);
+await selectNote(rephraseId);
+await selectNote(shortenId);
+await go('Preview');
+assertEmptyShorten();
+
 await selectNote(id);
 
 dom.history.pushState({}, '', '/demo');
