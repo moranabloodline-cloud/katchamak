@@ -1207,7 +1207,7 @@ export const useKachamak = create<KachamakState>()(
     },get),
     {
       name: STORAGE_KEY,
-      version: 77,
+      version: 78,
       storage: createSessionStorage<KachamakState>(),
       /* v0 → v1: original-style statuses, free-text labels instead of label ids
          v2 → v3: every note gets its icon + colour (like the original app —
@@ -1220,6 +1220,7 @@ export const useKachamak = create<KachamakState>()(
          (no data migration; older stores simply lack the field) */
       migrate: (persisted, version) => {
         const s = persisted as KachamakState;
+        if (version < 78) { /* Conditional instruction formatting is optional. */ }
         if (version < 77) { /* Advanced prompt inputs and context scopes are optional. */ }
         if (version < 76) { /* Component references and source length settings are optional. */ }
         if (version < 75) { /* Existing prompt blocks resolve their message from their kind. Choice settings are optional. */ }

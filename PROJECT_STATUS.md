@@ -1,3 +1,5 @@
+> **2026-11-29 — Additional Instructions.** Jedno neobavezno polje Instructions dodaje uvod i blok `<instructions>` kad je unet tekst.
+>
 > **2026-11-29 — Additional Context.** Komponenta ima više izvora iz Bindera i Codexa, podrazumevani kontekst, uslovni uvod i izostavljanje beležaka već uključenih u istu poruku. Clone component, Copy include reference i Usages koriste sačuvane veze u projektu.
 >
 > **2026-11-29 — Binder i Codex kontekst za Prompts.** Tools koristi isti birač kao Codex u Details, sa odvojenim prikazom Bindera i Codexa. Izabrani odlomci i beleške imaju strukturisane oznake u pregledu i kopiranoj poruci.
@@ -869,6 +871,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-29 — Additional Instructions.** Podešavanje unosa čuva podrazumevanu vrednost i uvod. Preview i kopiranje koriste isti strukturisani tekst. Prazan unos izostavlja ceo blok.
 
 - **2026-11-29 — Podešavanja komponente Additional Context.** Advanced podešava obaveznost, prikaz, više izbora, dozvoljene tipove, vidljivi naziv dugmeta i podrazumevane izvore. Binder bira pojedinačne beleške, grane i ceo rukopis. Codex koristi postojeće grupe. Uvod se sklapa samo kad ima dodatnog sadržaja. Komponenta ima zaseban prikaz Usages, klon i referencu koja se lepljenjem u Instructions umeće na poziciju kursora.
 

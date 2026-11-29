@@ -18,6 +18,7 @@ export const PROMPT_BLOCK_MENU = {
   'preset-length': 'Length choices',
   'source-passage': 'Source passage',
   'additional-context': 'Additional Context',
+  'additional-instructions': 'Additional Instructions',
 } as const;
 
 export const PROMPT_SOURCE_FIELDS = {
@@ -69,7 +70,9 @@ export type PromptChoices = {
 };
 type PromptBlockFields = { id: string; label: string; text: string; message?: PromptRole; showLabel?: false; componentId?: string | null };
 type InputFields = { description?: string; required?: boolean; sourceText?: true; hideInput?: true };
-export type PromptTextBlock = PromptBlockFields & InputFields & { kind: 'input'; choices?: PromptChoices };
+export type PromptTextBlock = PromptBlockFields & InputFields & {
+  kind: 'input'; choices?: PromptChoices; instructionIntroduction?: string;
+};
 export type PromptContextBlock = PromptBlockFields & InputFields & {
   kind: 'context'; sources: PromptSource[]; context?: PromptContextSettings;
 };
@@ -130,6 +133,13 @@ export function makePromptBlock(kind: keyof typeof PROMPT_BLOCK_MENU): PromptBlo
         allowed: ['manuscript', ...DEFAULT_CONTEXT_TYPES], buttonLabel: 'Context', deduplicate: true, customText: false,
         introduction: 'Use the project references below as context for this response.',
       },
+    };
+  }
+  if (kind === 'additional-instructions') {
+    return {
+      id: uid(), kind: 'input', label: 'Instructions', text: '', message: 'system',
+      description: 'Optional directions for the role, approach, or response.',
+      instructionIntroduction: 'Apply the following additional directions to this response.',
     };
   }
   if (kind === 'preset-instructions' || kind === 'preset-length') {
@@ -223,6 +233,8 @@ export function validPromptBlocks(value: unknown): boolean {
       || (block.description !== undefined && !limitedText(block.description, MAX_PROMPT_DESCRIPTION))
       || (block.required !== undefined && typeof block.required !== 'boolean')
       || (block.hideInput !== undefined && (block.hideInput !== true || (block.kind !== 'input' && block.kind !== 'context')))
+      || (block.instructionIntroduction !== undefined &&
+        (block.kind !== 'input' || !limitedText(block.instructionIntroduction, MAX_PROMPT_DESCRIPTION)))
       || (block.context !== undefined && (block.kind !== 'context' || !validContextSettings(block.context)))
       || (block.choices !== undefined && (block.kind !== 'input' || !validPromptChoices(block.choices)))) return false;
     ids.add(block.id);
@@ -471,6 +483,11 @@ export function composePrompt(
         missing.push({ id: inputKey, label: promptBlockLabel(block) });
       }
       return [];
+    }
+    if (block.kind === 'input' && block.instructionIntroduction !== undefined) {
+      const message = [block.instructionIntroduction.trim(), promptXmlBlock('instructions', escapePromptXml(text))]
+        .filter(Boolean).join('\n\n');
+      return [{ id, label: '', text: message, role, structured: true }];
     }
     const label = block.showLabel === false ? '' : promptBlockLabel(block);
     return [{ id, label, text, role, structured: block.kind === 'context' }];

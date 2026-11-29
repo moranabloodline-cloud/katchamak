@@ -26,7 +26,9 @@ import { AddContext, ContextSettings, ContextSources, type ChangeSources, type C
 
 const promptViews = { instructions: 'Instructions', advanced: 'Advanced', usages: 'Usages', preview: 'Preview' } as const;
 type PromptView = keyof typeof promptViews;
-const inputBlockMenu: (keyof typeof PROMPT_BLOCK_MENU)[] = ['input', 'context', 'additional-context', 'source-passage', 'preset-instructions', 'preset-length'];
+const inputBlockMenu: (keyof typeof PROMPT_BLOCK_MENU)[] = [
+  'input', 'context', 'additional-context', 'additional-instructions', 'source-passage', 'preset-instructions', 'preset-length',
+];
 
 function PromptUseInput({ block, from, input, notes, noteChoices, incomplete, onChange, onChangeSources, inputRef }: {
   block: Extract<PromptBlock, { kind: 'input' | 'context' }>;
@@ -52,6 +54,7 @@ function PromptUseInput({ block, from, input, notes, noteChoices, incomplete, on
       <span className="text-xs text-muted-foreground">{customLabel}</span>
       <textarea className={fieldClass + ' resize-y ' + (choices ? 'min-h-12' : 'min-h-16')}
         aria-label={label + ' ' + customLabel.toLowerCase()} value={text} maxLength={MAX_PROMPT_TEXT}
+        placeholder={block.kind === 'input' && block.instructionIntroduction !== undefined ? 'e.g. Respond as a developmental editor.' : undefined}
         onChange={event => onChange({
           text: event.target.value,
           ...(choices && !choices.combineWithText && event.target.value.trim() ? { choiceIds: [] } : {}),
@@ -351,8 +354,11 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
             <PromptInstructions blocks={blocks} components={library.components} component={component} readOnly={readOnly} atLimit={atLimit}
               onInclude={setIncludeRole} onAddText={addBlock} onFocus={setSelectedBlock} onInput={configureInput}
               onCopy={text => copy(text, 'Instructions')} onPaste={pasteComponent}
-              onIntroduction={(id, introduction) => updateBlock(id, block => block.kind === 'context'
-                ? { ...block, context: { ...block.context, introduction } } : block)}
+              onIntroduction={(id, introduction) => updateBlock(id, block => {
+                if (block.kind === 'context') return { ...block, context: { ...block.context, introduction } };
+                if (block.kind === 'input') return { ...block, instructionIntroduction: introduction };
+                return block;
+              })}
               onText={(id, text) => updateBlock(id, block => ({ ...block, text }))}/>
             {component && !readOnly && <Button type="button" size="sm" variant="outline" className="justify-self-start"
               onClick={() => copy(promptComponentReference(node.id), 'Component reference')}><Link2 aria-hidden="true"/>Copy include reference</Button>}

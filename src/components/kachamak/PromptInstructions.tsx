@@ -63,7 +63,7 @@ export function PromptInstructions({ blocks, components, component, readOnly, at
                 }
                 const label = block.showLabel === false ? title : promptBlockLabel(block);
                 if (isPromptInput(block)) {
-                  const introduction = block.kind === 'context' ? block.context?.introduction : undefined;
+                  const introduction = block.kind === 'context' ? block.context?.introduction : block.instructionIntroduction;
                   return (
                     <div key={block.id} className="grid min-w-0 gap-2 rounded-md border border-border bg-background/60 px-3 py-2 text-sm">
                       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
@@ -74,7 +74,9 @@ export function PromptInstructions({ blocks, components, component, readOnly, at
                       {introduction !== undefined && (readOnly ? <p className="whitespace-pre-wrap break-words">{introduction}</p> :
                         <div className="grid gap-1 border-t border-border pt-2">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs text-muted-foreground">Introduction when context is present</span>
+                            <span className="text-xs text-muted-foreground">
+                              {block.kind === 'context' ? 'Introduction when context is present' : 'Introduction when instructions are present'}
+                            </span>
                             <Button type="button" size="sm" variant="ghost" disabled={!introduction.trim()}
                               aria-label={'Copy ' + label + ' introduction'} onClick={() => onCopy(introduction)}>
                               <Clipboard aria-hidden="true"/>Copy

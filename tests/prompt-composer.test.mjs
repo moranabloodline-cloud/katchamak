@@ -369,6 +369,46 @@ const cloned = findNode(current().sections.prompts, useKachamak.getState().selec
 assert.notEqual(cloned.id, additionalId);
 assert.equal(cloned.title, 'Additional Context (copy)');
 assert.deepEqual(cloned.promptBlocks, findNode(current().sections.prompts, additionalId).promptBlocks);
+
+const instructionsId = await treeMenu('New prompt component');
+await act(async () => actions.updateNode('prompts', instructionsId, { title: 'Additional Instructions' }));
+await click(tool('Remove block'));
+await go('Advanced');
+await change(field('Add prompt input'), 'additional-instructions');
+const instructionsComponent = findNode(current().sections.prompts, instructionsId);
+const [instructionsInput] = instructionsComponent.promptBlocks;
+assert.equal(instructionsComponent.promptBlocks.length, 1);
+assert.equal(instructionsInput.label, 'Instructions');
+assert.equal(instructionsInput.text, '');
+assert.equal(instructionsInput.required, undefined);
+assert.equal(instructionsInput.choices, undefined);
+assert.ok(validPromptBlocks([instructionsInput]));
+assert.ok(!validPromptBlocks([{ ...instructionsInput, instructionIntroduction: true }]));
+await go('Instructions');
+await change(field('Instructions introduction'), 'Apply this guidance to the response.');
+await click(button('Copy Instructions introduction'));
+assert.equal(copied, 'Apply this guidance to the response.');
+await go('Preview');
+const instructionsField = field('Instructions value for this use');
+const componentPreview = field('Component text preview');
+await change(instructionsField, ' \n ');
+assert.equal(componentPreview.querySelector('pre'), null);
+assert.equal(button('Copy Component text').disabled, true);
+const guidance = 'Keep the tone direct & leave <draft> markers intact.';
+await change(instructionsField, guidance);
+const wrapped = 'Apply this guidance to the response.\n\n<instructions>\nKeep the tone direct &amp; leave &lt;draft&gt; markers intact.\n</instructions>';
+assert.equal(componentPreview.querySelector('pre').textContent, wrapped);
+await click(button('Copy Component text'));
+assert.equal(copied, wrapped);
+const includedInstructions = findNode(current().sections.prompts, instructionsId);
+assert.equal(includedInstructions.promptBlocks[0].text, '', 'Typing in Preview does not set a default');
+const linkedInstructions = composePrompt([makePromptComponentLink(includedInstructions, 'system')], new Map(),
+  new Map([[JSON.stringify([instructionsId, instructionsInput.id]), { text: guidance }]]), {
+    components: promptLibrary(current()).components,
+  });
+assert.deepEqual(linkedInstructions.parts.map(part => [part.role, part.text]), [['system', wrapped]]);
+await click(button('Reset inputs'));
+assert.equal(componentPreview.querySelector('pre'), null);
 await selectNote(id);
 
 dom.history.pushState({}, '', '/demo');
@@ -383,4 +423,4 @@ assert.match(field('Included Components').textContent, /Revised context/);
 assert.ok(!field('Add prompt input'));
 await act(async () => root.unmount());
 dom.close();
-console.log('Prompt messages, grouped context, XML formatting, source length, linked inputs, cloud persistence and read-only preview passed.');
+console.log('Prompt messages, conditional instructions, grouped context, linked inputs, cloud persistence and read-only preview passed.');
