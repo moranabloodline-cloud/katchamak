@@ -79,21 +79,20 @@ assert.ok(findNode(findNode(useKachamak.getState().novels[0].sections.binder,act
 assert.equal(findNode(useKachamak.getState().novels[0].sections.binder,act2).children.length,0);
 // Timeline reads and writes the active section, and a folder tab stays scoped.
 const {TimelineView}=await import('../src/components/kachamak/TimelineView.tsx');
+const timelineToolsHost=document.body.appendChild(document.createElement('aside'));
 const event={type:'event',start:0,precision:'day'};
 await React.act(async()=>{
   actions.updateNode('codex',codex,{title:'Codex timeline target',event});
   actions.updateNode('binder',chapter1,{event});
   actions.updateNode('binder',act2,{event});
   actions.select(null);
-  root.render(React.createElement(TimelineView,{section:'codex'}));
+  root.render(React.createElement(TimelineView,{section:'codex',toolsHost:timelineToolsHost}));
 });
 assert.ok(container.textContent.includes('Codex timeline target'));
 assert.ok(!container.textContent.includes('Chapter 1'));
 async function addEventFromOptions() {
-  await React.act(async()=>container.querySelector('button[aria-label="Select timeline root"]').click());
-  const menu=document.querySelector('[aria-label="Timeline root notes"]');
-  const add=[...menu.querySelectorAll('button')].find(button=>button.textContent==='Add event');
-  assert.ok(add,'The Timeline menu offers Add event');
+  const add=[...timelineToolsHost.querySelectorAll('button')].find(button=>button.textContent==='Add event');
+  assert.ok(add,'The Timeline inspector offers Add event');
   await React.act(async()=>add.click());
   return useKachamak.getState().selectedNodeId;
 }
@@ -105,7 +104,7 @@ assert.equal(codexChildren[0].timelineKind,'event');
 assert.equal(codexChildren[0].icon,undefined,'Add event uses the Timeline event symbol');
 await React.act(async()=>{
   actions.select(act2);
-  root.render(React.createElement(TimelineView,{section:'binder',rootId:act1}));
+  root.render(React.createElement(TimelineView,{section:'binder',rootId:act1,toolsHost:timelineToolsHost}));
 });
 assert.ok(!container.textContent.includes('Act 2'));
 assert.ok(container.textContent.includes('Chapter 1'));

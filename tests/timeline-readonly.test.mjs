@@ -97,10 +97,9 @@ await React.act(async()=>button('Next month').click());assert.ok(button('Decembe
 await React.act(async()=>[...box.querySelectorAll('button')].find(el=>el.textContent==='December event').click());
 assert.equal(useKachamak.getState().selectedNodeId,'December event');
 assert.ok(button('December 1965 CE'),'Inspecting an event keeps the visible calendar month');
-const scope=()=>document.querySelector('[aria-label="Timeline location"] [aria-current="page"]')?.textContent;
-assert.equal(scope(),'World','Inspecting a nested event keeps the enclosing scope');
 await click('Cards');
-assert.equal(scope(),'World','Switching views keeps the inspected scope');
+const cardTitles=()=>[...box.querySelectorAll('[aria-label^="Edit event "]')].map(el=>el.getAttribute('aria-label').slice('Edit event '.length));
+assert.deepEqual(cardTitles(),['Era','Later'],'Inspecting a nested event and switching views keeps the enclosing scope');
 assert.ok(box.textContent.includes('Synopsis'));
 const detail=document.querySelector('[aria-label="Event card content"]');
 await setSelect(detail,'title');
@@ -194,28 +193,27 @@ await click('Clear range');assert.ok(box.textContent.includes(sea.title));
 await setRangeDay('From',9);await click('Apply range');
 await switchBook(otherBook,sea.id);assert.ok(box.textContent.includes(sea.title),'The other book starts with its full range');
 await switchBook(filterBook,land.id);
-const rootMenu=()=>toolsHost.querySelector('select[aria-label="Select timeline root"]');
-async function pick(label){
-  const item=[...rootMenu().options].find(option=>option.textContent.trim()===label);assert.ok(item,label);
-  await setSelect(rootMenu(),item.value);
-}
 const nested=note('Subperiod',tick(1965),tick(1966),[sea]);
-const invisible={...note('Hidden branch',tick(1900)),hidden:true};
-const tree=note('Tree',tick(1950),tick(1980),[nested,land,invisible]);
+const tree=note('Tree',tick(1950),tick(1980),[nested,land]);
 const branchBook=newNovel('Nested roots QA','');branchBook.sections.timeline=[tree];
+branchBook.timeline={...branchBook.timeline,pinnedRootId:nested.id};
 const initialBranches=JSON.stringify(branchBook.sections),untouchedOther=JSON.stringify(otherBook.sections);
 await React.act(async()=>useKachamak.setState({novels:[branchBook,otherBook],treeScope:'all'}));
 await switchBook(branchBook,tree.id);
-assert.deepEqual([...rootMenu().options].map(option=>option.textContent.trim()),['Follow tree selection','Tree','Subperiod',sea.title,land.title]);
-await pick(nested.title);assert.equal(useKachamak.getState().selectedNodeId,nested.id);
+assert.equal(toolsHost.querySelector('[aria-label="Select timeline root"], [aria-label="Timeline location"], [aria-label="Import timeline file"]'),null);
+assert.ok(![...toolsHost.querySelectorAll('button')].some(button=>button.textContent.trim()==='Import timeline'));
+const selectTree=id=>React.act(async()=>useKachamak.getState().select(id));
+await chooseView('Cards');
+assert.deepEqual(cardTitles(),[nested.title,land.title],'The selected parent takes priority over a legacy pin');
+await selectTree(nested.id);assert.equal(useKachamak.getState().selectedNodeId,nested.id);
 const activePrefs=()=>useKachamak.getState().novels.find(n=>n.id===branchBook.id).timeline;
 assert.equal(activePrefs().pinnedRootId,nested.id);
 for(const label of ['Calendar','Cards','Timeline']){
   await chooseView(label);assert.ok(box.textContent.includes(sea.title)&&!box.textContent.includes(land.title),label+' uses the nested root');
 }
-await React.act(async()=>useKachamak.getState().select(land.id));
-assert.ok(box.textContent.includes(sea.title)&&!box.textContent.includes(land.title),'Inspector selection does not unpin the chart');
-await pick(sea.title);
+await selectTree(land.id);
+assert.ok(box.textContent.includes(land.title)&&!box.textContent.includes(sea.title),'Selecting the sibling event in the tree changes the scope');
+await selectTree(sea.id);
 for(const label of ['Cards','Calendar','Timeline']){
   await chooseView(label);assert.ok(box.textContent.includes(sea.title)&&!box.textContent.includes(land.title),label+' shows the leaf without its sibling');
   if(label==='Cards')assert.deepEqual([...box.querySelectorAll('[aria-label^="Edit event "]')].map(el=>el.getAttribute('aria-label')),['Edit event '+sea.title]);
@@ -239,8 +237,8 @@ assert.deepEqual(viewTabs().map(el=>el.textContent),['Timeline','Calendar','Card
 assert.equal(useKachamak.getState().novels.find(n=>n.id===otherBook.id).timeline.pinnedRootId,undefined);
 await switchBook(branchBook,land.id);
 assert.deepEqual(viewTabs().map(el=>el.textContent),['Cards']);
-assert.ok(box.textContent.includes(sea.title)&&!box.textContent.includes(land.title));
-await pick('Follow tree selection');assert.equal(activePrefs().pinnedRootId,null);assert.ok(box.textContent.includes(land.title));
+assert.ok(box.textContent.includes(land.title)&&!box.textContent.includes(sea.title));
+assert.equal(activePrefs().pinnedRootId,nested.id,'A legacy pin is ignored without rewriting the project');
 assert.equal(JSON.stringify(branchBook.sections),initialBranches);assert.equal(JSON.stringify(otherBook.sections),untouchedOther);
 // Demo links derive from the published event without changes to the book.
 const {TimelineEventBacklinks}=await import('../src/components/kachamak/TimelineRelatedNotes.tsx');
@@ -275,7 +273,7 @@ for(const [tab,id] of [['binder','chapter'],['codex','character']]){
   assert.equal(box.querySelectorAll('[aria-label^="Open in Timeline:"]').length,1,'Only the visible linked event appears');
   await click('Open in Timeline: Linked crossing');
   assert.equal(useKachamak.getState().view,'timeline');
-  assert.equal(box.querySelector('[data-timeline-selection]').getAttribute('aria-label'),'Open event Linked crossing','A linked event opens even when another period is pinned');
+  assert.equal(box.querySelector('[data-timeline-selection]').getAttribute('aria-label'),'Open event Linked crossing','A linked event opens despite a legacy pin');
   await click('Open in Codex: character');
   await React.act(async()=>returnToPreviousNote());
   assert.ok(box.querySelector('[data-timeline-selection]'),'Returning from another link restores the selected event');

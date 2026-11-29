@@ -4,7 +4,7 @@ import {createPortal} from 'react-dom';
 import {CalendarDays,ChevronLeft,ChevronRight,Plus,SlidersHorizontal,ZoomIn,ZoomOut,Maximize2} from 'lucide-react';
 import {useKachamak} from '@/lib/kachamak/store';
 import {saveZoomSetting,useZoomSetting,zoomScope} from '@/lib/kachamak/workspace-zoom';
-import {findNode,findNodeInNovel,locateNode} from '@/lib/kachamak/utils';
+import {findNode,findNodeInNovel} from '@/lib/kachamak/utils';
 import {TIMELINE_LIMIT,TIMELINE_MAX_SPAN,GREGORIAN,baseYearDays,dateToMinute,eventType,minuteToDate,minutesPerDay,shiftMonth,yearText,type StoryDate,type StoryEvent,type TimelineDisplay} from '@/lib/kachamak/story-calendar';
 import {boundedViewport,fittedRange,timelineRows,type EventRow} from '@/lib/kachamak/timeline-data';
 import type {NoteNode,SectionKey} from '@/lib/kachamak/types';
@@ -17,10 +17,8 @@ import {TimelineCards} from './TimelineCards';
 import {TimelineTools,timelineDisplays,type DisplayRange} from './TimelineToolbar';
 import {TimelineRelatedNotes} from './TimelineRelatedNotes';
 import {flattenNotes} from '@/lib/kachamak/note-links';
-import {timelineDefaultStart,timelineScope,timelineLevelIds,visibleNoteTree} from '@/lib/kachamak/timeline-tree';
+import {timelineDefaultStart,timelineScope,timelineLevelIds} from '@/lib/kachamak/timeline-tree';
 import {addTimelineNote,finishTimelineAdd,usesTimelineDialog,useTimelineAddRequest} from '@/lib/kachamak/timeline-actions';
-import {importTimeline} from '@/lib/kachamak/timeline-import';
-import {toast} from 'sonner';
 import {isDemoWorkspace} from '@/lib/kachamak/demo-workspace';
 import {useNoteTrail} from '@/lib/kachamak/note-navigation';
 
@@ -57,7 +55,6 @@ export function TimelineView({section='binder',rootId,onRevealNote,toolsHost,onS
   const [jump,setJump]=useState<StoryDate|null>(null),[jumpError,setJumpError]=useState('');
   const [range,setRange]=useState<DisplayRange|null>(null);
   const [linkedViewport,setLinkedViewport]=useState<{scope:string;center:number;span:number}|null>(null);
-  const importFile=useRef<HTMLInputElement>(null),[importing,setImporting]=useState(false);
   // Editing a card selects its note for the inspector without drilling into it.
   const [viewSelection,setViewSelection]=useState<{id:string;scopeId?:string}|null>(null);
   const savedMode=novel?.timeline?.display;
@@ -76,10 +73,9 @@ export function TimelineView({section='binder',rootId,onRevealNote,toolsHost,onS
     target?.focus({preventScroll:true});
   },[linkedEvent,mode]);
   const folderScope=novel&&rootId?findNode(novel.sections[section],rootId):null;
-  const roots=useMemo(()=>novel?visibleNoteTree(folderScope?[folderScope]:novel.sections[section],section,state.treeScope):[],[novel,folderScope,section,state.treeScope]);
-  const pickedRoot=!linkedEvent&&novel?.timeline?.pinnedRootId?findNode(roots,novel.timeline.pinnedRootId):null;
-  const followedScopeId=viewSelection?.id===state.selectedNodeId?viewSelection.scopeId:novel&&section==="timeline"?timelineScope(novel.sections.timeline,state.selectedNodeId,rootId):selectedScope?.section===section&&(!folderScope||findNode([folderScope],selectedScope.node.id))?selectedScope.node.id:rootId;
-  const scopeId=pickedRoot?.id??followedScopeId;
+  const scopeId=viewSelection?.id===state.selectedNodeId ? viewSelection.scopeId :
+    novel&&section==='timeline' ? timelineScope(novel.sections.timeline,state.selectedNodeId,rootId) :
+    selectedScope?.section===section&&(!folderScope||findNode([folderScope],selectedScope.node.id)) ? selectedScope.node.id : rootId;
   const zoomKey=zoomScope(state);
   const viewportKey = 'timeline-viewport-'+mode;
   const viewViewport = useZoomSetting(zoomKey,viewportKey);
@@ -114,7 +110,7 @@ export function TimelineView({section='binder',rootId,onRevealNote,toolsHost,onS
     const entry=linkTargets.get(id);
     return entry ? [entry] : [];
   });
-  const inScope=all.filter(r=>(!level||level.has(r.node.id))&&(mode==='axis'||r.node.id!==scopeId||pickedRoot?.id===r.node.id&&eventType(r.event)==='event'));
+  const inScope=all.filter(r=>(!level||level.has(r.node.id))&&(mode==='axis'||r.node.id!==scopeId));
   const rows=range?inScope.filter(({event})=>event.start<=range.end&&(event.end??event.start)>=range.start):inScope;
   const day=minutesPerDay(calendar),fit=fittedRange(rows,day,1);
   const defaultViewport=range?boundedViewport(range.start+(range.end-range.start)/2,range.end-range.start+1):fit;
@@ -157,23 +153,19 @@ export function TimelineView({section='binder',rootId,onRevealNote,toolsHost,onS
   };
   const changeCenter=(value:number)=>changeViewport({center:Math.max(-TIMELINE_LIMIT,Math.min(TIMELINE_LIMIT,Math.round(value)))});
   const monthMove=(delta:number)=>{try{changeCenter(shiftMonth(calendar,center,delta));}catch{/* Limit reached. */}};
-  const navigate=(id:string|null)=>{if(linkedEvent)useNoteTrail.setState({timelineDestination:null});if(prefs?.pinnedRootId)state.setTimeline({pinnedRootId:null});setViewSelection(null);state.select(id);};
-  const trail:NoteNode[]=[];let trailId=scopeId;while(trailId){const node=findNode(novel.sections[section],trailId);if(!node)break;trail.unshift(node);trailId=locateNode(novel.sections[section],trailId)?.parentId??undefined;}
   const bottomButton = (display:TimelineDisplay)=><ViewToggle value={!hiddenButtons.includes(display)}
     onChange={value=>state.setTimeline({hiddenDisplayButtons:value?hiddenButtons.filter(item=>item!==display):[...hiddenButtons,display]})}>
     Show bottom tab
   </ViewToggle>;
   const browseLinks = selected?.section===section ? relatedNotes(selected.node) : [];
-  const tools = <TimelineTools calendar={calendar} roots={roots} root={pickedRoot} range={range} mode={mode} readOnly={demo} onDisplay={display=>state.setTimeline({display})}
+  const tools = <TimelineTools calendar={calendar} range={range} mode={mode} readOnly={demo} onDisplay={display=>state.setTimeline({display})}
       initialRange={{start:inScope[0]?.event.start??center,end:inScope.reduce((last,r)=>Math.max(last,r.event.end??r.event.start),inScope[0]?.event.start??center)}}
       links={browseLinks.length>0 && <section aria-label="Selected event links" className="grid gap-2 rounded-lg border border-border p-3">
         <h3 className="text-xs font-semibold text-muted-foreground">{selected?.node.title}</h3>
         <TimelineRelatedNotes notes={browseLinks}/>
       </section>}
-      noteActions={<div className="mt-1 grid gap-2 border-t border-border p-2">
-        {!!trail.length&&<nav aria-label="Timeline location" className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground"><button className="hover:text-foreground" style={{color:folderScope?.color || undefined}} data-demo-view-action onClick={()=>navigate(rootId??null)}>{folderScope?.title??'All timelines'}</button>{trail.map((node,index)=><span key={node.id} className="flex min-w-0 items-center gap-1"><ChevronRight className="h-3 w-3 shrink-0"/><button className="max-w-48 truncate hover:text-foreground" style={{color:node.color || undefined}} aria-current={index===trail.length-1?'page':undefined} data-demo-view-action onClick={()=>navigate(node.id)}>{node.title}</button></span>)}</nav>}
+      noteActions={<div className="grid gap-2 px-2">
         {!demo && <div className="flex flex-wrap items-center gap-2"><button className={`${timeButton} border-amber-400/50 bg-amber-400/10 text-amber-300`} onClick={()=>addTimelineNote(section,scopeId??null,'event')}><Plus className="h-3.5 w-3.5"/>Add event</button><button className={timeButton} onClick={()=>addTimelineNote(section,scopeId??null,'period')}><Plus className="h-3.5 w-3.5"/>Time Period</button>{selected?.section===section&&<button className={`${timeButton} lg:hidden`} onClick={()=>setEditing({id:selected.node.id,start:selected.node.event?.start??center})}>Edit dates</button>}</div>}
-        {!demo&&section==='timeline'&&<><button className={timeButton} disabled={importing} onClick={()=>importFile.current?.click()}>{importing?'Importing…':'Import timeline'}</button><input ref={importFile} type="file" accept=".json,application/json" aria-label="Import timeline file" className="hidden" onChange={async e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value='';if(!file)return;setImporting(true);try{if(file.size>2_000_000)throw new Error('Choose a timeline file smaller than 2 MB.');const result=importTimeline(novel.id,await file.text());toast.success(`${result.count} notes added to this project’s Timeline.`);}catch(error){toast.error(error instanceof Error?error.message:'The timeline could not be imported.');}finally{setImporting(false);}}}/></>}
         <div className="flex"><span className="ml-auto text-[11px] text-muted-foreground">{rows.filter(r=>eventType(r.event)==='event').length} events · {rows.filter(r=>eventType(r.event)==='period').length} periods</span></div>
       </div>}
       dateNavigation={(mode==='axis'||mode==='calendar')&&<div className="mb-3 border-b border-border">
@@ -220,12 +212,7 @@ export function TimelineView({section='binder',rootId,onRevealNote,toolsHost,onS
           {bottomButton('chronicle')}
         </>,
       }}
-      onCalendar={()=>setSettings(true)} onRange={setRange}
-      onPickRoot={id=>{
-        if(linkedEvent)useNoteTrail.setState({timelineDestination:null});
-        state.setTimeline({pinnedRootId:id});setRange(null);setViewSelection(null);
-        if(id){state.select(id);onRevealNote?.(id);}
-      }}/>;
+      onCalendar={()=>setSettings(true)} onRange={setRange}/>;
   return <div ref={viewRef} className="flex h-full min-w-0 flex-col bg-background">
     {toolsHost && createPortal(tools,toolsHost)}
     {mode==='axis'&&<TimelineAxis calendar={calendar} rows={rows} groups={groups} center={center} span={span} compact={axis.compact??compact} showDates={axis.dates??true} onOpen={edit} selectedId={state.selectedNodeId??undefined} onPan={changeCenter} onZoom={changeViewport} defaultSpan={defaultSpan}/>}

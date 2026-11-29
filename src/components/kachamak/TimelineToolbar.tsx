@@ -5,8 +5,6 @@ import {CalendarCog} from 'lucide-react';
 import {dateToMinute, formatDate, minutesPerDay, minuteToDate, TIMELINE_LIMIT, type StoryCalendar} from '@/lib/kachamak/story-calendar';
 import {DateFields} from './TimelineEventEditor';
 import {timeButton} from './CalendarSettings';
-import type {NoteNode} from '@/lib/kachamak/types';
-import type {TimelineDisplay} from '@/lib/kachamak/story-calendar';
 
 export const timelineDisplays = [['axis', 'Timeline'], ['calendar', 'Calendar'], ['chronicle', 'Cards']] as const;
 export type DisplayRange = {start: number; end: number};
@@ -37,28 +35,16 @@ function RangeFields({calendar, initial, onApply, onClear}: {
 
 type Display = typeof timelineDisplays[number][0];
 
-export function TimelineTools({calendar, roots, root, range, initialRange, readOnly, mode, onDisplay, noteActions, dateNavigation, displayOptions, links, onCalendar, onPickRoot, onRange}: {
-  calendar: StoryCalendar; roots: NoteNode[]; root: NoteNode | null; range: DisplayRange | null; initialRange: DisplayRange;
+export function TimelineTools({calendar, range, initialRange, readOnly, mode, onDisplay, noteActions, dateNavigation, displayOptions, links, onCalendar, onRange}: {
+  calendar: StoryCalendar; range: DisplayRange | null; initialRange: DisplayRange;
   readOnly: boolean; mode: Display; onDisplay: (display: Display) => void;
   noteActions: ReactNode; dateNavigation: ReactNode; displayOptions: Record<Display, ReactNode>; links?: ReactNode;
-  onCalendar: () => void; onPickRoot: (id: string | null) => void;
+  onCalendar: () => void;
   onRange: (value: DisplayRange | null) => void;
 }) {
-  // Keep the hierarchy keyboard accessible with a native select.
-  const nestedOptions=(nodes:NoteNode[],depth=0):ReactNode=>nodes.flatMap(node=>[
-    <option key={node.id} value={node.id}>{' '.repeat(Math.min(depth, 8))}{node.title}</option>,
-    nestedOptions(node.children,depth+1),
-  ]);
   return <div aria-label="Timeline tools" className="space-y-4 text-sm">
     {links}
     <section aria-label="Timeline scope" className="grid gap-2">
-      <label className="grid gap-1 font-medium">Timeline root
-        <select data-demo-view-action aria-label="Select timeline root" className="min-w-0 rounded border border-border bg-background px-2 py-1.5 text-xs" value={root?.id??''}
-          onChange={event=>onPickRoot(event.target.value||null)}>
-          <option value="">Follow tree selection</option>
-          {nestedOptions(roots)}
-        </select>
-      </label>
       {noteActions}
       <details className="rounded-md border border-border bg-card/30 p-2.5">
         <summary className="cursor-pointer select-none font-medium">Date range{range ? ' · filtered' : ''}</summary>
