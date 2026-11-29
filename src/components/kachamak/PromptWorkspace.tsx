@@ -59,11 +59,12 @@ function PromptUseInput({ block, from, input, notes, noteChoices, incomplete, on
     choices?.presentation === 'select' ? 'Enter your own instructions.' :
     block.instructionIntroduction !== undefined ? 'e.g. Respond as a developmental editor.' : undefined
   );
-  const customField = block.kind === 'input' && block.wordCount ? (
+  const beatAmount = block.kind === 'input' && block.format === 'scene-beat-amount';
+  const customField = block.kind === 'input' && (block.wordCount || beatAmount) ? (
     <label className="grid min-w-0 gap-1 text-xs">
-      Custom word count
+      {beatAmount ? 'Custom beat count' : 'Custom word count'}
       <input type="number" inputMode="numeric" min={1} step={1} className={fieldClass}
-        placeholder={block.wordCount === 'summary-limit' ? 'e.g. 200' : 'e.g. 300'} value={text}
+        placeholder={beatAmount ? 'e.g. 10' : block.wordCount === 'summary-limit' ? 'e.g. 200' : 'e.g. 300'} value={text}
         aria-invalid={incomplete || (!!text && readPromptWordCount(text) === undefined)}
         onChange={event => onChange({ text: event.target.value, choiceIds: [] })} />
     </label>
@@ -279,7 +280,7 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
     if (readOnly || block.kind !== 'context') return;
     setInputs(previous => {
       const input = previous.get(id);
-      const sources = promptInputForUse(input, explicitPreviewInputs)?.sources ?? block.sources;
+      const sources = promptInputForUse(block, input, explicitPreviewInputs)?.sources ?? block.sources;
       const next = change(sources);
       return next === sources ? previous : new Map(previous).set(id, { ...input, sources: next });
     });
@@ -327,7 +328,7 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
           </div>
           <div className="grid min-w-0 gap-3 @[580px]:grid-cols-2">
             {previewInputs.map(({ key, block, from }) => <PromptUseInput key={key} block={block}
-              from={from} notes={notes} noteChoices={noteChoices} input={promptInputForUse(inputs.get(key), explicitPreviewInputs)}
+              from={from} notes={notes} noteChoices={noteChoices} input={promptInputForUse(block, inputs.get(key), explicitPreviewInputs)}
               incomplete={preview.missing.some(item => item.id === key)}
               onChange={patch => setInput(key, patch)} onChangeSources={change => changePreviewSources(key, block, change)} inputRef={element => {
                 if (element) inputElements.current.set(key, element);
@@ -494,7 +495,7 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
                   <Button type="button" variant="ghost" size="sm" className="h-auto min-w-0 justify-start whitespace-normal break-words text-left"
                     onClick={() => showInput(key)}>{promptBlockLabel(block)}{from ? ' · ' + from.node.title : ''}</Button>
                   {block.kind === 'context' && <AddContext block={block} notes={notes} choices={noteChoices}
-                    sources={promptContextSelection(block, promptInputForUse(inputs.get(key), explicitPreviewInputs)?.sources)}
+                    sources={promptContextSelection(block, promptInputForUse(block, inputs.get(key), explicitPreviewInputs)?.sources)}
                     onChange={change => { changePreviewSources(key, block, change); showInput(key); }} />}
                 </div>
               ))}

@@ -963,6 +963,58 @@ await selectNote(generalChatId);
 await go('Preview');
 assertEmptyGeneralChat();
 
+const sceneBeatsId = await treeMenu('New Scene Beats from Summary prompt', workshopFolder);
+const sceneBeats = findNode(current().sections.prompts, sceneBeatsId);
+assert.equal(sceneBeats.title, 'Scene Beats from Summary');
+assert.ok(isReadableProject(current()));
+await go('Advanced');
+assert.deepEqual([...field('Input definitions').querySelectorAll('h3')].map(heading => heading.textContent),
+  ['Amount', 'Scene', 'Instructions', 'Additional Context']);
+assert.deepEqual([...field('Included Components').querySelectorAll('li button')].map(item => item.textContent.split(' / Prompt Components / ').pop()),
+  ['Chat/DefaultContext', 'Chat/DefaultInstructions']);
+await go('Preview');
+const assertEmptySceneBeats = () => {
+  assert.match(systemPreview(), /list of 12 detailed scene beats/);
+  assert.match(systemPreview(), /Return a numbered Markdown list/);
+  assert.doesNotMatch(systemPreview(), /Develop the beats for the following scene summary|<codex>/);
+  assert.match(userPreview(), /No content in this message/);
+  assert.equal(button('Copy prompt').disabled, true);
+};
+assertEmptySceneBeats();
+const amountChoices = field('Amount choices');
+for (const count of [4, 8]) {
+  await click(button(String(count), amountChoices));
+  assert.ok(systemPreview().includes('list of ' + count + ' detailed scene beats'));
+}
+await click(tool('Add context to Scene'));
+assert.ok(button('Continue here', contextPicker()));
+assert.equal(button('Passage to expand', contextPicker()), undefined);
+assert.equal(button('Harbor Chapter', contextPicker()), undefined);
+await click(button('Continue here', contextPicker()));
+assert.match(systemPreview(), /<scene title="Continue here"[^>]*field="synopsis">\s*Current scene summary/);
+assert.doesNotMatch(systemPreview(), /The lamp sputtered|Whole chapter summary/);
+assert.match(userPreview(), /No content in this message/);
+assert.equal(button('Copy prompt').disabled, false);
+const customBeatAmount = field('Prompt preview').querySelector('input[placeholder="e.g. 10"]');
+await change(customBeatAmount, '0');
+assert.equal(button('Copy prompt').disabled, true);
+await change(customBeatAmount, '10');
+assert.match(systemPreview(), /list of 10 detailed scene beats/);
+assert.equal(button('Copy prompt').disabled, false);
+const sceneBeatsMessage = field('Prompt preview').querySelector('textarea[placeholder="What would you like feedback on?"]');
+await change(sceneBeatsMessage, 'Emphasize the turning point.');
+assert.match(userPreview(), /Emphasize the turning point/);
+assert.doesNotMatch(userPreview(), /Current scene summary|<codex>/);
+await click(button('Reset inputs'));
+assertEmptySceneBeats();
+await chooseContext('Additional Context', 'Codex', 'Harbor lighthouse');
+assert.match(userPreview(), /<codex>.*Harbor lighthouse/s);
+assert.doesNotMatch(userPreview(), /Emphasize the turning point/);
+await selectNote(generalChatId);
+await selectNote(sceneBeatsId);
+await go('Preview');
+assertEmptySceneBeats();
+
 await selectNote(id);
 
 dom.history.pushState({}, '', '/demo');

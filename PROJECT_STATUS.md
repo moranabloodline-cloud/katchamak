@@ -1,3 +1,5 @@
+> **2026-11-29 — Scene Beats from Summary u Workshop Chats.** Amount počinje na 12 i prihvata 4, 8 ili ručni unos. System Message koristi sažetak izabrane scene, a User Message počinje prazan.
+>
 > **2026-11-29 — General Chat u Workshop Chats.** System Message koristi datum pregleda i naslov otvorenog romana. User Message počinje prazan i prikazuje poruku ili kontekst dodat za taj pregled.
 >
 > **2026-11-29 — Developmental Editor u Workshop Chats.** Genre prihvata izbor ili sopstveni žanr. Feedback bira jednu od pet vrsta uredničkih beleški. User Message počinje prazan i prima poruku ili izabrani kontekst za trenutni pregled.
@@ -893,6 +895,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-29 — Scene Beats from Summary.** Prompt traži sažetak jedne scene i pozitivan ceo broj beatova. Preview sklapa uputstva za numerisanu listu, sažetak i povezane komponente Chat/DefaultContext i Chat/DefaultInstructions. Poruka i ručno dodat kontekst važe za trenutni pregled.
 
 - **2026-11-29 — General Chat.** Prompt povezuje Chat/DefaultContext i Chat/DefaultInstructions. Preview razrešava `{date.today}` i `{novel.title}`. Instructions popunjava System Message, a uneta poruka i ručno izabrani izvori popunjavaju User Message.
 

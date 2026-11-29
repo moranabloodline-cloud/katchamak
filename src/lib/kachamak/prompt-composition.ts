@@ -64,6 +64,9 @@ export type PromptContextSettings = {
   introduction?: string;
 };
 const PROMPT_WORD_MULTIPLIERS = [0, 0.25, 0.5, 2, 3] as const;
+const PROMPT_TEXT_FORMATS = [
+  'expand-instructions', 'target-word-count', 'shorten-length', 'workshop-genre', 'workshop-feedback', 'scene-beat-amount',
+] as const;
 export type PromptWordMultiplier = typeof PROMPT_WORD_MULTIPLIERS[number];
 export type PromptOption = { id: string; label: string; text: string; wordMultiplier?: PromptWordMultiplier };
 export type PromptChoices = {
@@ -77,10 +80,10 @@ type PromptBlockFields = { id: string; label: string; text: string; message?: Pr
 type InputFields = { description?: string; required?: boolean; sourceText?: true; hideInput?: true };
 export type PromptTextBlock = PromptBlockFields & InputFields & {
   kind: 'input'; choices?: PromptChoices; instructionIntroduction?: string; wordCount?: true | 'summary-limit';
-  format?: 'expand-instructions' | 'target-word-count' | 'shorten-length' | 'workshop-genre' | 'workshop-feedback';
+  format?: typeof PROMPT_TEXT_FORMATS[number];
 };
 export type PromptContextBlock = PromptBlockFields & InputFields & {
-  kind: 'context'; sources: PromptSource[]; context?: PromptContextSettings;
+  kind: 'context'; sources: PromptSource[]; context?: PromptContextSettings; format?: 'scene-synopsis';
 };
 export type PromptBlock = PromptBlockFields & (
   { kind: Exclude<PromptBlockKind, 'input' | 'context'> } | PromptTextBlock | PromptContextBlock
@@ -121,7 +124,8 @@ export const promptPreviewContext: PromptContextBlock = {
   context: { allowed: DEFAULT_CONTEXT_TYPES, buttonLabel: 'Context', deduplicate: true },
 };
 
-export function promptInputForUse(input: PromptInput | undefined, startEmpty: boolean): PromptInput | undefined {
+export function promptInputForUse(block: PromptBlock, input: PromptInput | undefined, startEmpty: boolean): PromptInput | undefined {
+  if (block.kind === 'input' && block.format === 'scene-beat-amount') return input;
   return startEmpty ? { text: input?.text ?? '', sources: input?.sources ?? [], choiceIds: input?.choiceIds ?? [] } : input;
 }
 
@@ -147,6 +151,10 @@ export function promptSourceKey(source: PromptSource): string {
 }
 
 export function promptContextSelection(block: PromptContextBlock, sources = block.sources): PromptSource[] {
+  if (block.format === 'scene-synopsis') {
+    const scene = sources[0];
+    return scene && 'noteId' in scene ? [{ noteId: scene.noteId, field: 'synopsis' }] : [];
+  }
   return block.context?.multiple === false ? sources.slice(0, 1) : sources;
 }
 
@@ -317,9 +325,8 @@ export function validPromptBlocks(value: unknown): boolean {
       || (block.instructionIntroduction !== undefined &&
         (block.kind !== 'input' || !limitedText(block.instructionIntroduction, MAX_PROMPT_DESCRIPTION)))
       || (block.wordCount !== undefined && (block.kind !== 'input' || (block.wordCount !== true && block.wordCount !== 'summary-limit')))
-      || (block.format !== undefined && (block.kind !== 'input' ||
-        (block.format !== 'expand-instructions' && block.format !== 'target-word-count' && block.format !== 'shorten-length' &&
-          block.format !== 'workshop-genre' && block.format !== 'workshop-feedback')))
+      || (block.format !== undefined && (block.kind === 'context' ? block.format !== 'scene-synopsis' :
+        block.kind !== 'input' || !PROMPT_TEXT_FORMATS.some(format => format === block.format)))
       || (block.context !== undefined && (block.kind !== 'context' || !validContextSettings(block.context)))
       || (block.choices !== undefined && (block.kind !== 'input' || !validPromptChoices(block.choices)))) return false;
     ids.add(block.id);
@@ -522,6 +529,38 @@ export function makeGeneralChatPrompt(novel: Novel): PromptBlock[] {
       'Answer the author’s questions about their story. Ask a clarifying question when you need more information.',
       'For the author, today is {date.today} and they are working on their story "{novel.title}".',
     ].join('\n\n')),
+  ]);
+}
+
+export function makeSceneBeatsFromSummaryPrompt(novel: Novel): PromptBlock[] {
+  const options = ['4', '8', '12'].map(label => makePromptOption(label));
+  const amount: PromptTextBlock = {
+    id: uid(), kind: 'input', label: 'Amount', message: 'system', text: '', required: true,
+    format: 'scene-beat-amount', description: 'How many beats should be generated?',
+    choices: { options, defaults: [options[2].id], multiple: false, combineWithText: false },
+  };
+  const scene: PromptContextBlock = {
+    id: uid(), kind: 'context', label: 'Scene', message: 'system', text: '', sources: [], required: true,
+    format: 'scene-synopsis', description: 'Choose the scene whose synopsis will guide the beats.',
+    context: {
+      allowed: ['scene'], multiple: false, buttonLabel: 'Scene', customText: false,
+      introduction: 'Develop the beats for the following scene summary.',
+    },
+  };
+  return makeWorkshopChatPrompt(novel, [
+    message('system', 'You are an expert plot outline assistant to a novel author. Answer the author’s questions about their story.'),
+    amount,
+    message('system', [
+      'Keep each beat within the events described in the summary. Arrange the beats in a logical, chronological sequence. Use specific actions, reactions, and sensory details. Clarify ambiguities that affect the sequence.',
+      'Return a numbered Markdown list with one beat description per item.',
+      'Examples of scene beats\n\n' + [
+        '1. Alex arrives home soaked and exhausted after walking back from work.',
+        '2. Artie shows Alex the spacious bedroom with tapestries on the walls.',
+        '3. Alex confronts Jonas. “How could you be so stupid?” Jonas replies, “I’m sorry. I didn’t know.”',
+        '4. Use touch and smell to convey the atmosphere of the setting.',
+      ].join('\n'),
+    ].join('\n\n')),
+    scene,
   ]);
 }
 
@@ -840,13 +879,13 @@ export function composePrompt(
     const replacementContext = marker === replacementContextMarker;
     let block = summarySource || replacementContext ? { ...promptPreviewContext, id: entry.block.id } : entry.block;
     const input: PromptInput | undefined = summarySource ? sceneSummary : replacementContext ? textReplacement?.context : isPromptInput(block)
-      ? promptInputForUse(block.hideInput ? undefined : inputs.get(inputKey), explicitContext)
+      ? promptInputForUse(block, block.hideInput ? undefined : inputs.get(inputKey), explicitContext)
       : undefined;
     const glossary = marker === '{codex.context}';
     // Selected material belongs with the chat message. Linked editorial rules stay in the system message.
     const role = workshop && from && (glossary || block.kind === 'context') ? 'user' : entry.role;
     let references: ReturnType<typeof resolveReference>[] = [];
-    if (glossary) {
+    if (glossary && block.kind === 'text') {
       block = { ...block, kind: 'context', text: '', sources: [], context: {
         deduplicate: true,
         introduction: 'Use the following Codex glossary to keep characters, places, objects, and lore consistent.',
@@ -860,8 +899,10 @@ export function composePrompt(
       }
     }
     if (!glossary && block.kind === 'context') {
+      const sceneSynopsis = block.format === 'scene-synopsis';
       references = promptContextSelection(block, input?.sources).flatMap(source =>
-        promptSourceNotes(source, notes).map(note => resolveReference(note, source.field))).filter(reference => reference.body);
+        promptSourceNotes(source, notes).filter(note => !sceneSynopsis || promptContextType(note) === 'scene')
+          .map(note => resolveReference(note, source.field))).filter(reference => reference.body);
       if (block.context?.includeNotes !== false) {
         for (const reference of references) {
           const { note } = reference;
@@ -888,13 +929,17 @@ export function composePrompt(
     const replacementSource = rawText && text === textReplacementMarker;
     const choices = block.kind === 'input' && block.choices
       ? selectedPromptChoices(block.choices, text, input?.choiceIds) : [];
-    if (block.kind === 'input' && block.wordCount) {
+    if (block.kind === 'input' && (block.wordCount || block.format === 'scene-beat-amount')) {
       const choice = choices[0];
       const count = readPromptWordCount(text || choice?.text.trim() || choice?.label.trim() || '');
+      const amount = count?.toLocaleString('en-US');
       const instruction = block.wordCount === 'summary-limit' ? 'Keep the summary within ' : 'Continue the story in about ';
+      const direction = block.format === 'scene-beat-amount'
+        ? 'When given a chapter or scene summary, develop a list of ' + amount + ' detailed scene beats.'
+        : instruction + amount + ' words.';
       return {
         id, block, role, inputKey, structured: false, selected: [],
-        content: count ? [instruction + count.toLocaleString('en-US') + ' words.'] : [],
+        content: count ? [direction] : [],
         satisfied: !!count,
       };
     }
@@ -1028,7 +1073,8 @@ export function composePrompt(
         .filter(Boolean).join('\n\n');
       return [{ id, label: '', text: message, role, structured: true }];
     }
-    const label = summarySource || block.showLabel === false || (block.kind === 'input' && block.wordCount) ? '' : promptBlockLabel(block);
+    const label = summarySource || block.showLabel === false ||
+      (block.kind === 'input' && (block.wordCount || block.format === 'scene-beat-amount')) ? '' : promptBlockLabel(block);
     return [{ id, label, text, role, structured }];
   });
   const inputDefinitions = [...definitions.values()].sort((a, b) =>

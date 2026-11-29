@@ -26,18 +26,22 @@ type PickerProps = {
 
 export function AddContext({ block, notes, choices, sources, onChange }: PickerProps) {
   const allowed = block.context?.allowed ?? DEFAULT_CONTEXT_TYPES;
+  const sceneSynopsis = block.format === 'scene-synopsis';
   const noteChoices = useMemo(() => choices.map(source => ({
     ...source, groups: source.groups.map(group => ({
       ...group, entries: group.entries.filter(entry => {
         const note = notes.get(entry.node.id);
-        const type = note && promptContextType(note);
-        return type && allowed.includes(type);
+        if (!note) return false;
+        const type = promptContextType(note);
+        return type && allowed.includes(type) && (!sceneSynopsis ||
+          (type === 'scene' && !!promptSourceText(note.node.synopsis)));
       }),
     })),
   })).filter(source => source.name === 'Codex' ? allowed.includes('codex') : allowed.some(type => type !== 'codex')),
-  [allowed, choices, notes]);
+  [allowed, choices, notes, sceneSynopsis]);
   const actions = useMemo(() => {
     const values = new Map<string, { action: NotePickerAction; source: PromptSource }>();
+    if (sceneSynopsis) return values;
     if (allowed.includes('manuscript') && choices.some(list => list.name === 'Binder' && list.groups.some(group => group.entries.length))) {
       const source = { scope: 'manuscript', field: 'content' } as const;
       const id = promptSourceKey(source);
@@ -53,7 +57,7 @@ export function AddContext({ block, notes, choices, sources, onChange }: PickerP
       }
     }
     return values;
-  }, [allowed, choices, notes]);
+  }, [allowed, choices, notes, sceneSynopsis]);
   if (!noteChoices.length || sources.length >= MAX_PROMPT_SOURCES) return null;
   const name = promptBlockLabel(block);
   const first = sources[0];
@@ -73,7 +77,7 @@ export function AddContext({ block, notes, choices, sources, onChange }: PickerP
       const branch = note.section === 'binder' && note.node.children.length > 0 &&
         (note.node.kind === 'act' || note.node.kind === 'chapter' || note.node.kind === 'folder');
       const fields = Object.keys(PROMPT_SOURCE_FIELDS) as PromptSource['field'][];
-      const field = branch ? 'content' : fields.find(key => promptSourceText(note.node[key] ?? ''));
+      const field = sceneSynopsis ? 'synopsis' : branch ? 'content' : fields.find(key => promptSourceText(note.node[key] ?? ''));
       if (!field) {
         toast.info('This note has no text to add.');
         return;
@@ -97,13 +101,14 @@ export function ContextSources(props: PickerProps & { withPicker?: boolean; titl
           <div className="grid gap-1.5 rounded-md border border-border bg-background/60 p-2" key={key}>
             <span className="break-words text-xs" title={path}>{path}</span>
             <div className="flex items-center gap-1">
+              {props.block.format === 'scene-synopsis' ? <span className="flex-1 text-xs text-muted-foreground">Synopsis</span> :
               <select className={fieldClass + ' flex-1 py-1 text-xs'} aria-label={'Content from ' + path}
                 value={source.field} onChange={event => {
                   const field = event.target.value as PromptSource['field'];
                   onChange(current => current.map(item => promptSourceKey(item) === key ? { ...item, field } : item));
                 }}>
                 {Object.entries(PROMPT_SOURCE_FIELDS).map(([field, label]) => <option key={field} value={field}>{label}</option>)}
-              </select>
+              </select>}
               <Button type="button" variant="ghost" size="icon" className="size-7" aria-label={'Remove ' + path}
                 onClick={() => onChange(current => current.filter(item => promptSourceKey(item) !== key))}>
                 <X aria-hidden="true" />
