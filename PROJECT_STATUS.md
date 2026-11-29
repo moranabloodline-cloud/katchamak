@@ -896,7 +896,7 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
 
 ## 7. Dnevnik izmena (najnovije prvo)
 
-- **2026-11-29 — Scene Beats from Summary.** Prompt traži sažetak jedne scene i pozitivan ceo broj beatova. Preview sklapa uputstva za numerisanu listu, sažetak i povezane komponente Chat/DefaultContext i Chat/DefaultInstructions. Poruka i ručno dodat kontekst važe za trenutni pregled.
+- **2026-11-29 — Scene Beats from Summary.** Preview sklapa uputstva za numerisanu listu, sažetak izabranog Binder zapisa i komponente Chat/DefaultContext i Chat/DefaultInstructions. Birač prepoznaje i uvezene beleške sa sažetkom. Poruka i ručno dodat kontekst važe za trenutni pregled.
 
 - **2026-11-29 — General Chat.** Prompt povezuje Chat/DefaultContext i Chat/DefaultInstructions. Preview razrešava `{date.today}` i `{novel.title}`. Instructions popunjava System Message, a uneta poruka i ručno izabrani izvori popunjavaju User Message.
 

@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
   DEFAULT_CONTEXT_TYPES, MAX_PROMPT_LABEL, MAX_PROMPT_SOURCES, PROMPT_CONTEXT_TYPES, PROMPT_SOURCE_FIELDS,
-  promptBlockLabel, promptContextType, promptSourceKey, promptSourceName, promptSourceText,
+  isSceneSynopsisSource, promptBlockLabel, promptContextType, promptSourceKey, promptSourceName, promptSourceText,
   type PromptContextBlock, type PromptContextSettings, type PromptContextType, type PromptSource,
   type promptContextNotes,
 } from '@/lib/kachamak/prompt-composition';
@@ -32,12 +32,13 @@ export function AddContext({ block, notes, choices, sources, onChange }: PickerP
       ...group, entries: group.entries.filter(entry => {
         const note = notes.get(entry.node.id);
         if (!note) return false;
+        if (sceneSynopsis) return isSceneSynopsisSource(note) && !!promptSourceText(note.node.synopsis);
         const type = promptContextType(note);
-        return type && allowed.includes(type) && (!sceneSynopsis ||
-          (type === 'scene' && !!promptSourceText(note.node.synopsis)));
+        return type && allowed.includes(type);
       }),
     })),
-  })).filter(source => source.name === 'Codex' ? allowed.includes('codex') : allowed.some(type => type !== 'codex')),
+  })).filter(source => sceneSynopsis ? source.name === 'Binder' :
+    source.name === 'Codex' ? allowed.includes('codex') : allowed.some(type => type !== 'codex')),
   [allowed, choices, notes, sceneSynopsis]);
   const actions = useMemo(() => {
     const values = new Map<string, { action: NotePickerAction; source: PromptSource }>();
@@ -74,7 +75,7 @@ export function AddContext({ block, notes, choices, sources, onChange }: PickerP
     }} onPick={noteId => {
       const note = notes.get(noteId);
       if (!note) return;
-      const branch = note.section === 'binder' && note.node.children.length > 0 &&
+      const branch = !sceneSynopsis && note.section === 'binder' && note.node.children.length > 0 &&
         (note.node.kind === 'act' || note.node.kind === 'chapter' || note.node.kind === 'folder');
       const fields = Object.keys(PROMPT_SOURCE_FIELDS) as PromptSource['field'][];
       const field = sceneSynopsis ? 'synopsis' : branch ? 'content' : fields.find(key => promptSourceText(note.node[key] ?? ''));

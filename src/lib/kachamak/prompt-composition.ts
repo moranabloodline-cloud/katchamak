@@ -692,6 +692,10 @@ export function isPromptScene(note?: ContextNote): note is ContextNote {
   return note?.section === 'binder' && note.node.kind !== 'folder' && note.node.kind !== 'act';
 }
 
+export function isSceneSynopsisSource(note: ContextNote): boolean {
+  return isPromptScene(note) && (note.node.kind !== 'chapter' || note.node.children.length === 0);
+}
+
 function resolveSceneBeat(notes: ReadonlyMap<string, ContextNote>, beat: PromptSceneBeat) {
   const selected = beat.sceneId ? notes.get(beat.sceneId) : undefined;
   const scene = isPromptScene(selected) ? selected : undefined;
@@ -901,7 +905,7 @@ export function composePrompt(
     if (!glossary && block.kind === 'context') {
       const sceneSynopsis = block.format === 'scene-synopsis';
       references = promptContextSelection(block, input?.sources).flatMap(source =>
-        promptSourceNotes(source, notes).filter(note => !sceneSynopsis || promptContextType(note) === 'scene')
+        promptSourceNotes(source, notes).filter(note => !sceneSynopsis || isSceneSynopsisSource(note))
           .map(note => resolveReference(note, source.field))).filter(reference => reference.body);
       if (block.context?.includeNotes !== false) {
         for (const reference of references) {

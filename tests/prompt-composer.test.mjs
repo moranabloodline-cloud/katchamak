@@ -963,6 +963,10 @@ await selectNote(generalChatId);
 await go('Preview');
 assertEmptyGeneralChat();
 
+await act(async () => {
+  const importedScene = actions.addNode('binder', null, 'doc', 'Imported scene');
+  actions.updateNode('binder', importedScene, { content: '<p>Imported manuscript prose.</p>', synopsis: '<p>Imported scene synopsis.</p>' });
+});
 const sceneBeatsId = await treeMenu('New Scene Beats from Summary prompt', workshopFolder);
 const sceneBeats = findNode(current().sections.prompts, sceneBeatsId);
 assert.equal(sceneBeats.title, 'Scene Beats from Summary');
@@ -995,6 +999,10 @@ assert.match(systemPreview(), /<scene title="Continue here"[^>]*field="synopsis"
 assert.doesNotMatch(systemPreview(), /The lamp sputtered|Whole chapter summary/);
 assert.match(userPreview(), /No content in this message/);
 assert.equal(button('Copy prompt').disabled, false);
+await click(tool('Add context to Scene'));
+await click(button('Imported scene', contextPicker()));
+assert.match(systemPreview(), /<note title="Imported scene"[^>]*field="synopsis">\s*Imported scene synopsis/);
+assert.doesNotMatch(systemPreview(), /Imported manuscript prose|Current scene summary/);
 const customBeatAmount = field('Prompt preview').querySelector('input[placeholder="e.g. 10"]');
 await change(customBeatAmount, '0');
 assert.equal(button('Copy prompt').disabled, true);
@@ -1004,7 +1012,7 @@ assert.equal(button('Copy prompt').disabled, false);
 const sceneBeatsMessage = field('Prompt preview').querySelector('textarea[placeholder="What would you like feedback on?"]');
 await change(sceneBeatsMessage, 'Emphasize the turning point.');
 assert.match(userPreview(), /Emphasize the turning point/);
-assert.doesNotMatch(userPreview(), /Current scene summary|<codex>/);
+assert.doesNotMatch(userPreview(), /Imported scene synopsis|<codex>/);
 await click(button('Reset inputs'));
 assertEmptySceneBeats();
 await chooseContext('Additional Context', 'Codex', 'Harbor lighthouse');
