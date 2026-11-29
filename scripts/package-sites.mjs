@@ -20,6 +20,11 @@ async function previousStaticAssets(workerPath, currentAssets) {
 export async function packageSite(manifest) {
   const version = sourceVersion();
   await writeFile("out/app-version.json", JSON.stringify(version));
+  await bundle({
+    entryPoints: ["src/lib/kachamak/account-cloud-recovery.ts"],
+    outfile: "out/account-cloud-recovery.js",
+    bundle: true, minify: true, platform: "browser", target: "es2022",
+  });
   const assets = {};
   async function visit(dir) {
     for (const entry of await readdir(dir, { withFileTypes: true })) {

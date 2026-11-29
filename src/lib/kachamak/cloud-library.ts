@@ -962,12 +962,9 @@ export function acknowledgeCloudNotice(orderId:string,paidThrough:number){
 export async function exportCloudVersion(id:string,version:number){
   const owner=signedOwner();
   const {novel,files}=await restoreProject(owner,id,version);
-  const {projectArchive}=await import('./project-archive');
+  const {downloadProjectArchive}=await import('./project-archive');
   sameOwner(owner);
-  const link=document.createElement('a');
-  const title=novel.title.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,100)||'Draftopus';
-  link.href=URL.createObjectURL(projectArchive(novel,files));link.download=title+'-v'+version+'.tar';
-  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+  downloadProjectArchive(novel,files,version);
 }
 export async function removeCloudVersionHistory(id:string,head:number){
   const owner=signedOwner();await disableSync(owner,id);await deleteCloudCopy(owner,id,head);

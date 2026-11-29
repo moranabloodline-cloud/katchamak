@@ -35,6 +35,13 @@ const styles = `
   footer p + p{margin-top:7px}
   .membership{display:grid;gap:3px;margin:18px 0 0;padding:12px;border:1px solid var(--line);border-radius:8px}
   .membership dt{color:var(--muted);font-size:.85rem}.membership dd{margin:0;font-weight:650}
+  .recovery{margin-top:20px;padding-top:15px;border-top:1px solid var(--line)}
+  .recovery h2{font:700 1.15rem Georgia,serif;margin:0 0 8px}
+  .recovery-status{font-size:.9rem;margin-top:8px}
+  .recovery ul{list-style:none;display:grid;gap:8px;padding:0;margin:12px 0 0}
+  .recovery li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
+  .recovery li span{overflow-wrap:anywhere;min-width:0}
+  .recovery button:disabled{opacity:.6;cursor:default}
 `;
 
 function escapeHtml(value) {
@@ -43,7 +50,7 @@ function escapeHtml(value) {
   })[char]);
 }
 
-function renderPage(title, content, status = 200, providerOrigin) {
+function renderPage(title, content, status = 200, providerOrigin, recovery = false) {
   const oauthOrigins = typeof providerOrigin === 'string' && /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(providerOrigin)
     ? ` ${providerOrigin} https://accounts.google.com` : '';
   return new Response(`<!doctype html>
@@ -61,7 +68,7 @@ function renderPage(title, content, status = 200, providerOrigin) {
       // Same-origin form posts need a non-null Origin for the server's CSRF check.
       'Referrer-Policy': 'same-origin',
       'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': `default-src 'none'; base-uri 'none'; form-action 'self'${oauthOrigins}; frame-ancestors 'none'; img-src 'self'; style-src 'unsafe-inline'`,
+      'Content-Security-Policy': `default-src 'none'; base-uri 'none'; form-action 'self'${oauthOrigins}; frame-ancestors 'none'; img-src 'self'; style-src 'unsafe-inline'${recovery ? "; script-src 'self'; connect-src 'self'" : ''}`,
     },
   });
 }
@@ -241,7 +248,7 @@ export function draftopusAuthPage({ mode, next, googleEnabled, providerOrigin, e
     </footer>`, status, googleEnabled ? providerOrigin : undefined);
 }
 
-export function draftopusAccountPage({ email, active, licensePlan, billingAvailable, existingAccount }) {
+export function draftopusAccountPage({ email, active, licensePlan, billingAvailable, existingAccount, recoveryAccountId }) {
   if (!email) return new Response(null, {
     status: 303, headers: { Location: '/auth/sign-in?next=account', 'Cache-Control': 'private, no-store' },
   });
@@ -253,9 +260,16 @@ export function draftopusAccountPage({ email, active, licensePlan, billingAvaila
   }
   const action = active ? '<a class="action primary" href="/">Open Draftopus</a>'
     : billingAvailable ? '<a class="action primary" href="/checkout">Buy a lifetime license</a>' : '';
+  const recovery = Boolean(!active && recoveryAccountId);
   return renderPage('Your Draftopus account', `<p class="muted">${escapeHtml(email)}</p>
     <dl class="membership" id="membership"><dt>Membership &amp; License</dt>
       <dd>${active ? licensePlan === 'timed' ? 'Time-limited access active' : licensePlan === 'lifetime' ? 'Lifetime license active' : 'Application access granted' : 'No active license'}</dd></dl>
     <div class="actions">${action}<a class="action" href="/demo">Read the demo</a></div>
-    <footer>${active ? '<p><a href="/?settings=membership">Manage license and Cloud billing</a></p>' : ''}<p><a href="/auth/forgot-password">Reset password</a></p><p><a href="/auth/logout">Sign out</a></p></footer>`);
+    ${recovery ? `<div class="recovery" role="region" aria-labelledby="cloud-recovery-title" data-recovery-account="${escapeHtml(recoveryAccountId)}">
+      <h2 id="cloud-recovery-title">Cloud project downloads</h2>
+      <p class="muted">Download the latest synced copy of each project with its attachments.</p>
+      <p class="recovery-status" data-recovery-status role="status">Loading Cloud projects…</p>
+      <ul data-recovery-projects></ul>
+    </div><script src="/account-cloud-recovery.js" defer></script>` : ''}
+    <footer>${active ? '<p><a href="/?settings=membership">Manage license and Cloud billing</a></p>' : ''}<p><a href="/auth/forgot-password">Reset password</a></p><p><a href="/auth/logout">Sign out</a></p></footer>`, 200, undefined, recovery);
 }

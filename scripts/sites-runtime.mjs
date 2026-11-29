@@ -219,7 +219,10 @@ export default {
         }
         if (url.pathname === "/account") {
           if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
-          return withSession(draftopusAccountPage({ email: profile.email, active: profile.applicationAccess, licensePlan: profile.license.plan, billingAvailable: commerceAvailable(env, "lifetime", request) }));
+          const recoveryAccountId = !profile.applicationAccess &&
+            (await readCloudEntitlement(env.DB, account.id, env, Date.now(), request)).recoveryAccess ? account.id : undefined;
+          return withSession(draftopusAccountPage({ email: profile.email, active: profile.applicationAccess, licensePlan: profile.license.plan,
+            billingAvailable: commerceAvailable(env, "lifetime", request), recoveryAccountId }));
         }
         if (url.pathname !== "/demo" && !profile.applicationAccess) return withSession(toPage("/demo"));
       }

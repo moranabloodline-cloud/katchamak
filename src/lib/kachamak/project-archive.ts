@@ -37,3 +37,13 @@ export function projectArchive(novel: Novel, files: DeviceFile[]) {
   parts.push(new Uint8Array(1024));
   return new Blob(parts,{type:'application/x-tar'});
 }
+
+export function downloadProjectArchive(novel: Novel, files: DeviceFile[], revision: number) {
+  const title = novel.title.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 100) || 'Draftopus';
+  const url = URL.createObjectURL(projectArchive(novel, files));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = title + '-v' + revision + '.tar';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

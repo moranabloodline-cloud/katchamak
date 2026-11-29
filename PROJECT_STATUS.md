@@ -1,3 +1,5 @@
+> **2026-11-29 — Cloud preuzimanje posle Lifetime refunda.** My Account prikazuje poslednju sinhronizovanu reviziju svakog dostupnog Cloud projekta i preuzima je kao TAR arhivu sa rukopisom i prilozima. Nalog bez aktivne licence ide na demo, a Cloud upis ostaje zaključan.
+>
 > **2026-11-29 — Nastavak Cloud sinhronizacije posle obnove.** Kada aplikacija potvrdi da je Cloud ponovo aktivan, pozadinska sinhronizacija nastavlja red za projekte pauzirane zbog isteka. Red zadržava lokalne izmene i priloge. Sukobi revizija i drugi trajni razlozi za pauzu i dalje traže odgovarajuću radnju.
 >
 > **2026-11-29 — Scene Beats from Summary u Workshop Chats.** Amount počinje na 12 i prihvata 4, 8 ili ručni unos. System Message koristi sažetak izabrane scene, a User Message počinje prazan.
@@ -897,6 +899,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-29 — My Account:** Sandbox provera sa odobrenim Lifetime refundom potvrdila je preuzimanje arhive, identičan prilog, preusmeravanje na demo i odbijanje Cloud upisa i zahteva sa identitetom drugog naloga.
 
 - **2026-11-29 — Scene Beats from Summary.** Preview sklapa uputstva za numerisanu listu, sažetak izabranog Binder zapisa i komponente Chat/DefaultContext i Chat/DefaultInstructions. Birač prepoznaje i uvezene beleške sa sažetkom. Poruka i ručno dodat kontekst važe za trenutni pregled.
 

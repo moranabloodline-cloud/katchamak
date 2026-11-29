@@ -1,5 +1,5 @@
 import {captureUpload, syncJobs, updateJob, type DeviceFile, type SyncJob} from './device-library';
-import {isUsableBackup} from './store';
+import {isReadableProject} from './project-validation';
 import type {Novel} from './types';
 
 const chunkSize=4*1024*1024;
@@ -124,7 +124,7 @@ export async function restoreProject(owner:string,projectId:string,revision:numb
   const manifest:Manifest=JSON.parse(await (await blob(version.manifestHash)).text());
   if(manifest.version!==1||manifest.projectId!==projectId||!Array.isArray(manifest.files))throw new Error('This Cloud version cannot be restored.');
   const novel:Novel=JSON.parse(await (await assembled(manifest.content)).text());
-  if(novel.id!==projectId||!isUsableBackup(novel))throw new Error('This Cloud version contains an invalid project.');
+  if(novel.id!==projectId||!isReadableProject(novel))throw new Error('This Cloud version contains an invalid project.');
   const files:DeviceFile[]=[];
   const ids=new Set<string>();
   for(const f of manifest.files){
