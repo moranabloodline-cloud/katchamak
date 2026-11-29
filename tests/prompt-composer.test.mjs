@@ -412,6 +412,9 @@ const languageMessage = { id: 'chat-language', kind: 'text', label: 'Component t
 const languageText = projectLanguage => composePrompt([languageMessage], new Map(), new Map(), { projectLanguage }).parts[0].text;
 assert.equal(languageText(undefined), 'Format the response in Markdown. Avoid HTML tags.\n\nUse General English spelling and grammar.');
 assert.match(languageText('  British English  '), /Use British English spelling and grammar\.$/);
+assert.match(languageText('en-US'), /Use American English spelling and grammar\.$/);
+assert.match(languageText('en-GB'), /Use British English spelling and grammar\.$/);
+assert.match(languageText('zz'), /Use zz spelling and grammar\.$/);
 assert.match(languageText('  '), /Use General English spelling and grammar\.$/);
 const literalInput = { kind: 'input', id: 'literal-text', label: 'Instructions', text: '{novel.language}' };
 assert.equal(composePrompt([literalInput], new Map(), new Map(), { projectLanguage: 'British English' }).parts[0].text, '{novel.language}');

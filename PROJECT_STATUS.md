@@ -1,4 +1,4 @@
-> **2026-11-29 — Chat/DefaultInstructions.** Tekst komponente u pregledu razvija oznaku `{novel.language}` u sačuvani jezik romana. Ako je polje prazno, koristi General English.
+> **2026-11-29 — Chat/DefaultInstructions.** Pregled prikazuje naziv sačuvanog jezika romana umesto oznake `{novel.language}`. Ako je polje prazno, koristi General English.
 >
 > **2026-11-29 — Additional Instructions.** Jedno neobavezno polje Instructions dodaje uvod i blok `<instructions>` kad je unet tekst.
 >

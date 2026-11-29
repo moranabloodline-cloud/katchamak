@@ -371,6 +371,16 @@ export type ResolvedPromptInput = { key: string; block: PromptInputBlock; from?:
 const MAX_EXPANDED_BLOCKS = 400;
 const MAX_COMPONENT_DEPTH = 12;
 
+function promptLanguageLabel(projectLanguage?: string): string {
+  const language = projectLanguage?.trim() || 'General English';
+  if (!/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(language)) return language;
+  try {
+    return new Intl.DisplayNames('en', { type: 'language', fallback: 'none' }).of(language) ?? language;
+  } catch {
+    return language;
+  }
+}
+
 export function composePrompt(
   blocks: readonly PromptBlock[],
   notes: ReadonlyMap<string, ContextNote>,
@@ -381,7 +391,6 @@ export function composePrompt(
     projectLanguage?: string;
   } = {},
 ) {
-  const language = projectLanguage?.trim() || 'General English';
   const included = new Map<string, PromptLibraryEntry>();
   const definitions = new Map<string, ResolvedPromptInput>();
   const entries: { id: string; block: PromptBlock; role: PromptRole; inputKey: string }[] = [];
@@ -467,7 +476,9 @@ export function composePrompt(
       const introduction = block.context?.introduction?.trim();
       if (content.length && introduction) content.unshift(introduction);
     } else {
-      content.push(block.kind === 'text' && block.showLabel === false ? text.replaceAll('{novel.language}', () => language) : text);
+      content.push(block.kind === 'text' && block.showLabel === false
+        ? text.replaceAll('{novel.language}', () => promptLanguageLabel(projectLanguage))
+        : text);
     }
     const selected = block.kind === 'input' && block.choices
       ? selectedPromptChoices(block.choices, text, input?.choiceIds) : [];
