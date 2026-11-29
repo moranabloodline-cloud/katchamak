@@ -73,6 +73,7 @@ type PromptBlockFields = { id: string; label: string; text: string; message?: Pr
 type InputFields = { description?: string; required?: boolean; sourceText?: true; hideInput?: true };
 export type PromptTextBlock = PromptBlockFields & InputFields & {
   kind: 'input'; choices?: PromptChoices; instructionIntroduction?: string; wordCount?: true | 'summary-limit';
+  format?: 'expand-instructions' | 'target-word-count';
 };
 export type PromptContextBlock = PromptBlockFields & InputFields & {
   kind: 'context'; sources: PromptSource[]; context?: PromptContextSettings;
@@ -97,7 +98,17 @@ export type PromptSceneSummary = Pick<PromptInput, 'text' | 'sources'> & {
   includePersonas?: boolean;
 };
 
+export type PromptTextReplacement = {
+  noteId?: string;
+  text?: string;
+  textBefore?: string;
+  textAfter?: string;
+  pointOfView?: string;
+  includePersonas?: boolean;
+};
+
 const sceneSummaryMarker = '{scene.summary}';
+const textReplacementMarker = '{text.replacement}';
 export const sceneSummaryContext: PromptContextBlock = {
   id: 'scene-summary-context', kind: 'context', label: 'Additional Context', text: '', sources: [],
   context: { allowed: DEFAULT_CONTEXT_TYPES, buttonLabel: 'Context', deduplicate: true },
@@ -154,6 +165,24 @@ function makeWordCountBlock(wordCount: NonNullable<PromptTextBlock['wordCount']>
   };
 }
 
+function makeChoiceInput(length: boolean): PromptTextBlock {
+  return {
+    id: uid(), kind: 'input', label: length ? 'Length' : 'Instructions', text: '', message: 'system',
+    description: length ? 'Set a target length relative to the original or enter your own.' : 'Choose the changes you want to make.',
+    choices: {
+      defaults: [], multiple: !length, combineWithText: !length,
+      options: length ? [
+        { ...makePromptOption('Double', 'Aim for roughly twice the original length.'), wordMultiplier: 2 },
+        { ...makePromptOption('Triple', 'Aim for roughly three times the original length.'), wordMultiplier: 3 },
+      ] : [
+        makePromptOption('Setting', 'Ground the passage in specific details of its setting.'),
+        makePromptOption('Sensory detail', 'Add sensory details that the viewpoint character would notice.'),
+        makePromptOption('Character depth', 'Develop the character’s reactions and motivations.'),
+      ],
+    },
+  };
+}
+
 export function makePromptBlock(kind: keyof typeof PROMPT_BLOCK_MENU): PromptBlock {
   if (kind === 'system' || kind === 'user' || kind === 'assistant') {
     return { id: uid(), kind: 'text', label: PROMPT_MESSAGES[kind], text: '', message: kind, showLabel: false };
@@ -180,22 +209,7 @@ export function makePromptBlock(kind: keyof typeof PROMPT_BLOCK_MENU): PromptBlo
     };
   }
   if (kind === 'preset-instructions' || kind === 'preset-length') {
-    const length = kind === 'preset-length';
-    return {
-      id: uid(), kind: 'input', label: length ? 'Length' : 'Instructions', text: '', message: 'system',
-      description: length ? 'Set a target length relative to the original or enter your own.' : 'Choose the changes you want to make.',
-      choices: {
-        defaults: [], multiple: !length, combineWithText: !length,
-        options: length ? [
-          { ...makePromptOption('Double', 'Aim for roughly twice the original length.'), wordMultiplier: 2 },
-          { ...makePromptOption('Triple', 'Aim for roughly three times the original length.'), wordMultiplier: 3 },
-        ] : [
-          makePromptOption('Setting', 'Ground the passage in specific details of its setting.'),
-          makePromptOption('Sensory detail', 'Add sensory details that the viewpoint character would notice.'),
-          makePromptOption('Character depth', 'Develop the character’s reactions and motivations.'),
-        ],
-      },
-    };
+    return makeChoiceInput(kind === 'preset-length');
   }
   const fields = { id: uid(), label: PROMPT_BLOCKS[kind], text: '' };
   return kind === 'context' ? { ...fields, kind, sources: [] } : { ...fields, kind };
@@ -295,6 +309,8 @@ export function validPromptBlocks(value: unknown): boolean {
       || (block.instructionIntroduction !== undefined &&
         (block.kind !== 'input' || !limitedText(block.instructionIntroduction, MAX_PROMPT_DESCRIPTION)))
       || (block.wordCount !== undefined && (block.kind !== 'input' || (block.wordCount !== true && block.wordCount !== 'summary-limit')))
+      || (block.format !== undefined && (block.kind !== 'input' ||
+        (block.format !== 'expand-instructions' && block.format !== 'target-word-count')))
       || (block.context !== undefined && (block.kind !== 'context' || !validContextSettings(block.context)))
       || (block.choices !== undefined && (block.kind !== 'input' || !validPromptChoices(block.choices)))) return false;
     ids.add(block.id);
@@ -381,6 +397,36 @@ export function makeSceneSummaryPrompt(novel: Novel): PromptBlock[] {
     ...includeNovelcrafterComponent(components, 'Additional Instructions', 'system'),
     ...includeNovelcrafterComponent(components, 'Personas', 'user'),
     message('user', sceneSummaryMarker),
+  ];
+}
+
+export function makeExpandPrompt(novel: Novel): PromptBlock[] {
+  const components = [...promptLibrary(novel).components.values()];
+  const instructions: PromptTextBlock = {
+    id: uid(), kind: 'input', label: 'Instructions', text: '', message: 'system', format: 'expand-instructions',
+    description: 'How should the selected passage be expanded?',
+    choices: {
+      defaults: [], multiple: true, combineWithText: true,
+      options: [
+        makePromptOption('Add: Sensory details', 'Add sensory details the viewpoint character would notice, such as sound, texture, or scent.'),
+        makePromptOption('Add: Feelings', 'Develop the character’s feelings and show how the events affect them.'),
+        makePromptOption('Add: Introspection', 'Deepen the viewpoint character’s inner thoughts and internal dialogue about what is happening.'),
+      ],
+    },
+  };
+  return [
+    message('system', 'Expand the selected passage as a prose editor. Preserve its tense, point of view, diction, and sentence rhythm. Follow {novel.language} spelling and grammar.'),
+    instructions,
+    { ...makeChoiceInput(true), format: 'target-word-count', description: 'How long should the expanded passage be?' },
+    message('system', [
+      'Preserve the meaning of any dialogue while letting its wording develop to fit the requested length.',
+      'Start a new paragraph when the speaker or location changes, a character enters, or the focus shifts between thought and action.',
+      'Treat the text before and after the selection as background. Return only the expanded selection.',
+    ].join('\n\n')),
+    ...includeNovelcrafterComponent(components, 'Personas', 'user'),
+    ...includeNovelcrafterComponent(components, 'Codex', 'user'),
+    ...includeNovelcrafterComponent(components, 'Additional Context', 'user'),
+    message('user', textReplacementMarker),
   ];
 }
 
@@ -534,6 +580,28 @@ function resolveSceneSummary(notes: ReadonlyMap<string, ContextNote>, selection?
   return { scenePath: selected?.path, message: parts.join('\n\n'), hasPersonas: false };
 }
 
+function resolveTextReplacement(notes: ReadonlyMap<string, ContextNote>, selection?: PromptTextReplacement) {
+  const note = selection?.noteId ? notes.get(selection.noteId) : undefined;
+  const selected = isPromptScene(note) ? note : undefined;
+  const binderText = selected ? promptSourceText(selected.node.content).replace(/\r\n?/g, '\n') : '';
+  const text = selection?.text?.trim() ?? '';
+  const words = text ? text.split(/\s+/).length : 0;
+  const parts: string[] = [];
+  if (words) {
+    const pointOfView = selection?.pointOfView?.trim();
+    const before = (selection?.textBefore?.match(/\S+\s*/g) ?? []).slice(-200).join('').trim();
+    const after = (selection?.textAfter?.match(/\S+\s*/g) ?? []).slice(0, 200).join('').trim();
+    if (pointOfView) parts.push(promptXmlBlock('pointOfView', escapePromptXml(pointOfView)));
+    if (before || after) {
+      parts.push('Use the surrounding prose to understand the selection.');
+      if (before) parts.push(promptXmlBlock('textBefore', escapePromptXml(before)));
+      if (after) parts.push(promptXmlBlock('textAfter', escapePromptXml(after)));
+    }
+    parts.push(promptXmlBlock('text', escapePromptXml(text), { words: String(words) }));
+  }
+  return { binderPath: selected?.path, binderText, text, words, message: parts.join('\n\n'), hasPersonas: false };
+}
+
 type PromptInputBlock = PromptTextBlock | PromptContextBlock;
 export type ResolvedPromptInput = { key: string; block: PromptInputBlock; from?: PromptLibraryEntry };
 
@@ -554,13 +622,14 @@ export function composePrompt(
   blocks: readonly PromptBlock[],
   notes: ReadonlyMap<string, ContextNote>,
   inputs: ReadonlyMap<string, PromptInput>,
-  { components, rootComponent, projectLanguage, projectSeries, sceneBeat, sceneSummary }: {
+  { components, rootComponent, projectLanguage, projectSeries, sceneBeat, sceneSummary, textReplacement }: {
     components?: ReadonlyMap<string, PromptLibraryEntry>;
     rootComponent?: string;
     projectLanguage?: string;
     projectSeries?: string;
     sceneBeat?: PromptSceneBeat;
     sceneSummary?: PromptSceneSummary;
+    textReplacement?: PromptTextReplacement;
   } = {},
 ) {
   const included = new Map<string, PromptLibraryEntry>();
@@ -605,6 +674,10 @@ export function composePrompt(
   const summary = entries.some(({ block }) =>
     block.kind === 'text' && block.showLabel === false && block.text.trim() === sceneSummaryMarker)
     ? resolveSceneSummary(notes, sceneSummary) : undefined;
+  const replacement = entries.some(({ block }) =>
+    block.kind === 'text' && block.showLabel === false && block.text.trim() === textReplacementMarker)
+    ? resolveTextReplacement(notes, textReplacement) : undefined;
+  const explicitContext = !!(scene || replacement);
 
   const sourceText = new Map<string, string>();
   const noteTexts = new Map<string, string>();
@@ -622,7 +695,7 @@ export function composePrompt(
     const summarySource = entry.block.kind === 'text' && entry.block.showLabel === false && entry.block.text.trim() === sceneSummaryMarker;
     let block = summarySource ? { ...sceneSummaryContext, id: entry.block.id } : entry.block;
     const input: PromptInput | undefined = summarySource ? sceneSummary : isPromptInput(block)
-      ? promptInputForUse(block.hideInput ? undefined : inputs.get(inputKey), !!scene)
+      ? promptInputForUse(block.hideInput ? undefined : inputs.get(inputKey), explicitContext)
       : undefined;
     const glossary = entry.block.kind === 'text' && entry.block.showLabel === false && entry.block.text.trim() === '{codex.context}';
     let references: ReturnType<typeof resolveReference>[] = [];
@@ -631,7 +704,7 @@ export function composePrompt(
         deduplicate: true,
         introduction: 'Use the following Codex glossary to keep characters, places, objects, and lore consistent.',
       } };
-      if (!scene) {
+      if (!explicitContext) {
         codexReferences ??= [...notes.values()].filter(note => note.section === 'codex').map(note => {
           const content = resolveReference(note, 'content');
           return content.body ? content : resolveReference(note, 'synopsis');
@@ -646,8 +719,8 @@ export function composePrompt(
         for (const reference of references) {
           const { note } = reference;
           if (note.section === 'codex') {
-            if (scene && block.context?.deduplicate) chosenCodex[role].push(reference);
-            if (!scene) selectedCodex[role].add(note.node.id);
+            if (explicitContext && block.context?.deduplicate) chosenCodex[role].push(reference);
+            if (!explicitContext) selectedCodex[role].add(note.node.id);
           }
           if (!block.context?.deduplicate) supplied[role].add(note.node.id);
         }
@@ -662,6 +735,7 @@ export function composePrompt(
     const contextType = contextTemplate?.[1];
     const contextBody = contextTemplate?.[2]?.trim();
     const counted = isPromptInput(block) && block.sourceText;
+    const replacementSource = rawText && text === textReplacementMarker;
     const choices = block.kind === 'input' && block.choices
       ? selectedPromptChoices(block.choices, text, input?.choiceIds) : [];
     if (block.kind === 'input' && block.wordCount) {
@@ -675,6 +749,7 @@ export function composePrompt(
       };
     }
     if (counted && text) sourceText.set('input/' + inputKey, text);
+    if (replacementSource && replacement?.text) sourceText.set('input/' + inputKey, replacement.text);
     const content: string[] = [];
     if (block.kind === 'context') {
       const groups = new Map<string, string[]>();
@@ -683,7 +758,7 @@ export function composePrompt(
         else groups.set('additional_context', [escapePromptXml(text)]);
       }
       const added = new Set<string>();
-      const contextReferences = glossary && scene ? chosenCodex[role] : references;
+      const contextReferences = glossary && explicitContext ? chosenCodex[role] : references;
       for (const { key, note, field, body } of block.context?.includeNotes === false ? [] : contextReferences) {
         if (glossary && selectedCodex[role].has(note.node.id)) continue;
         if (added.has(key) || (block.context?.deduplicate && supplied[role].has(note.node.id))) continue;
@@ -708,7 +783,9 @@ export function composePrompt(
       if (contextBody) {
         if (scene) scene.hasPersonas = true;
         if (summary) summary.hasPersonas = true;
-        if ((!scene || sceneBeat?.includePersonas) && (!summary || sceneSummary?.includePersonas)) content.push(
+        if (replacement) replacement.hasPersonas = true;
+        if ((!scene || sceneBeat?.includePersonas) && (!summary || sceneSummary?.includePersonas) &&
+          (!replacement || textReplacement?.includePersonas)) content.push(
           'Use these author preferences when preparing your response.',
           promptXmlBlock('personas', escapePromptXml(contextBody)),
         );
@@ -725,6 +802,8 @@ export function composePrompt(
       content.push(scene.textBefore);
     } else if (rawText && scene && text === '{scene.beat}') {
       content.push(scene.instructions);
+    } else if (replacementSource && replacement) {
+      content.push(replacement.message);
     } else {
       content.push(rawText
         ? text.replace(/\{(?:novel\.language|scene\.tense)\}/g, marker => marker === '{novel.language}'
@@ -733,26 +812,34 @@ export function composePrompt(
     }
     return {
       id, block, role, inputKey, content, summarySource, selected: choices, satisfied: !!(text || references.length),
-      structured: block.kind === 'context' || !!contextTemplate || (rawText && (text === '{storySoFar}' || text === '{scene.beat}')),
+      structured: block.kind === 'context' || !!contextTemplate || replacementSource ||
+        (rawText && (text === '{storySoFar}' || text === '{scene.beat}')),
     };
   });
   const sourceWords = [...sourceText.values()].reduce((count, text) => count + text.split(/\s+/).length, 0);
   const missing: { id: string; label: string }[] = [];
   const parts = drafts.flatMap(({ id, block, role, inputKey, content, summarySource, selected, satisfied, structured }) => {
     const choices = selected.map(option => {
-      const words = sourceWords * promptWordMultiplier(option);
+      const basis = block.kind === 'input' && block.format === 'target-word-count' ? replacement?.words ?? 0 : sourceWords;
+      const words = basis * promptWordMultiplier(option);
       const text = option.text.trim() || option.label.trim();
       return words ? [text, 'Target about ' + words.toLocaleString('en-US') + ' words.'].filter(Boolean).join(' ') : text;
     });
-    const text = [...choices, ...content].filter(Boolean).join('\n\n');
+    const text = [...choices, ...content].filter(Boolean).join('\n\n') || (block.kind === 'input' && block.format === 'expand-instructions'
+      ? 'Flesh out the scene with concrete details, fuller descriptions, and context that fits the passage.' : '');
     if (!text) {
       if (!satisfied && isPromptInput(block) && block.required && !missing.some(item => item.id === inputKey)) {
         missing.push({ id: inputKey, label: promptBlockLabel(block) });
       }
       return [];
     }
-    if (block.kind === 'input' && block.instructionIntroduction !== undefined) {
-      const message = [block.instructionIntroduction.trim(), promptXmlBlock('instructions', escapePromptXml(text))]
+    if (block.kind === 'input' && block.format === 'target-word-count') {
+      const count = readPromptWordCount(text);
+      const target = count ? 'Aim for about ' + count.toLocaleString('en-US') + ' words.' : text;
+      return [{ id, label: '', text: promptXmlBlock('targetWordCount', escapePromptXml(target)), role, structured: true }];
+    }
+    if (block.kind === 'input' && (block.instructionIntroduction !== undefined || block.format === 'expand-instructions')) {
+      const message = [block.instructionIntroduction?.trim(), promptXmlBlock('instructions', escapePromptXml(text))]
         .filter(Boolean).join('\n\n');
       return [{ id, label: '', text: message, role, structured: true }];
     }
@@ -761,5 +848,5 @@ export function composePrompt(
   });
   const inputDefinitions = [...definitions.values()].sort((a, b) =>
     Number(b.block.kind === 'input' && !!b.block.wordCount) - Number(a.block.kind === 'input' && !!a.block.wordCount));
-  return { parts, missing, inputDefinitions, included: [...included.values()], issues: [...issues], sourceWords, scene, summary };
+  return { parts, missing, inputDefinitions, included: [...included.values()], issues: [...issues], sourceWords, scene, summary, replacement };
 }

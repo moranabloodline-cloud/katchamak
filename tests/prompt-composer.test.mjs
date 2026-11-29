@@ -506,6 +506,7 @@ assert.match(field('Component text preview').textContent, /No content in this me
 let sceneFolder;
 let sceneToContinue;
 let summaryFolder;
+let replacementFolder;
 await act(async () => {
   const usedComponents = [instructionsId, personasId, codexId, additionalId]
     .map(componentId => findNode(current().sections.prompts, componentId));
@@ -520,6 +521,7 @@ await act(async () => {
   }
   sceneFolder = actions.addNode('prompts', promptLibraryFolder, 'folder', 'Scene Beat Completions');
   summaryFolder = actions.addNode('prompts', promptLibraryFolder, 'folder', 'Scene Summarizations');
+  replacementFolder = actions.addNode('prompts', promptLibraryFolder, 'folder', 'Text Replacements');
   const actId = actions.addNode('binder', null, 'act', 'Harbor Act');
   const chapterId = actions.addNode('binder', actId, 'chapter', 'Harbor Chapter');
   const sceneBefore = actions.addNode('binder', chapterId, 'scene', 'Before the beat');
@@ -529,6 +531,10 @@ await act(async () => {
   actions.updateNode('binder', sceneBefore, { synopsis: '<p>Earlier summary &amp; evidence.</p>', content: '<p>The earlier lamp flashed.</p>' });
   actions.updateNode('binder', sceneToContinue, { synopsis: '<p>Current scene summary.</p>', content: '<p>The lamp sputtered.</p>' });
   actions.updateNode('binder', sceneAfter, { synopsis: '<p>Later summary.</p>' });
+  const expandScene = actions.addNode('binder', chapterId, 'scene', 'Passage to expand');
+  actions.updateNode('binder', expandScene, {
+    content: '<p>Earlier ' + 'before '.repeat(200) + 'The lamp &amp; tide. ' + 'after '.repeat(200) + 'Later</p>',
+  });
   const lighthouse = actions.addNode('codex', null, 'doc', 'Harbor lighthouse');
   actions.updateNode('codex', lighthouse, { content: '<p>A stone tower at the harbor mouth.</p>' });
   actions.setTab('prompts');
@@ -679,6 +685,73 @@ await selectNote(generalPurposeId);
 await selectNote(defaultSummaryId);
 await go('Preview');
 assertEmptySummary();
+
+const expandId = await treeMenu('New Expand prompt', replacementFolder);
+const expand = findNode(current().sections.prompts, expandId);
+assert.equal(expand.title, 'Expand');
+assert.ok(isReadableProject(current()));
+await go('Advanced');
+assert.deepEqual([...field('Input definitions').querySelectorAll('h3')].map(heading => heading.textContent),
+  ['Instructions', 'Length', 'Additional Context']);
+assert.deepEqual([...field('Included Components').querySelectorAll('li button')].map(item => item.textContent.split(' / ').pop()),
+  ['Personas', 'Codex', 'Additional Context']);
+await go('Preview');
+const assertEmptyExpand = () => {
+  assert.match(userPreview(), /No content in this message/);
+  assert.match(systemPreview(), /<instructions>.*Flesh out the scene/s);
+  assert.doesNotMatch(systemPreview(), /<targetWordCount>/);
+  assert.equal(button('Copy User Message').disabled, true);
+  assert.ok(!button('Clear passage'));
+};
+assertEmptyExpand();
+await click(button('Add: Sensory details', field('Instructions choices')));
+await click(button('Add: Feelings', field('Instructions choices')));
+await click(button('Add: Introspection', field('Instructions choices')));
+await change(field('Instructions custom text'), 'Give the setting more space.');
+assert.match(systemPreview(), /<instructions>.*Add sensory details.*Develop the character’s feelings.*Deepen the viewpoint.*Give the setting more space/s);
+assert.doesNotMatch(systemPreview(), /Flesh out the scene/);
+await click(button('Double', field('Length choices')));
+assert.match(systemPreview(), /<targetWordCount>.*twice the original length/s);
+assert.doesNotMatch(systemPreview(), /Target about 0 words/);
+await click(button('Choose text from Binder'));
+await click(button('Passage to expand', document.querySelector('[role="dialog"][aria-label="Choose text from Binder"]')));
+assert.match(userPreview(), /No content in this message/);
+assert.equal(button('Use selection').disabled, true);
+const passage = field('Text to expand').querySelector('textarea[readonly]');
+const start = passage.value.indexOf('The lamp & tide.');
+await act(async () => {
+  passage.focus();
+  passage.dispatchEvent(new dom.MouseEvent('mousedown', { bubbles: true, button: 0 }));
+  passage.setSelectionRange(start, start + 'The lamp & tide.'.length);
+  passage.dispatchEvent(new dom.MouseEvent('mouseup', { bubbles: true, button: 0 }));
+});
+assert.equal(button('Use selection').disabled, false);
+await click(button('Use selection'));
+assert.match(userPreview(), /<text words="4">\s+The lamp &amp; tide\.\s+<\/text>/);
+assert.equal(userPreview().match(/<textBefore>\s*([\s\S]*?)\s*<\/textBefore>/)[1], 'before '.repeat(200).trim());
+assert.equal(userPreview().match(/<textAfter>\s*([\s\S]*?)\s*<\/textAfter>/)[1], 'after '.repeat(200).trim());
+assert.doesNotMatch(userPreview(), /<codex>|<personas>|Earlier|Later/);
+assert.match(systemPreview(), /Target about 8 words/);
+await click(button('Triple', field('Length choices')));
+assert.match(systemPreview(), /Target about 12 words/);
+await change(field('Length custom text'), '400');
+assert.match(systemPreview(), /<targetWordCount>\s+Aim for about 400 words\./);
+await click(button('Clear passage'));
+assert.match(userPreview(), /No content in this message/);
+await chooseContext('Additional Context', 'Codex', 'Harbor lighthouse');
+assert.match(userPreview(), /<codex>.*Harbor lighthouse/s);
+assert.doesNotMatch(userPreview(), /<text words=|<textBefore>|<personas>|Lantern &amp; tide/);
+await change(field('Text to expand').querySelector('textarea'), 'The light fell.');
+await click(button('Copy User Message'));
+assert.match(copied, /<codex>.*<text words="3">\s+The light fell\./s);
+assert.doesNotMatch(copied, /<textBefore>|<textAfter>|<targetWordCount>/);
+await click(button('Reset inputs'));
+assertEmptyExpand();
+await change(field('Text to expand').querySelector('textarea'), 'Temporary passage.');
+await selectNote(defaultSummaryId);
+await selectNote(expandId);
+await go('Preview');
+assertEmptyExpand();
 
 await selectNote(id);
 

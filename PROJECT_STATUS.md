@@ -1,3 +1,5 @@
+> **2026-11-29 — Expand u Text Replacements.** Preview prihvata označeni odlomak iz Bindera ili nalepljeni tekst. Dužina se računa iz odlomka i korisnička poruka počinje prazna dok se ne doda tekst ili kontekst.
+>
 > **2026-11-29 — Default za Scene Summarizations.** System Message koristi jezik romana i ograničenje od 80 reči po otvaranju. User Message se popunjava izborom scene iz Bindera ili dodavanjem konteksta za taj pregled.
 >
 > **2026-11-29 — General Purpose.** Nova upotreba počinje praznom korisničkom porukom. Izbor scene, dužine i dodatnog konteksta popunjava odgovarajuće delove pregleda. Codex glosar koristi samo zapise izabrane za tu upotrebu.
@@ -883,6 +885,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-29 — Expand.** Instructions kombinuje čulne detalje, osećanja, introspekciju i slobodan unos. Length prihvata Double, Triple ili sopstvenu dužinu. User Message povezuje Personas, Codex i Additional Context i odvojeno prikazuje označeni tekst i do 200 reči okolnog teksta sa svake strane.
 
 - **2026-11-29 — Scene Summarizations.** Default povezuje Additional Instructions i Personas. Words nudi 80, 120 i 300 ili ručni unos. Preview počinje praznom korisničkom porukom, sastavlja označen tekst scene ili izabrani kontekst i briše privremeni izbor pri resetovanju.
 

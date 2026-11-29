@@ -35,7 +35,7 @@ import {type CanvasInspectorTab, changeInspectorTab, clampInspectorWidth, inspec
 import {moveWorkspaceTabOrder,workspaceTabs,isWorkspaceTabHidden,revealWorkspaceTab,visibleTabLocation,workspaceTabNameTaken} from './workspace-tabs';
 import type {WorkspaceTabKey} from './types';
 import {validDocumentTarget} from './document-target';
-import {makePromptBlock, makeSceneBeatPrompt, makeSceneSummaryPrompt, validPromptBlocks} from './prompt-composition';
+import {makeExpandPrompt, makePromptBlock, makeSceneBeatPrompt, makeSceneSummaryPrompt, validPromptBlocks} from './prompt-composition';
 import {familyDeletionImpact,validFamilyMembers,validFamilyRelationships} from './family-tree';
 import {relationshipKey,validKind} from './kinship';
 import {availableProjectImage, validProjectImage, galleryImageRef, projectImageRefs, type GalleryImage} from './project-image';
@@ -176,7 +176,7 @@ interface KachamakState {
   addNode: (
     section: SectionKey,
     parentId: string | null,
-    kind?: NoteNode["kind"] | "prompt" | "prompt-component" | "scene-beat-prompt" | "scene-summary-prompt" | TransactionType | { templateId: string } | {bookStyle:import("./book-style").BookStyle},
+    kind?: NoteNode["kind"] | "prompt" | "prompt-component" | "scene-beat-prompt" | "scene-summary-prompt" | "expand-prompt" | TransactionType | { templateId: string } | {bookStyle:import("./book-style").BookStyle},
     title?: string,
     visibleRootBlocks?: DetailBlockKey[]
   ) => string | null;
@@ -873,16 +873,20 @@ export const useKachamak = create<KachamakState>()(
         const component = kind === "prompt-component";
         const sceneBeat = kind === "scene-beat-prompt";
         const sceneSummary = kind === "scene-summary-prompt";
-        const prompt = kind === "prompt" || component || sceneBeat || sceneSummary;
+        const expand = kind === "expand-prompt";
+        const prompt = kind === "prompt" || component || sceneBeat || sceneSummary || expand;
         if (financial && section !== "finance") return null;
         if (prompt && section !== "prompts") return null;
+        const promptTitle = expand ? "Expand" : sceneSummary ? "Default" : sceneBeat ? "General Purpose" :
+          component ? "New prompt component" : "New prompt";
         const n = makeNode(typeof kind === "string" && !financial && !prompt ? kind : "doc",
-          template?.title ?? title ?? (sceneSummary ? "Default" : sceneBeat ? "General Purpose" : component ? "New prompt component" : prompt ? "New prompt" : "Untitled"), template ?? undefined);
+          template?.title ?? title ?? (prompt ? promptTitle : "Untitled"), template ?? undefined);
         if (component) {
           n.promptComponent = true;
           n.promptBlocks = [{ ...makePromptBlock('user'), label: 'Component text' }];
         } else if (sceneBeat) n.promptBlocks = makeSceneBeatPrompt(novel);
         else if (sceneSummary) n.promptBlocks = makeSceneSummaryPrompt(novel);
+        else if (expand) n.promptBlocks = makeExpandPrompt(novel);
         else if (prompt) n.promptBlocks = [
           makePromptBlock('system'), makePromptBlock('preset-instructions'),
           makePromptBlock('preset-length'), makePromptBlock('context'),
@@ -1211,7 +1215,7 @@ export const useKachamak = create<KachamakState>()(
     },get),
     {
       name: STORAGE_KEY,
-      version: 80,
+      version: 81,
       storage: createSessionStorage<KachamakState>(),
       /* v0 → v1: original-style statuses, free-text labels instead of label ids
          v2 → v3: every note gets its icon + colour (like the original app —
@@ -1224,6 +1228,7 @@ export const useKachamak = create<KachamakState>()(
          (no data migration; older stores simply lack the field) */
       migrate: (persisted, version) => {
         const s = persisted as KachamakState;
+        if (version < 81) { /* Existing prompt inputs retain their formatting. */ }
         if (version < 80) { /* Saved word counts retain their continuation behavior. */ }
         if (version < 79) { /* Older prompts keep their message order and input blocks. */ }
         if (version < 78) { /* Conditional instruction formatting is optional. */ }

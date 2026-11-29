@@ -13,7 +13,7 @@ import {
   promptComponentReference, promptContextSelection, promptInputForUse, readPromptComponentReference, readPromptWordCount, sceneSummaryContext, selectedPromptChoices, togglePromptChoice,
   MAX_PROMPT_BLOCKS, MAX_PROMPT_DESCRIPTION, MAX_PROMPT_LABEL, MAX_PROMPT_TEXT,
   PROMPT_BLOCK_MENU, PROMPT_BLOCKS, PROMPT_MESSAGES,
-  type PromptBlock, type PromptInput, type PromptLibraryEntry, type PromptRole, type PromptSceneBeat, type PromptSceneSummary,
+  type PromptBlock, type PromptInput, type PromptLibraryEntry, type PromptRole, type PromptSceneBeat, type PromptSceneSummary, type PromptTextReplacement,
 } from '@/lib/kachamak/prompt-composition';
 import { useKachamak } from '@/lib/kachamak/store';
 import type { NoteNode, Novel, SectionKey } from '@/lib/kachamak/types';
@@ -22,6 +22,7 @@ import { PromptChoiceButtons, PromptChoiceSettings, promptFieldClass as fieldCla
 import { PromptAdvanced, PromptReferenceList } from './PromptAdvanced';
 import { PromptComponentPicker, PromptInstructions } from './PromptInstructions';
 import { PromptSceneBeatFields } from './PromptSceneBeatFields';
+import { PromptTextReplacementFields } from './PromptTextReplacementFields';
 import { ProjectNotePicker, notePickerSource, type NotePickerSource } from './ProjectNotePicker';
 import { AddContext, ContextSettings, ContextSources, type ChangeSources, type ContextNotes } from './PromptContext';
 
@@ -50,6 +51,11 @@ function PromptUseInput({ block, from, input, notes, noteChoices, incomplete, on
   const required = block.required && <span className={incomplete ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>Required</span>;
   const description = block.description && <p className="break-words text-xs text-muted-foreground">{block.description}</p>;
   const origin = from && <p className="break-words text-xs text-muted-foreground">From {from.node.title}</p>;
+  const placeholder = block.kind === 'input' && (
+    block.format === 'target-word-count' ? 'e.g. 400 words' :
+    block.format === 'expand-instructions' ? 'e.g. Describe the setting.' :
+    block.instructionIntroduction !== undefined ? 'e.g. Respond as a developmental editor.' : undefined
+  );
   const customField = block.kind === 'input' && block.wordCount ? (
     <label className="grid min-w-0 gap-1 text-xs">
       Custom word count
@@ -63,7 +69,7 @@ function PromptUseInput({ block, from, input, notes, noteChoices, incomplete, on
       <span className="text-xs text-muted-foreground">{customLabel}</span>
       <textarea className={fieldClass + ' resize-y ' + (choices ? 'min-h-12' : 'min-h-16')}
         aria-label={label + ' ' + customLabel.toLowerCase()} value={text} maxLength={MAX_PROMPT_TEXT}
-        placeholder={block.kind === 'input' && block.instructionIntroduction !== undefined ? 'e.g. Respond as a developmental editor.' : undefined}
+        placeholder={placeholder || undefined}
         onChange={event => onChange({
           text: event.target.value,
           ...(choices && !choices.combineWithText && event.target.value.trim() ? { choiceIds: [] } : {}),
@@ -130,6 +136,7 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
   const [inputs, setInputs] = useState<ReadonlyMap<string, PromptInput>>(() => new Map());
   const [sceneBeat, setSceneBeat] = useState<PromptSceneBeat>({});
   const [sceneSummary, setSceneSummary] = useState<PromptSceneSummary>({});
+  const [textReplacement, setTextReplacement] = useState<PromptTextReplacement>({});
   const inputElements = useRef(new Map<string, HTMLElement>());
   const readOnly = isDemoWorkspace();
   const component = node.promptComponent === true;
@@ -154,13 +161,13 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
   const library = useMemo(() => promptLibrary(novel), [novel]);
   const preview = useMemo(() => composePrompt(blocks, notes, inputs, {
     components: library.components, rootComponent: component ? node.id : undefined,
-    projectLanguage: novel.language, projectSeries: novel.series, sceneBeat, sceneSummary,
-  }), [blocks, notes, inputs, library, component, node.id, novel.language, novel.series, sceneBeat, sceneSummary]);
-  const hasSceneBeat = preview.scene !== undefined;
-  const needsScenePicker = hasSceneBeat || preview.summary !== undefined;
-  const binderScenes = useMemo(() => needsScenePicker
+    projectLanguage: novel.language, projectSeries: novel.series, sceneBeat, sceneSummary, textReplacement,
+  }), [blocks, notes, inputs, library, component, node.id, novel.language, novel.series, sceneBeat, sceneSummary, textReplacement]);
+  const explicitPreviewInputs = !!(preview.scene || preview.replacement);
+  const needsBinderPicker = explicitPreviewInputs || preview.summary !== undefined;
+  const binderScenes = useMemo(() => needsBinderPicker
     ? notePickerSource('Binder', novel.sections.binder, id => isPromptScene(notes.get(id))) : undefined,
-  [needsScenePicker, novel.sections.binder, notes]);
+  [needsBinderPicker, novel.sections.binder, notes]);
   const previewInputs = preview.inputDefinitions.filter(({ block }) => !block.hideInput);
   const usages = component ? library.entries.filter(entry => entry.node.id !== node.id &&
     entry.node.promptBlocks?.some(block => block.componentId === node.id)) : [];
@@ -266,7 +273,7 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
     if (readOnly || block.kind !== 'context') return;
     setInputs(previous => {
       const input = previous.get(id);
-      const sources = promptInputForUse(input, hasSceneBeat)?.sources ?? block.sources;
+      const sources = promptInputForUse(input, explicitPreviewInputs)?.sources ?? block.sources;
       const next = change(sources);
       return next === sources ? previous : new Map(previous).set(id, { ...input, sources: next });
     });
@@ -302,16 +309,18 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
         <section aria-label="Prompt inputs" className="grid min-w-0 gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">Inputs for this use</h2>
-            {(inputs.size > 0 || Object.keys(sceneBeat).length > 0 || Object.keys(sceneSummary).length > 0) &&
+            {(inputs.size > 0 || Object.keys(sceneBeat).length > 0 || Object.keys(sceneSummary).length > 0 ||
+              Object.keys(textReplacement).length > 0) &&
               <Button size="sm" type="button" variant="ghost" onClick={() => {
                 setInputs(new Map());
                 setSceneBeat({});
                 setSceneSummary({});
+                setTextReplacement({});
               }}>Reset inputs</Button>}
           </div>
           <div className="grid min-w-0 gap-3 @[580px]:grid-cols-2">
             {previewInputs.map(({ key, block, from }) => <PromptUseInput key={key} block={block}
-              from={from} notes={notes} noteChoices={noteChoices} input={promptInputForUse(inputs.get(key), hasSceneBeat)}
+              from={from} notes={notes} noteChoices={noteChoices} input={promptInputForUse(inputs.get(key), explicitPreviewInputs)}
               incomplete={preview.missing.some(item => item.id === key)}
               onChange={patch => setInput(key, patch)} onChangeSources={change => changePreviewSources(key, block, change)} inputRef={element => {
                 if (element) inputElements.current.set(key, element);
@@ -358,6 +367,13 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
             ...current, sources: change(current.sources ?? []),
           }))} />
       </>}
+      {!readOnly && preview.replacement && binderScenes && <PromptTextReplacementFields
+        value={textReplacement} binder={binderScenes} binderPath={preview.replacement.binderPath}
+        binderText={preview.replacement.binderText} hasPersonas={preview.replacement.hasPersonas}
+        onChange={patch => setTextReplacement(current => ({ ...current, ...patch }))} inputRef={element => {
+          if (element) inputElements.current.set('text-replacement', element);
+          else inputElements.current.delete('text-replacement');
+        }} />}
       {preview.sourceWords > 0 && <p className="text-xs text-muted-foreground">Source passage · {preview.sourceWords.toLocaleString('en-US')} words</p>}
       {blocked && <ul role="alert" className="grid gap-1 rounded-md border border-destructive/40 p-2.5 text-xs text-destructive">
         {preview.issues.map(issue => <li key={issue}>{issue}</li>)}
@@ -454,7 +470,7 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
                   <Button type="button" variant="ghost" size="sm" className="h-auto min-w-0 justify-start whitespace-normal break-words text-left"
                     onClick={() => showInput(key)}>{promptBlockLabel(block)}{from ? ' · ' + from.node.title : ''}</Button>
                   {block.kind === 'context' && <AddContext block={block} notes={notes} choices={noteChoices}
-                    sources={promptContextSelection(block, promptInputForUse(inputs.get(key), hasSceneBeat)?.sources)}
+                    sources={promptContextSelection(block, promptInputForUse(inputs.get(key), explicitPreviewInputs)?.sources)}
                     onChange={change => { changePreviewSources(key, block, change); showInput(key); }} />}
                 </div>
               ))}
@@ -462,7 +478,9 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
                 className="justify-start" onClick={() => showInput('scene-beat')}>Scene beat</Button>}
               {!readOnly && preview.summary && <Button type="button" variant="ghost" size="sm"
                 className="justify-start" onClick={() => showInput('scene-summary')}>Scene to summarize</Button>}
-              {!readOnly && !previewInputs.length && !needsScenePicker && <p className="text-xs text-muted-foreground">No inputs available for this preview.</p>}
+              {!readOnly && preview.replacement && <Button type="button" variant="ghost" size="sm"
+                className="justify-start" onClick={() => showInput('text-replacement')}>Text to expand</Button>}
+              {!readOnly && !previewInputs.length && !needsBinderPicker && <p className="text-xs text-muted-foreground">No inputs available for this preview.</p>}
               {readOnly && <p className="text-xs text-muted-foreground">This preview uses the saved values.</p>}
             </div>
           ) : <>
