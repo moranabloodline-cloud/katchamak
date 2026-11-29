@@ -3,7 +3,7 @@ import {createHmac} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
 import {Database} from 'bun:sqlite';
 import {accountApi} from '../scripts/accounts-runtime.mjs';
-import {paddleCommerceWebhook,readCloudEntitlement,commerceAvailable} from '../scripts/paddle-commerce.mjs';
+import {paddleCommerceWebhook,readCloudEntitlement,commerceAvailable,commerceBilling} from '../scripts/paddle-commerce.mjs';
 
 const db=new Database(':memory:');
 const migrate=()=>{for(const f of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())db.exec(readFileSync('drizzle/'+f,'utf8'));};
@@ -28,7 +28,7 @@ globalThis.fetch=async (input,init={})=>{
   if(u.origin===env.SUPABASE_URL && p==='/rest/v1/rpc/draftopus_cloud_capacity' && init.method==='POST'){
     return Response.json({storageBytes,versionBytes:0,currentBytes:0,projectDownloads30d:0,previousDayStorageBytes:null});
   }
-  assert.equal(u.origin,'https://sandbox-api.paddle.com');
+  assert.ok(['https://sandbox-api.paddle.com','https://api.paddle.com'].includes(u.origin));
   assert.equal(init.redirect,'manual','Workers must receive the 3xx response without forwarding credentials.');
   requests.push([init.method,p]);
   const result=data=>Response.json({data});
@@ -169,5 +169,21 @@ try {
   // A preexisting unrelated provider record with a matching email never gets adopted.
   customers.push({id:id('ctm'),email:'collision@test.local',custom_data:{}});
   await assert.rejects(call('collision','lifetime','start'),/verified linking/);
+  const paymentLink='https://draftopus.com/checkout.html';
+  const liveEnv={...env,PADDLE_ENVIRONMENT:'live',PADDLE_API_KEY:'pdl_live_fixture',
+    PADDLE_WEBHOOK_SECRET:'synthetic-live-secret',PADDLE_CLIENT_TOKEN:'live_fixture',PADDLE_PAYMENT_LINK:paymentLink};
+  assert.equal(commerceAvailable({...liveEnv,PADDLE_PAYMENT_LINK:'https://draftopus.example/checkout.html'},'lifetime',new Request(origin)),false);
+  for(const offer of ['lifetime','cloud']){
+    const account='live-'+offer;
+    const request=new Request(origin+'/api/account/billing?offer='+offer,{method:'POST'});
+    const context={request,env:liveEnv,account,email:account+'@test.local',hasAccess:offer==='cloud'};
+    const created=await (await commerceBilling({...context,body:{action:'start',edition:offer,acceptedCloudPolicy:'cloud-2026-11-v1'}})).json();
+    assert.equal(created.state,'pending');
+    assert.equal(created.environment,'live');
+    assert.equal(created.paymentUrl,paymentLink+'?_ptxn='+created.transactionId+'&draftopus_purchase=1');
+    assert.deepEqual(transactions.get(created.transactionId).checkout,{url:paymentLink});
+    const resumed=await (await commerceBilling({...context,body:{action:'verify'}})).json();
+    assert.equal(resumed.paymentUrl,created.paymentUrl);
+  }
   console.log('Commercial billing (local, mocked provider): verified 20 EUR lifetime, independent 5 EUR Cloud, legacy grants, account binding, signed webhooks, idempotency, renewal, protected portal, cancellation, refunds, chargeback and reversal.');
 } finally {globalThis.fetch=nativeFetch;db.close();}

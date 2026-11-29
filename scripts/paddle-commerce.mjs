@@ -2,6 +2,7 @@ import {cloudCapacityCanSell,projectCloudConfigured} from './project-cloud-runti
 
 const cloudPolicyVersion = 'cloud-2026-11-v1';
 const cloudRecoveryPeriod = 30 * 86400000;
+const apexPaymentLink = 'https://draftopus.com/checkout.html';
 
 const plan = {
   lifetime: { name: 'Draftopus Lifetime', amount: 2000, productEnv: 'PADDLE_LIFETIME_PRODUCT_ID' },
@@ -39,7 +40,8 @@ function credentials(env,request) {
   if (origin !== env.PADDLE_COMMERCE_ORIGIN &&
       !(mode==='live' && origin === env.PADDLE_LEGACY_COMMERCE_ORIGIN)) return null;
   if (!key.startsWith('pdl_'+(mode==='sandbox'?'sdbx':'live')+'_')) return null;
-  return {mode,root:mode==='sandbox'?'https://sandbox-api.paddle.com':'https://api.paddle.com',key,secret,token};
+  const paymentLink=mode==='live' && env.PADDLE_PAYMENT_LINK===apexPaymentLink ? apexPaymentLink : null;
+  return {mode,root:mode==='sandbox'?'https://sandbox-api.paddle.com':'https://api.paddle.com',key,secret,token,paymentLink};
 }
 
 export function commerceAvailable(env,offer,request) {
@@ -48,6 +50,7 @@ export function commerceAvailable(env,offer,request) {
     env.DRAFTOPUS_CLOUD_SALES_ENABLED==='1' && projectCloudConfigured(env) &&
     Object.values(plan).every(item=>entity(env[item.productEnv],'pro')) &&
     env.PADDLE_LIFETIME_PRODUCT_ID!==env.PADDLE_CLOUD_PRODUCT_ID &&
+    (config.mode==='sandbox' || !env.PADDLE_PAYMENT_LINK || !!config.paymentLink) &&
     config.token?.startsWith(config.mode==='sandbox'?'test_':'live_')===true;
 }
 
@@ -364,7 +367,8 @@ export async function commerceBilling({request,env,account,email,hasAccess,body}
       if(!order)return reply({state:matching[0].status==='canceled'?'canceled':'complete',edition:offer});
     }
   }
-  const pending=row=>row.transaction_id?{state:'pending',edition:offer,transactionId:row.transaction_id,clientToken:config.token,environment:config.mode}
+  const pending=row=>row.transaction_id?{state:'pending',edition:offer,transactionId:row.transaction_id,clientToken:config.token,environment:config.mode,
+    ...(config.paymentLink?{paymentUrl:config.paymentLink+'?_ptxn='+encodeURIComponent(row.transaction_id)+'&draftopus_purchase=1'}:{})}
     :{state:row.state==='review'?'review':'preparing'};
   if(order && request.method==='POST' && ['cancel','verify'].includes(body.action) && order.transaction_id){
     let t=await provider(config,'/transactions/'+order.transaction_id);
@@ -400,7 +404,7 @@ export async function commerceBilling({request,env,account,email,hasAccess,body}
   order={id,offer,product_id:product,customer_id:buyer};
   try{
     const t=await provider(config,'/transactions','POST',{items:[lineFor(offer,product)],currency_code:'EUR',collection_mode:'automatic',
-      customer_id:buyer,custom_data:{draftopus_order:id}});
+      customer_id:buyer,custom_data:{draftopus_order:id},...(config.paymentLink?{checkout:{url:config.paymentLink}}:{})});
     if(!entity(t.id,'txn')||!matches({...order,transaction_id:t.id},t,true))throw new Error('Unexpected checkout.');
     await sql(db,"UPDATE commerce_orders SET state='pending',transaction_id=? WHERE id=? AND state='creating'",t.id,id).run();
     return reply(pending({...order,transaction_id:t.id}));

@@ -6,7 +6,7 @@ import {requestJson} from '@/lib/kachamak/request-json';
 type Edition = 'founder'|'standard'|'lifetime'|'cloud';
 type Checkout =
   | {state:'offer'; edition:Edition; amountMinor:number;cloudPolicyVersion?:string}
-  | {state:'pending'; edition:Edition; transactionId:string; clientToken:string;environment?:'sandbox'|'live'}
+  | {state:'pending'; edition:Edition; transactionId:string; clientToken:string;environment?:'sandbox'|'live';paymentUrl?:string}
   | {state:'unavailable'|'ineligible'|'complete'|'recorded'|'reserved'|'settling'|'preparing'|'canceled'|'available'|'requires-license'|'subscribed'|'review'};
 type PaddleClient = {
   Environment:{set:(value:'sandbox')=>void};
@@ -60,7 +60,11 @@ export default function CheckoutPage() {
   const [acceptedPolicy,setAcceptedPolicy]=useState(false);
   const overlayOpen=useRef(false);
   useEffect(()=>()=>{checkoutEvent=undefined;},[]);
-  useEffect(()=>{setCloud(new URLSearchParams(window.location.search).get('offer')==='cloud');},[]);
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search);
+    setCloud(params.get('offer')==='cloud');
+    if(params.get('returned')==='1'&&params.has('_ptxn'))setPoll(true);
+  },[]);
 
   const query=useCallback(async (action?:'start'|'verify'|'cancel',edition?:Edition,acceptedCloudPolicy?:string)=>{
     const params=new URLSearchParams(window.location.search);
@@ -85,7 +89,8 @@ export default function CheckoutPage() {
 
   useEffect(()=>{
     if(!poll&&checkout?.state!=='settling')return;
-    if(checkout&&['complete','recorded','subscribed','canceled'].includes(checkout.state)){setPoll(false);return;}
+    if(!checkout)return;
+    if(['complete','recorded','subscribed','canceled'].includes(checkout.state)){setPoll(false);return;}
     let stopped=false, attempts=0, timer:ReturnType<typeof setTimeout>;
     async function check(){
       try{
@@ -102,6 +107,13 @@ export default function CheckoutPage() {
 
   async function openPayment(state:Extract<Checkout,{state:'pending'}>) {
     if(overlayOpen.current)return;
+    if(state.paymentUrl){
+      const expected='https://draftopus.com/checkout.html?_ptxn='+state.transactionId+'&draftopus_purchase=1';
+      if(state.environment!=='live'||!/^txn_[a-z0-9]{26}$/.test(state.transactionId)||state.paymentUrl!==expected)
+        throw new Error('The checkout payment link is invalid.');
+      window.location.assign(expected);
+      return;
+    }
     const entry=new URL(window.location.href);
     if(entry.searchParams.has('_ptxn')){
       // The server resolved this owned transaction. Paddle.js would also open it automatically on initialization.
