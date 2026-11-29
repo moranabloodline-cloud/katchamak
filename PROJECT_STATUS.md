@@ -1,3 +1,5 @@
+> **2026-11-29 — Default za Scene Summarizations.** System Message koristi jezik romana i ograničenje od 80 reči po otvaranju. User Message se popunjava izborom scene iz Bindera ili dodavanjem konteksta za taj pregled.
+>
 > **2026-11-29 — General Purpose.** Nova upotreba počinje praznom korisničkom porukom. Izbor scene, dužine i dodatnog konteksta popunjava odgovarajuće delove pregleda. Codex glosar koristi samo zapise izabrane za tu upotrebu.
 >
 > **2026-11-29 — SeriesContext.** Oznaka `{series.context}` prikazuje naslov serijala iz podešavanja romana. Opcioni opis iz Instructions ulazi u blok `<seriesDescription>`. Za roman bez serijala izostavlja se poruka.
@@ -881,6 +883,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-29 — Scene Summarizations.** Default povezuje Additional Instructions i Personas. Words nudi 80, 120 i 300 ili ručni unos. Preview počinje praznom korisničkom porukom, sastavlja označen tekst scene ili izabrani kontekst i briše privremeni izbor pri resetovanju.
 
 - **2026-11-29 — Početni Preview za General Purpose.** Words, scena, perspektiva, vreme i kontekst čekaju izbor. Reset inputs i ponovno otvaranje vraćaju prazan izbor. Uključene komponente pune se iz unosa za tu upotrebu.
 

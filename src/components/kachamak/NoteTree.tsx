@@ -399,6 +399,8 @@ function TreeRow({ node, section, depth, novelTitle, dnd, revealed, onDismissRev
               </> : <>{section==="prompts" && <>
                 <DropdownMenuItem onSelect={() => addNode(section, node.id, "prompt")}>New prompt</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => addNode(section, node.id, "scene-beat-prompt")}>New scene beat prompt</DropdownMenuItem>
+                {node.title === 'Scene Summarizations' && <DropdownMenuItem
+                  onSelect={() => addNode(section, node.id, "scene-summary-prompt")}>New scene summary prompt</DropdownMenuItem>}
                 <DropdownMenuItem onSelect={() => addNode(section, node.id, "prompt-component")}>New prompt component</DropdownMenuItem>
               </>}
               <DropdownMenuItem onSelect={() => addNode(section, node.id, "doc")}>

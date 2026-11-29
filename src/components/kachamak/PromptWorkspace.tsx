@@ -10,10 +10,10 @@ import { openProjectNote } from '@/lib/kachamak/note-navigation';
 import {
   canIncludeComponent, composePrompt, groupPromptMessages, isPromptComponentLink, isPromptInput, isPromptScene,
   makePromptBlock, makePromptComponentLink, promptBlockLabel, promptBlockRole, promptContextNotes, promptLibrary,
-  promptComponentReference, promptContextSelection, promptInputForUse, readPromptComponentReference, readPromptWordCount, selectedPromptChoices, togglePromptChoice,
+  promptComponentReference, promptContextSelection, promptInputForUse, readPromptComponentReference, readPromptWordCount, sceneSummaryContext, selectedPromptChoices, togglePromptChoice,
   MAX_PROMPT_BLOCKS, MAX_PROMPT_DESCRIPTION, MAX_PROMPT_LABEL, MAX_PROMPT_TEXT,
   PROMPT_BLOCK_MENU, PROMPT_BLOCKS, PROMPT_MESSAGES,
-  type PromptBlock, type PromptInput, type PromptLibraryEntry, type PromptRole, type PromptSceneBeat,
+  type PromptBlock, type PromptInput, type PromptLibraryEntry, type PromptRole, type PromptSceneBeat, type PromptSceneSummary,
 } from '@/lib/kachamak/prompt-composition';
 import { useKachamak } from '@/lib/kachamak/store';
 import type { NoteNode, Novel, SectionKey } from '@/lib/kachamak/types';
@@ -22,7 +22,7 @@ import { PromptChoiceButtons, PromptChoiceSettings, promptFieldClass as fieldCla
 import { PromptAdvanced, PromptReferenceList } from './PromptAdvanced';
 import { PromptComponentPicker, PromptInstructions } from './PromptInstructions';
 import { PromptSceneBeatFields } from './PromptSceneBeatFields';
-import { notePickerSource, type NotePickerSource } from './ProjectNotePicker';
+import { ProjectNotePicker, notePickerSource, type NotePickerSource } from './ProjectNotePicker';
 import { AddContext, ContextSettings, ContextSources, type ChangeSources, type ContextNotes } from './PromptContext';
 
 const promptViews = { instructions: 'Instructions', advanced: 'Advanced', usages: 'Usages', preview: 'Preview' } as const;
@@ -40,7 +40,7 @@ function PromptUseInput({ block, from, input, notes, noteChoices, incomplete, on
   incomplete: boolean;
   onChange: (patch: PromptInput) => void;
   onChangeSources: (change: ChangeSources) => void;
-  inputRef: (element: HTMLElement | null) => void;
+  inputRef?: (element: HTMLElement | null) => void;
 }) {
   const label = promptBlockLabel(block);
   const text = input?.text ?? block.text;
@@ -54,7 +54,8 @@ function PromptUseInput({ block, from, input, notes, noteChoices, incomplete, on
     <label className="grid min-w-0 gap-1 text-xs">
       Custom word count
       <input type="number" inputMode="numeric" min={1} step={1} className={fieldClass}
-        placeholder="e.g. 300" value={text} aria-invalid={incomplete || (!!text && readPromptWordCount(text) === undefined)}
+        placeholder={block.wordCount === 'summary-limit' ? 'e.g. 200' : 'e.g. 300'} value={text}
+        aria-invalid={incomplete || (!!text && readPromptWordCount(text) === undefined)}
         onChange={event => onChange({ text: event.target.value, choiceIds: [] })} />
     </label>
   ) : (
@@ -128,6 +129,7 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
   const [includeTarget, setIncludeTarget] = useState<{ role: PromptRole; afterId?: string }>();
   const [inputs, setInputs] = useState<ReadonlyMap<string, PromptInput>>(() => new Map());
   const [sceneBeat, setSceneBeat] = useState<PromptSceneBeat>({});
+  const [sceneSummary, setSceneSummary] = useState<PromptSceneSummary>({});
   const inputElements = useRef(new Map<string, HTMLElement>());
   const readOnly = isDemoWorkspace();
   const component = node.promptComponent === true;
@@ -152,12 +154,13 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
   const library = useMemo(() => promptLibrary(novel), [novel]);
   const preview = useMemo(() => composePrompt(blocks, notes, inputs, {
     components: library.components, rootComponent: component ? node.id : undefined,
-    projectLanguage: novel.language, projectSeries: novel.series, sceneBeat,
-  }), [blocks, notes, inputs, library, component, node.id, novel.language, novel.series, sceneBeat]);
+    projectLanguage: novel.language, projectSeries: novel.series, sceneBeat, sceneSummary,
+  }), [blocks, notes, inputs, library, component, node.id, novel.language, novel.series, sceneBeat, sceneSummary]);
   const hasSceneBeat = preview.scene !== undefined;
-  const binderScenes = useMemo(() => hasSceneBeat
+  const needsScenePicker = hasSceneBeat || preview.summary !== undefined;
+  const binderScenes = useMemo(() => needsScenePicker
     ? notePickerSource('Binder', novel.sections.binder, id => isPromptScene(notes.get(id))) : undefined,
-  [hasSceneBeat, novel.sections.binder, notes]);
+  [needsScenePicker, novel.sections.binder, notes]);
   const previewInputs = preview.inputDefinitions.filter(({ block }) => !block.hideInput);
   const usages = component ? library.entries.filter(entry => entry.node.id !== node.id &&
     entry.node.promptBlocks?.some(block => block.componentId === node.id)) : [];
@@ -274,6 +277,7 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
     element?.scrollIntoView({ block: 'nearest' });
     element?.focus({ preventScroll: true });
   };
+  const changeSceneSummary = (patch: PromptSceneSummary) => setSceneSummary(current => ({ ...current, ...patch }));
   const rawMessage = active?.showLabel === false;
   const reference = active && isPromptComponentLink(active);
   const activeComponent = active?.componentId ? library.components.get(active.componentId) : undefined;
@@ -298,8 +302,12 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
         <section aria-label="Prompt inputs" className="grid min-w-0 gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">Inputs for this use</h2>
-            {(inputs.size > 0 || Object.keys(sceneBeat).length > 0) && <Button size="sm" type="button" variant="ghost"
-              onClick={() => { setInputs(new Map()); setSceneBeat({}); }}>Reset inputs</Button>}
+            {(inputs.size > 0 || Object.keys(sceneBeat).length > 0 || Object.keys(sceneSummary).length > 0) &&
+              <Button size="sm" type="button" variant="ghost" onClick={() => {
+                setInputs(new Map());
+                setSceneBeat({});
+                setSceneSummary({});
+              }}>Reset inputs</Button>}
           </div>
           <div className="grid min-w-0 gap-3 @[580px]:grid-cols-2">
             {previewInputs.map(({ key, block, from }) => <PromptUseInput key={key} block={block}
@@ -318,6 +326,38 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
           if (element) inputElements.current.set('scene-beat', element);
           else inputElements.current.delete('scene-beat');
         }} />}
+      {!readOnly && preview.summary && binderScenes && <>
+        <section aria-label="Scene to summarize" tabIndex={-1} ref={element => {
+          if (element) inputElements.current.set('scene-summary', element);
+          else inputElements.current.delete('scene-summary');
+        }} className="grid min-w-0 gap-3 rounded-md border border-border bg-background/70 p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-semibold">Scene to summarize</h3>
+            <ProjectNotePicker sources={[binderScenes]} excluded={sceneSummary.sceneId ? [sceneSummary.sceneId] : []}
+              buttonLabel="Choose scene from Binder" buttonText="Binder scene" label="Choose scene from Binder" searchPath
+              onPick={sceneId => changeSceneSummary({ sceneId, pointOfView: undefined })} />
+            {preview.summary.scenePath && <Button type="button" variant="ghost" size="sm"
+              onClick={() => changeSceneSummary({ sceneId: undefined, pointOfView: undefined })}>Clear scene</Button>}
+          </div>
+          {preview.summary.scenePath && <>
+            <p className="break-words text-xs text-muted-foreground">{preview.summary.scenePath}</p>
+            <label className="grid min-w-0 gap-1 text-xs">
+              Scene point of view (optional)
+              <input className={fieldClass} maxLength={150} value={sceneSummary.pointOfView ?? ''}
+                onChange={event => changeSceneSummary({ pointOfView: event.target.value })} />
+            </label>
+          </>}
+          {preview.summary.hasPersonas && <label className="flex items-center gap-2 text-xs">
+            <input type="checkbox" className="accent-primary" checked={sceneSummary.includePersonas ?? false}
+              onChange={event => changeSceneSummary({ includePersonas: event.target.checked })} />
+            Include saved Personas
+          </label>}
+        </section>
+        <PromptUseInput block={sceneSummaryContext} input={sceneSummary} notes={notes} noteChoices={noteChoices} incomplete={false}
+          onChange={changeSceneSummary} onChangeSources={change => setSceneSummary(current => ({
+            ...current, sources: change(current.sources ?? []),
+          }))} />
+      </>}
       {preview.sourceWords > 0 && <p className="text-xs text-muted-foreground">Source passage · {preview.sourceWords.toLocaleString('en-US')} words</p>}
       {blocked && <ul role="alert" className="grid gap-1 rounded-md border border-destructive/40 p-2.5 text-xs text-destructive">
         {preview.issues.map(issue => <li key={issue}>{issue}</li>)}
@@ -420,7 +460,9 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
               ))}
               {!readOnly && preview.scene && <Button type="button" variant="ghost" size="sm"
                 className="justify-start" onClick={() => showInput('scene-beat')}>Scene beat</Button>}
-              {!readOnly && !previewInputs.length && !preview.scene && <p className="text-xs text-muted-foreground">No inputs available for this preview.</p>}
+              {!readOnly && preview.summary && <Button type="button" variant="ghost" size="sm"
+                className="justify-start" onClick={() => showInput('scene-summary')}>Scene to summarize</Button>}
+              {!readOnly && !previewInputs.length && !needsScenePicker && <p className="text-xs text-muted-foreground">No inputs available for this preview.</p>}
               {readOnly && <p className="text-xs text-muted-foreground">This preview uses the saved values.</p>}
             </div>
           ) : <>

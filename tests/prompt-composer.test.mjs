@@ -505,6 +505,7 @@ assert.match(field('Component text preview').textContent, /No content in this me
 
 let sceneFolder;
 let sceneToContinue;
+let summaryFolder;
 await act(async () => {
   const usedComponents = [instructionsId, personasId, codexId, additionalId]
     .map(componentId => findNode(current().sections.prompts, componentId));
@@ -518,6 +519,7 @@ await act(async () => {
     actions.updateNode('prompts', newId, { promptBlocks });
   }
   sceneFolder = actions.addNode('prompts', promptLibraryFolder, 'folder', 'Scene Beat Completions');
+  summaryFolder = actions.addNode('prompts', promptLibraryFolder, 'folder', 'Scene Summarizations');
   const actId = actions.addNode('binder', null, 'act', 'Harbor Act');
   const chapterId = actions.addNode('binder', actId, 'chapter', 'Harbor Chapter');
   const sceneBefore = actions.addNode('binder', chapterId, 'scene', 'Before the beat');
@@ -620,6 +622,63 @@ await selectNote(id);
 await selectNote(generalPurposeId);
 await go('Preview');
 assertEmptySceneUse();
+
+const defaultSummaryId = await treeMenu('New scene summary prompt', summaryFolder);
+const defaultSummary = findNode(current().sections.prompts, defaultSummaryId);
+assert.equal(defaultSummary.title, 'Default');
+assert.ok(isReadableProject(current()));
+await go('Advanced');
+assert.deepEqual([...field('Input definitions').querySelectorAll('h3')].map(heading => heading.textContent),
+  ['Words', 'Instructions']);
+assert.deepEqual([...field('Included Components').querySelectorAll('li button')].map(item => item.textContent.split(' / ').pop()),
+  ['Additional Instructions', 'Personas']);
+await go('Preview');
+const assertEmptySummary = () => {
+  assert.match(systemPreview(), /Keep the summary within 80 words/);
+  assert.match(userPreview(), /No content in this message/);
+  assert.equal(button('80', field('Words choices')).getAttribute('aria-pressed'), 'true');
+  assert.equal(button('Copy User Message').disabled, true);
+  assert.ok(!button('Clear scene'));
+};
+assertEmptySummary();
+for (const limit of ['120', '300']) {
+  await click(button(limit, field('Words choices')));
+  assert.ok(systemPreview().includes('Keep the summary within ' + limit + ' words.'));
+  assert.match(userPreview(), /No content in this message/);
+}
+await change(field('Prompt inputs').querySelector('input[type="number"]'), '95');
+assert.match(systemPreview(), /Keep the summary within 95 words/);
+await change(field('Instructions value for this use'), 'Retain the surprising decision.');
+assert.match(systemPreview(), /<instructions>.*Retain the surprising decision/s);
+assert.match(userPreview(), /No content in this message/);
+await click(button('Choose scene from Binder'));
+await click(button('Continue here', document.querySelector('[role="dialog"][aria-label="Choose scene from Binder"]')));
+assert.match(userPreview(), /<scene>\s+The lamp sputtered\.\s+<\/scene>/);
+assert.doesNotMatch(userPreview(), /<personas>|<scenePointOfView>|<codex>|Earlier summary|Later summary/);
+const summaryControls = field('Scene to summarize');
+await change(summaryControls.querySelector('input:not([type="checkbox"])'), 'First person, Myra');
+assert.match(userPreview(), /<scenePointOfView>\s+First person, Myra\s+<\/scenePointOfView>/);
+await click(button('Clear scene'));
+assert.match(userPreview(), /No content in this message/);
+await click(summaryControls.querySelector('input[type="checkbox"]'));
+assert.match(userPreview(), /<personas>/);
+await click(summaryControls.querySelector('input[type="checkbox"]'));
+await click(button('Add context to Additional Context', field('Prompt preview')));
+await click(button('Codex', contextPicker()));
+await click(button('Harbor lighthouse', contextPicker()));
+assert.match(userPreview(), /<codex>.*Harbor lighthouse.*A stone tower at the harbor mouth/s);
+assert.doesNotMatch(userPreview(), /<scene>|Lantern &amp; tide/);
+await change(field('Additional Context additional text'), 'A pasted detail & an <alias>.');
+await click(button('Copy User Message'));
+assert.match(copied, /<additional_context>\s+A pasted detail &amp; an &lt;alias&gt;\./);
+assert.doesNotMatch(copied, /95 words|<scene>/);
+await click(button('Reset inputs'));
+assertEmptySummary();
+await change(field('Additional Context additional text'), 'A temporary detail.');
+await selectNote(generalPurposeId);
+await selectNote(defaultSummaryId);
+await go('Preview');
+assertEmptySummary();
 
 await selectNote(id);
 
