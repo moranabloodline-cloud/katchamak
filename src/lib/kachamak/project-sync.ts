@@ -57,7 +57,8 @@ export async function deleteCloudCopy(owner:string,projectId:string,revision:num
 function awaitingSubscription(job:SyncJob|undefined){
   return job?.enabled && job.paused && !!job.writeId && (job.pauseCause==='subscription' ||
     // Older devices saved only the message from the write authorization failure.
-    (job.pauseCause===undefined && job.error==='Your account does not have access to this Cloud operation.'));
+    (job.pauseCause===undefined && (job.error==='Your account does not have access to this Cloud operation.' ||
+      job.error==='An active Draftopus Cloud subscription is required to synchronize.')));
 }
 export async function resumeCloudSync(owner:string){
   const waiting=(await syncJobs(owner)).filter(awaitingSubscription);
