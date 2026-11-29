@@ -1,3 +1,5 @@
+> **2026-11-29 — Boja nalepljenih naslova.** Nalepljeni naslovi u editoru koriste isti podrazumevani stil kao naslovi zadati iz alatne trake. Eksplicitno zadate boje teksta imaju prednost.
+>
 > **2026-11-29 — Format sačuvane strane.** Editor uz izmenu sadržaja pamti izgled strane. Pri ponovnom otvaranju poštuje sačuvana podešavanja i razmake, a samostalne prelome ne pretvara u pasuse.
 >
 > **2026-11-29 — Cloud preuzimanje posle Lifetime refunda.** My Account prikazuje poslednju sinhronizovanu reviziju svakog dostupnog Cloud projekta i preuzima je kao TAR arhivu sa rukopisom i prilozima. Nalog bez aktivne licence ide na demo, a Cloud upis ostaje zaključan.

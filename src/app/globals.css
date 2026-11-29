@@ -333,7 +333,6 @@ html[data-theme="light"] [class*="hover:bg-white/"]:hover { background-color: #0
 .kachamak-editor [data-draftopus-source-theme] :is(b,strong) { font-weight: 600; }
 .kachamak-editor [data-draftopus-paste] :is(p,div) { text-indent: 0; }
 .kachamak-editor [data-draftopus-paste] p { margin-block: 0 .75em; }
-.kachamak-editor [data-draftopus-paste] :is(h1,h2,h3,h4,h5,h6) { color: inherit; }
 .kachamak-editor [data-draftopus-paste] h1 { margin-block-start: .25em !important; }
 .kachamak-editor [data-draftopus-paste] :is(td,th) { padding: .45em .65em; }
 .kachamak-editor [data-draftopus-paste] th { background: color-mix(in srgb, currentColor 8%, transparent); }
