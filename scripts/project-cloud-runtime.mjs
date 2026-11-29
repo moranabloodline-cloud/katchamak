@@ -10,6 +10,7 @@ const noCache = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options'
 const failures = {
   unauthorized: [401, 'Sign in to your Draftopus account.'],
   forbidden: [403, 'Your account does not have access to this Cloud operation.'],
+  subscription_required: [403, 'An active Draftopus Cloud subscription is required to synchronize.'],
   account_changed: [403, 'Your signed-in account has changed. Reopen your local workspace.'],
   invalid: [400, 'The Cloud request is invalid.'],
   not_found: [404, 'This Cloud item is unavailable.'],
@@ -207,6 +208,7 @@ export async function projectCloudApi(request, env, access) {
         warningPercent:Number.isFinite(warn) && warn>0 && warn<=100 ? warn : 85});
     }
     if (!config) fail('unavailable');
+    if (write && request.method!=='DELETE' && access.applicationAccess && !access.cloudAccess) fail('subscription_required');
     if (request.method==='DELETE' ? !canDelete : write ? !canWrite : !canRead) fail('forbidden');
     const [group,id,action,rev] = parts;
     if (group==='projects' && id && id.length<=256 && !/[\/\\\x00-\x1f]/.test(id)) {

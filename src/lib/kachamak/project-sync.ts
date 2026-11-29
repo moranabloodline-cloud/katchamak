@@ -54,6 +54,20 @@ export async function deleteCloudCopy(owner:string,projectId:string,revision:num
   await call(owner,projectPath(projectId),'DELETE',{baseRevision:revision});
   await updateJob(owner,projectId,j=>j&&{...j,enabled:false,revision:revision+1,updatedAt:null,error:null,paused:false,writeId:null,novel:null,inFlight:undefined});
 }
+function awaitingSubscription(job:SyncJob|undefined){
+  return job?.enabled && job.paused && !!job.writeId && (job.pauseCause==='subscription' ||
+    // Older devices saved only the message from the write authorization failure.
+    (job.pauseCause===undefined && job.error==='Your account does not have access to this Cloud operation.'));
+}
+export async function resumeCloudSync(owner:string){
+  const waiting=(await syncJobs(owner)).filter(awaitingSubscription);
+  if(!waiting.length || !(await cloudStatus(owner).catch(()=>null))?.canWrite)return;
+  for(const {projectId} of waiting){
+    await updateJob(owner,projectId,job=>job && awaitingSubscription(job)
+      ? {...job,paused:false,pauseCause:undefined,error:null}
+      : job);
+  }
+}
 async function digest(blob:Blob){
   const bytes=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
@@ -141,7 +155,7 @@ export async function uploadJob(job:SyncJob){
   if(receipt.revision!==attempt.revision+1||!dateValid(receipt.updatedAt))throw new Error('Cloud did not confirm this project revision.');
   await updateJob(owner,projectId,j=>{
     if(!j||j.revision!==attempt.revision||j.inFlight?.writeId!==writeId)return j;
-    return {...j,revision:receipt.revision,updatedAt:receipt.updatedAt,inFlight:undefined,error:null,paused:false,
+    return {...j,revision:receipt.revision,updatedAt:receipt.updatedAt,inFlight:undefined,error:null,paused:false,pauseCause:undefined,
       ...(j.writeId===writeId?{writeId:null,novel:null}:{})};
   });
 }
@@ -157,8 +171,10 @@ export function drainSync(owner:string){
         const text=e instanceof Error?e.message:'Cloud is unavailable.';
         const transient=e instanceof CloudFailure&&['busy','reservation_expired','incomplete'].includes(e.code);
         const paused=!transient&&[400,401,403,404,409,413,422].includes(status);
+        const awaitingCloud=e instanceof CloudFailure && e.code==='subscription_required' && status===403;
         await updateJob(owner,job.projectId,j=>j?.enabled&&(j.writeId===job.writeId||j.inFlight?.writeId===job.inFlight?.writeId)?{...j,error:text,
-          paused,inFlight:paused?undefined:j.inFlight}:j);
+          paused,pauseCause:paused?(awaitingCloud?'subscription':'other'):undefined,
+          inFlight:paused&&!awaitingCloud?undefined:j.inFlight}:j);
       }
     }
   })().finally(()=>pumping.delete(owner));

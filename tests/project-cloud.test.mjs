@@ -19,7 +19,11 @@ function request(path,method='GET',body,account=owner,headers={}) {
 }
 test('Cloud requires a verified account and write permission, including from stale tabs',async()=>{
   assert.equal((await projectCloudApi(request(''),env,null)).status,401);
-  assert.equal((await projectCloudApi(request('/projects/book/prepare','POST',{}),env,{...owner,cloudAccess:false})).status,403);
+  const expired=await projectCloudApi(request('/projects/book/prepare','POST',{}),env,{...owner,cloudAccess:false});
+  assert.equal(expired.status,403);
+  assert.equal((await expired.json()).code,'subscription_required');
+  const withoutLicense=await projectCloudApi(request('/projects/book/prepare','POST',{}),env,{...owner,applicationAccess:false,cloudAccess:false});
+  assert.equal((await withoutLicense.json()).code,'forbidden');
   assert.equal((await projectCloudApi(request('/projects/book/prepare','POST',{},owner,{'X-Draftopus-Account':'previous'}),env,owner)).status,403);
   assert.equal((await projectCloudApi(request('/projects/book/prepare','POST',{},owner,{Origin:'https://elsewhere.invalid'}),env,owner)).status,403);
   const state=await (await projectCloudApi(request(''),{},owner)).json();

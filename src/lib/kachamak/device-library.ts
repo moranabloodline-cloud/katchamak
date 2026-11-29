@@ -8,6 +8,7 @@ export type DeviceFile = { id: string; name: string; blob: Blob };
 export type SyncJob = {
   owner: string; projectId: string; title: string; revision: number; updatedAt: string | number | null;
   enabled: boolean; writeId: string | null; novel: Novel | null; error: string | null; paused: boolean;
+  pauseCause?: 'subscription' | 'other';
   localFingerprint?:string;
   inFlight?: {writeId:string; revision:number; novel:Novel; files:DeviceFile[]};
 };

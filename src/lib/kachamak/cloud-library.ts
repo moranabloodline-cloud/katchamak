@@ -22,7 +22,7 @@ import {runWorkspaceAction,setHistoryOwner,historyStoreChanged,flushBookHistorie
 import { cloneWorkspaceTab } from './clone-workspace-tab';
 import { cloneLayout, withExistingTexts } from './clone-text-recovery';
 import {deviceLibrary, deviceRevision, initializeDevice, saveDevice, deviceFiles, storeDeviceFiles, syncJobs, updateJob, enableSync, disableSync, acceptRemote, LocalConflict, type DeviceFile} from './device-library';
-import {cloudStatus, projectHistory, restoreProject, drainSync, deleteCloudCopy, acknowledgeCloudRecoveryNotice} from './project-sync';
+import {cloudStatus, projectHistory, restoreProject, drainSync, resumeCloudSync, deleteCloudCopy, acknowledgeCloudRecoveryNotice} from './project-sync';
 
 type Navigation = Pick<ReturnType<typeof useKachamak.getState>, 'activeNovelId' | 'activeTab' | 'selectedNodeId' | 'paneAId' | 'paneBId' | 'activePane'> & {activeHomePageId?: string};
 type LibraryLocation = { selectedCollection: string | null; expanded: string[] };
@@ -911,6 +911,8 @@ export async function runProjectSync(force=false):Promise<void>{
   if(!hasSyncJobs||(!force&&Date.now()<cloudRetryAt)||!useWebLibrary.getState().ready)return;
   const owner=signedOwner();
   syncing=(async()=>{
+    await resumeCloudSync(owner);
+    sameOwner(owner);
     if(!deviceMode){
       // Include attachments newly added through another window of the existing library.
       for(const j of await syncJobs(owner))if(j.enabled&&j.writeId&&!j.paused&&!j.inFlight) {

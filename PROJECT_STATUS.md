@@ -1,3 +1,5 @@
+> **2026-11-29 — Nastavak Cloud sinhronizacije posle obnove.** Kada aplikacija potvrdi da je Cloud ponovo aktivan, pozadinska sinhronizacija nastavlja red za projekte pauzirane zbog isteka. Red zadržava lokalne izmene i priloge. Sukobi revizija i drugi trajni razlozi za pauzu i dalje traže odgovarajuću radnju.
+>
 > **2026-11-29 — Scene Beats from Summary u Workshop Chats.** Amount počinje na 12 i prihvata 4, 8 ili ručni unos. System Message koristi sažetak izabrane scene, a User Message počinje prazan.
 >
 > **2026-11-29 — General Chat u Workshop Chats.** System Message koristi datum pregleda i naslov otvorenog romana. User Message počinje prazan i prikazuje poruku ili kontekst dodat za taj pregled.
