@@ -8,12 +8,12 @@ import { Button } from '@/components/ui/button';
 import { isDemoWorkspace } from '@/lib/kachamak/demo-workspace';
 import { openProjectNote } from '@/lib/kachamak/note-navigation';
 import {
-  canIncludeComponent, composePrompt, isPromptComponentLink, isPromptInput,
+  canIncludeComponent, composePrompt, groupPromptMessages, isPromptComponentLink, isPromptInput, isPromptScene,
   makePromptBlock, makePromptComponentLink, promptBlockLabel, promptBlockRole, promptContextNotes, promptLibrary,
-  promptComponentReference, promptContextSelection, readPromptComponentReference, selectedPromptChoices, togglePromptChoice,
+  promptComponentReference, promptContextSelection, readPromptComponentReference, readPromptWordCount, selectedPromptChoices, togglePromptChoice,
   MAX_PROMPT_BLOCKS, MAX_PROMPT_DESCRIPTION, MAX_PROMPT_LABEL, MAX_PROMPT_TEXT,
   PROMPT_BLOCK_MENU, PROMPT_BLOCKS, PROMPT_MESSAGES,
-  type PromptBlock, type PromptInput, type PromptLibraryEntry, type PromptRole,
+  type PromptBlock, type PromptInput, type PromptLibraryEntry, type PromptRole, type PromptSceneBeat,
 } from '@/lib/kachamak/prompt-composition';
 import { useKachamak } from '@/lib/kachamak/store';
 import type { NoteNode, Novel, SectionKey } from '@/lib/kachamak/types';
@@ -21,13 +21,14 @@ import { findNode, uid } from '@/lib/kachamak/utils';
 import { PromptChoiceButtons, PromptChoiceSettings, promptFieldClass as fieldClass } from './PromptChoices';
 import { PromptAdvanced, PromptReferenceList } from './PromptAdvanced';
 import { PromptComponentPicker, PromptInstructions } from './PromptInstructions';
+import { PromptSceneBeatFields } from './PromptSceneBeatFields';
 import { notePickerSource, type NotePickerSource } from './ProjectNotePicker';
 import { AddContext, ContextSettings, ContextSources, type ChangeSources, type ContextNotes } from './PromptContext';
 
 const promptViews = { instructions: 'Instructions', advanced: 'Advanced', usages: 'Usages', preview: 'Preview' } as const;
 type PromptView = keyof typeof promptViews;
 const inputBlockMenu: (keyof typeof PROMPT_BLOCK_MENU)[] = [
-  'input', 'context', 'additional-context', 'additional-instructions', 'source-passage', 'preset-instructions', 'preset-length',
+  'input', 'context', 'additional-context', 'additional-instructions', 'source-passage', 'preset-instructions', 'preset-length', 'word-count',
 ];
 
 function PromptUseInput({ block, from, input, notes, noteChoices, incomplete, onChange, onChangeSources, inputRef }: {
@@ -49,7 +50,14 @@ function PromptUseInput({ block, from, input, notes, noteChoices, incomplete, on
   const required = block.required && <span className={incomplete ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>Required</span>;
   const description = block.description && <p className="break-words text-xs text-muted-foreground">{block.description}</p>;
   const origin = from && <p className="break-words text-xs text-muted-foreground">From {from.node.title}</p>;
-  const customField = (
+  const customField = block.kind === 'input' && block.wordCount ? (
+    <label className="grid min-w-0 gap-1 text-xs">
+      Custom word count
+      <input type="number" inputMode="numeric" min={1} step={1} className={fieldClass}
+        placeholder="e.g. 300" value={text} aria-invalid={incomplete || (!!text && readPromptWordCount(text) === undefined)}
+        onChange={event => onChange({ text: event.target.value, choiceIds: [] })} />
+    </label>
+  ) : (
     <label className="grid min-w-0 gap-1">
       <span className="text-xs text-muted-foreground">{customLabel}</span>
       <textarea className={fieldClass + ' resize-y ' + (choices ? 'min-h-12' : 'min-h-16')}
@@ -117,8 +125,9 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
 }) {
   const [mode, setMode] = useState<PromptView>(() => isDemoWorkspace() ? 'preview' : 'instructions');
   const [selectedBlock, setSelectedBlock] = useState('');
-  const [includeRole, setIncludeRole] = useState<PromptRole>();
+  const [includeTarget, setIncludeTarget] = useState<{ role: PromptRole; afterId?: string }>();
   const [inputs, setInputs] = useState<ReadonlyMap<string, PromptInput>>(() => new Map());
+  const [sceneBeat, setSceneBeat] = useState<PromptSceneBeat>({});
   const inputElements = useRef(new Map<string, HTMLElement>());
   const readOnly = isDemoWorkspace();
   const component = node.promptComponent === true;
@@ -143,14 +152,16 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
   const library = useMemo(() => promptLibrary(novel), [novel]);
   const preview = useMemo(() => composePrompt(blocks, notes, inputs, {
     components: library.components, rootComponent: component ? node.id : undefined,
-    projectLanguage: novel.language, projectSeries: novel.series,
-  }), [blocks, notes, inputs, library, component, node.id, novel.language, novel.series]);
+    projectLanguage: novel.language, projectSeries: novel.series, sceneBeat,
+  }), [blocks, notes, inputs, library, component, node.id, novel.language, novel.series, sceneBeat]);
+  const hasSceneBeat = preview.scene !== undefined;
+  const binderScenes = useMemo(() => hasSceneBeat
+    ? notePickerSource('Binder', novel.sections.binder, id => isPromptScene(notes.get(id))) : undefined,
+  [hasSceneBeat, novel.sections.binder, notes]);
   const previewInputs = preview.inputDefinitions.filter(({ block }) => !block.hideInput);
   const usages = component ? library.entries.filter(entry => entry.node.id !== node.id &&
     entry.node.promptBlocks?.some(block => block.componentId === node.id)) : [];
-  const roles: PromptRole[] = component ? ['user'] : ['system', 'user'];
-  const messages = roles.map(role => {
-    const parts = preview.parts.filter(part => part.role === role);
+  const messages = groupPromptMessages(preview.parts, part => part.role, component).map(({ role, items: parts }) => {
     const text = parts.map(part => part.label ? part.label + '\n' + part.text : part.text).join('\n\n');
     return { role, title: component ? 'Component text' : PROMPT_MESSAGES[role], parts, text };
   });
@@ -170,11 +181,15 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
   };
   const updateBlock = (id: string, update: (block: PromptBlock) => PromptBlock) =>
     changeBlocks(saved => saved.map(block => block.id === id ? update(block) : block));
-  const addBlock = (kind: keyof typeof PROMPT_BLOCK_MENU) => {
+  const addBlock = (kind: keyof typeof PROMPT_BLOCK_MENU, afterId?: string) => {
     if (atLimit) return;
     const block = makePromptBlock(kind);
     if (component && block.showLabel === false) block.label = 'Component text';
-    changeBlocks(saved => saved.length < MAX_PROMPT_BLOCKS ? [...saved, block] : saved);
+    changeBlocks(saved => {
+      if (saved.length >= MAX_PROMPT_BLOCKS) return saved;
+      const index = saved.findIndex(item => item.id === afterId);
+      return index < 0 ? [...saved, block] : [...saved.slice(0, index + 1), block, ...saved.slice(index + 1)];
+    });
     setSelectedBlock(block.id);
     if (isPromptInput(block)) setMode('advanced');
   };
@@ -186,16 +201,17 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
   const blockName = (block: PromptBlock) => block.componentId
     ? library.components.get(block.componentId)?.node.title ?? promptBlockLabel(block) : promptBlockLabel(block);
   const insertComponent = (entry: PromptLibraryEntry) => {
-    if (!includeRole || atLimit || !canIncludeComponent(library.components, node.id, entry.node.id)) return;
-    const linked = makePromptComponentLink(entry.node, includeRole);
+    if (!includeTarget || atLimit || !canIncludeComponent(library.components, node.id, entry.node.id)) return;
+    const { role, afterId } = includeTarget;
+    const linked = makePromptComponentLink(entry.node, role);
     changeBlocks(saved => {
       if (saved.length >= MAX_PROMPT_BLOCKS) return saved;
-      const index = saved.findIndex(block => block.id === selectedBlock && (component || promptBlockRole(block) === includeRole));
+      const index = saved.findIndex(block => block.id === afterId && (component || promptBlockRole(block) === role));
       const position = index < 0 ? saved.length : index + 1;
       return [...saved.slice(0, position), linked, ...saved.slice(position)];
     });
     setSelectedBlock(linked.id);
-    setIncludeRole(undefined);
+    setIncludeTarget(undefined);
   };
   const pasteComponent = (blockId: string, text: string, start: number, end: number) => {
     const componentId = readPromptComponentReference(text);
@@ -282,7 +298,8 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
         <section aria-label="Prompt inputs" className="grid min-w-0 gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">Inputs for this use</h2>
-            {inputs.size > 0 && <Button size="sm" type="button" variant="ghost" onClick={() => setInputs(new Map())}>Reset inputs</Button>}
+            {(inputs.size > 0 || Object.keys(sceneBeat).length > 0) && <Button size="sm" type="button" variant="ghost"
+              onClick={() => { setInputs(new Map()); setSceneBeat({}); }}>Reset inputs</Button>}
           </div>
           <div className="grid min-w-0 gap-3 @[580px]:grid-cols-2">
             {previewInputs.map(({ key, block, from }) => <PromptUseInput key={key} block={block}
@@ -294,6 +311,12 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
           </div>
         </section>
       )}
+      {!readOnly && preview.scene && binderScenes && <PromptSceneBeatFields value={sceneBeat} binder={binderScenes}
+        scenePath={preview.scene.scenePath} previousTitle={preview.scene.previousTitle}
+        onChange={patch => setSceneBeat(current => ({ ...current, ...patch }))} inputRef={element => {
+          if (element) inputElements.current.set('scene-beat', element);
+          else inputElements.current.delete('scene-beat');
+        }} />}
       {preview.sourceWords > 0 && <p className="text-xs text-muted-foreground">Source passage · {preview.sourceWords.toLocaleString('en-US')} words</p>}
       {blocked && <ul role="alert" className="grid gap-1 rounded-md border border-destructive/40 p-2.5 text-xs text-destructive">
         {preview.issues.map(issue => <li key={issue}>{issue}</li>)}
@@ -301,8 +324,8 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
       {!readOnly && preview.missing.length > 0 && <p role="status" className="rounded-md border border-destructive/40 p-2.5 text-xs text-destructive">
         Fill the required inputs to copy the full prompt. {preview.missing.map(item => item.label).join(', ')}
       </p>}
-      {messages.map(message => (
-        <section key={message.role} aria-label={message.title + ' preview'} className="min-w-0 overflow-hidden rounded-lg border border-border bg-card">
+      {messages.map((message, index) => (
+        <section key={message.role + '-' + index} aria-label={message.title + ' preview'} className="min-w-0 overflow-hidden rounded-lg border border-border bg-card">
           <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-1.5">
             <h2 className="text-sm font-semibold">{message.title}</h2>
             {!readOnly && <Button type="button" size="sm" variant="ghost" aria-label={'Copy ' + message.title}
@@ -352,8 +375,9 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
         <article className={'@container mx-auto grid w-full gap-4 px-4 py-6 sm:px-8 ' + (advanced ? 'max-w-6xl' : 'max-w-4xl')}>
           <h1 className="break-words font-serif text-3xl font-semibold">{node.title}</h1>
           {instructions ? <>
-            <PromptInstructions blocks={blocks} components={library.components} component={component} readOnly={readOnly} atLimit={atLimit}
-              onInclude={setIncludeRole} onAddText={addBlock} onFocus={setSelectedBlock} onInput={configureInput}
+            <PromptInstructions blocks={blocks} components={library.components} component={component} readOnly={readOnly} atLimit={atLimit} selectedBlock={selectedBlock}
+              onInclude={(role, afterId) => setIncludeTarget({ role, afterId })}
+              onAddText={addBlock} onFocus={setSelectedBlock} onInput={configureInput}
               onCopy={text => copy(text, 'Instructions')} onPaste={pasteComponent}
               onIntroduction={(id, introduction) => updateBlock(id, block => {
                 if (block.kind === 'context') return { ...block, context: { ...block.context, introduction } };
@@ -375,10 +399,10 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
               empty="This component has no usages yet." /> : previewContent}
         </article>
       </div>
-      {!readOnly && includeRole && <PromptComponentPicker
-        title={component ? 'Component text' : PROMPT_MESSAGES[includeRole]}
+      {!readOnly && includeTarget && <PromptComponentPicker
+        title={component ? 'Component text' : PROMPT_MESSAGES[includeTarget.role]}
         entries={[...library.components.values()].filter(entry => canIncludeComponent(library.components, node.id, entry.node.id))}
-        onPick={insertComponent} onClose={() => setIncludeRole(undefined)}/>}
+        onPick={insertComponent} onClose={() => setIncludeTarget(undefined)}/>}
       {toolsHost && mode !== 'usages' && createPortal(
         <div aria-label="Prompt tools" className="grid gap-4 text-sm">
           {mode === 'preview' ? (
@@ -393,7 +417,9 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
                     onChange={change => { changePreviewSources(key, block, change); showInput(key); }} />}
                 </div>
               ))}
-              {!readOnly && !previewInputs.length && <p className="text-xs text-muted-foreground">No inputs available for this preview.</p>}
+              {!readOnly && preview.scene && <Button type="button" variant="ghost" size="sm"
+                className="justify-start" onClick={() => showInput('scene-beat')}>Scene beat</Button>}
+              {!readOnly && !previewInputs.length && !preview.scene && <p className="text-xs text-muted-foreground">No inputs available for this preview.</p>}
               {readOnly && <p className="text-xs text-muted-foreground">This preview uses the saved values.</p>}
             </div>
           ) : <>
@@ -421,7 +447,7 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
             {editing && <select className={fieldClass} aria-label={advanced ? 'Add prompt input' : 'Add prompt block'} value="" disabled={atLimit}
               onChange={event => {
                 const action = event.target.value;
-                if (action === 'component') setIncludeRole(active ? promptBlockRole(active) : 'user');
+                if (action === 'component') setIncludeTarget({ role: active ? promptBlockRole(active) : 'user', afterId: active?.id });
                 else addBlock(action as keyof typeof PROMPT_BLOCK_MENU);
               }}>
               <option value="" disabled>{advanced ? 'Add input…' : 'Add block…'}</option>

@@ -6,19 +6,20 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { openProjectNote } from '@/lib/kachamak/note-navigation';
 import {
-  isPromptComponentLink, isPromptInput, MAX_PROMPT_DESCRIPTION, MAX_PROMPT_TEXT, PROMPT_MESSAGES,
+  groupPromptMessages, isPromptComponentLink, isPromptInput, MAX_PROMPT_DESCRIPTION, MAX_PROMPT_TEXT, PROMPT_MESSAGES,
   promptBlockLabel, promptBlockRole, readPromptComponentReference, type PromptBlock, type PromptLibraryEntry, type PromptRole,
 } from '@/lib/kachamak/prompt-composition';
 import { promptFieldClass } from './PromptChoices';
 
-export function PromptInstructions({ blocks, components, component, readOnly, atLimit, onInclude, onAddText, onText, onFocus, onInput, onCopy, onPaste, onIntroduction }: {
+export function PromptInstructions({ blocks, components, component, readOnly, atLimit, selectedBlock, onInclude, onAddText, onText, onFocus, onInput, onCopy, onPaste, onIntroduction }: {
   blocks: PromptBlock[];
   components: ReadonlyMap<string, PromptLibraryEntry>;
   component: boolean;
   readOnly: boolean;
   atLimit: boolean;
-  onInclude: (role: PromptRole) => void;
-  onAddText: (role: PromptRole) => void;
+  selectedBlock: string;
+  onInclude: (role: PromptRole, afterId?: string) => void;
+  onAddText: (role: PromptRole, afterId?: string) => void;
   onText: (id: string, text: string) => void;
   onFocus: (id: string) => void;
   onInput: (id: string) => void;
@@ -26,23 +27,24 @@ export function PromptInstructions({ blocks, components, component, readOnly, at
   onPaste: (id: string, text: string, start: number, end: number) => boolean;
   onIntroduction: (id: string, text: string) => void;
 }) {
-  const roles: PromptRole[] = component ? ['user'] : ['system', 'user'];
+  const messages = groupPromptMessages(blocks, promptBlockRole, component);
   return (
     <div aria-label="Prompt instructions" className="grid min-w-0 gap-4">
-      {roles.map(role => {
+      {messages.map(({ role, items: message }) => {
         const title = component ? 'Component text' : PROMPT_MESSAGES[role];
-        const message = component ? blocks : blocks.filter(block => promptBlockRole(block) === role);
+        const afterId = message[message.length - 1]?.id;
+        const includeAfter = message.some(block => block.id === selectedBlock) ? selectedBlock : afterId;
         return (
-          <section key={role} aria-label={title + ' instructions'} className="min-w-0 overflow-hidden rounded-lg border border-border bg-card">
+          <section key={message[0]?.id ?? role} aria-label={title + ' instructions'} className="min-w-0 overflow-hidden rounded-lg border border-border bg-card">
             <header className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2">
               <h2 className="text-sm font-semibold">{title}</h2>
               {!readOnly && <div className="flex flex-wrap items-center gap-1.5">
                 <Button type="button" variant="ghost" size="sm" disabled={atLimit}
-                  aria-label={'Add text to ' + title} onClick={() => onAddText(role)}>
+                  aria-label={'Add text to ' + title} onClick={() => onAddText(role, afterId)}>
                   <Plus aria-hidden="true"/>Add text
                 </Button>
                 <Button type="button" variant="outline" size="sm" disabled={atLimit}
-                  aria-label={'Insert component in ' + title} onClick={() => onInclude(role)}>
+                  aria-label={'Insert component in ' + title} onClick={() => onInclude(role, includeAfter)}>
                   <Puzzle aria-hidden="true"/>Insert component
                 </Button>
               </div>}

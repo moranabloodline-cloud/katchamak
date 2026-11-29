@@ -1,3 +1,5 @@
+> **2026-11-29 — General Purpose.** Scene Beat Completion sklapa poruke iz izabranog beata, cilja od 200, 400 ili 600 reči ili unetog broja i povezanih komponenti. Izbor scene iz Bindera uključuje ranije sažetke i prethodnu prozu u Preview.
+>
 > **2026-11-29 — SeriesContext.** Oznaka `{series.context}` prikazuje naslov serijala iz podešavanja romana. Opcioni opis iz Instructions ulazi u blok `<seriesDescription>`. Za roman bez serijala izostavlja se poruka.
 >
 > **2026-11-29 — Personas.** Autorska uputstva upisana ispod oznake `{personas}` u Instructions sklapaju se u blok `<personas>`. Kad uputstva nisu upisana, izostavlja se cela poruka komponente.
@@ -879,6 +881,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-29 — Scene Beat Completions.** General Purpose povezuje Additional Instructions, Personas, Codex i Additional Context. Words podrazumeva 400 i prima pozitivan ceo broj. Preview čuva redosled System, User, Assistant i User poruka za kopiranje. Uzimaju se sažeci pre izabrane scene i do 650 prethodnih reči, uz ručni unos perspektive, vremena i beata.
 
 - **2026-11-29 — SeriesContext komponenta.** Preview i kopiranje koriste trenutno dodeljeni serijal. Opis upisan ispod oznake `{series.context}` dodaje se uz naslov kad ima teksta. Komponenta radi bez polja za unos u pregledu.
 

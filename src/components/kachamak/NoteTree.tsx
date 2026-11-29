@@ -398,6 +398,7 @@ function TreeRow({ node, section, depth, novelTitle, dnd, revealed, onDismissRev
                 <DropdownMenuItem onSelect={()=>addFinanceNote(node.id,'expense')}>+ Expense</DropdownMenuItem>
               </> : <>{section==="prompts" && <>
                 <DropdownMenuItem onSelect={() => addNode(section, node.id, "prompt")}>New prompt</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => addNode(section, node.id, "scene-beat-prompt")}>New scene beat prompt</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => addNode(section, node.id, "prompt-component")}>New prompt component</DropdownMenuItem>
               </>}
               <DropdownMenuItem onSelect={() => addNode(section, node.id, "doc")}>
@@ -707,6 +708,7 @@ export function NoteTree({ section, rootId, reveal, onDismissReveal, onActivate 
                 <ContextMenuItem onSelect={()=>addFinanceNote(rootId??null,'expense')}>+ Expense</ContextMenuItem>
               </> : <>{section==="prompts" && <>
                 <ContextMenuItem onSelect={() => addNode(section,rootId??null,'prompt')}>New prompt</ContextMenuItem>
+                <ContextMenuItem onSelect={() => addNode(section,rootId??null,'scene-beat-prompt')}>New scene beat prompt</ContextMenuItem>
                 <ContextMenuItem onSelect={() => addNode(section,rootId??null,'prompt-component')}>New prompt component</ContextMenuItem>
               </>}
               <ContextMenuItem onSelect={() => addNode(section,rootId??null,'doc')}>

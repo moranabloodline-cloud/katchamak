@@ -70,8 +70,8 @@ const snapshot = () => ({ novels: [structuredClone(current())] });
 const preview = () => field('Prompt preview').textContent;
 const go = name => click(button(name, field('Prompt views')));
 const tool = name => button(name, field('Prompt tools'));
-const treeMenu = async name => {
-  const row = document.querySelector('[data-note-id="' + parent + '"]');
+const treeMenu = async (name, folder = parent) => {
+  const row = document.querySelector('[data-note-id="' + folder + '"]');
   assert.ok(row);
   await act(async () => row.dispatchEvent(new dom.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })));
   await click([...document.querySelectorAll('[role="menuitem"]')].find(el => el.textContent === name));
@@ -502,6 +502,89 @@ await go('Preview');
 assert.equal(field('Component text preview').querySelector('pre').textContent, seriesIntro);
 await act(async () => assert.ok(actions.updateNovelSettings(current().id, { series: '' })));
 assert.match(field('Component text preview').textContent, /No content in this message/);
+
+let sceneFolder;
+let sceneToContinue;
+await act(async () => {
+  const usedComponents = [instructionsId, personasId, codexId, additionalId]
+    .map(componentId => findNode(current().sections.prompts, componentId));
+  const promptLibraryFolder = actions.addNode('prompts', null, 'folder', 'Novelcrafter Prompts');
+  const reusableFolder = actions.addNode('prompts', promptLibraryFolder, 'folder', 'Prompt Components');
+  for (const component of usedComponents) {
+    const newId = actions.addNode('prompts', reusableFolder, 'prompt-component', component.title);
+    actions.updateNode('prompts', newId, { promptBlocks: structuredClone(component.promptBlocks) });
+  }
+  sceneFolder = actions.addNode('prompts', promptLibraryFolder, 'folder', 'Scene Beat Completions');
+  const actId = actions.addNode('binder', null, 'act', 'Harbor Act');
+  const chapterId = actions.addNode('binder', actId, 'chapter', 'Harbor Chapter');
+  const sceneBefore = actions.addNode('binder', chapterId, 'scene', 'Before the beat');
+  sceneToContinue = actions.addNode('binder', chapterId, 'scene', 'Continue here');
+  const sceneAfter = actions.addNode('binder', chapterId, 'scene', 'After the beat');
+  actions.updateNode('binder', chapterId, { synopsis: '<p>Whole chapter summary.</p>' });
+  actions.updateNode('binder', sceneBefore, { synopsis: '<p>Earlier summary &amp; evidence.</p>', content: '<p>The earlier lamp flashed.</p>' });
+  actions.updateNode('binder', sceneToContinue, { synopsis: '<p>Current scene summary.</p>', content: '<p>The lamp sputtered.</p>' });
+  actions.updateNode('binder', sceneAfter, { synopsis: '<p>Later summary.</p>' });
+  const lighthouse = actions.addNode('codex', null, 'doc', 'Harbor lighthouse');
+  actions.updateNode('codex', lighthouse, { content: '<p>A stone tower at the harbor mouth.</p>' });
+  actions.setTab('prompts');
+  actions.select(sceneFolder);
+});
+const generalPurposeId = await treeMenu('New scene beat prompt', sceneFolder);
+const generalPurpose = findNode(current().sections.prompts, generalPurposeId);
+assert.equal(generalPurpose.title, 'General Purpose');
+assert.ok(validPromptBlocks(generalPurpose.promptBlocks));
+assert.ok(isReadableProject(current()));
+await go('Advanced');
+assert.deepEqual([...field('Input definitions').querySelectorAll('h3')].map(heading => heading.textContent),
+  ['Words', 'Instructions', 'Additional Context']);
+assert.deepEqual([...field('Included Components').querySelectorAll('li button')].map(item => item.textContent.split(' / ').pop()),
+  ['Additional Instructions', 'Personas', 'Codex', 'Additional Context']);
+await go('Preview');
+const wordChoices = field('Words choices');
+assert.equal(button('400', wordChoices).getAttribute('aria-pressed'), 'true');
+assert.match(preview(), /about 400 words/);
+assert.doesNotMatch(preview(), /<storySoFar>/);
+await click(button('200', wordChoices));
+assert.match(preview(), /about 200 words/);
+await click(button('600', wordChoices));
+assert.match(preview(), /about 600 words/);
+const customWordCount = field('Prompt inputs').querySelector('input[type="number"]');
+await change(customWordCount, '0');
+assert.equal(button('Copy prompt').disabled, true);
+await change(customWordCount, '325');
+assert.equal(button('Copy prompt').disabled, false);
+await click(button('Choose scene from Binder'));
+await click(button('Continue here', document.querySelector('[role="dialog"][aria-label="Choose scene from Binder"]')));
+const sceneControls = field('Scene beat');
+await change(sceneControls.querySelector('input'), 'First person, Myra');
+await change(sceneControls.querySelector('select'), 'present tense');
+await change(sceneControls.querySelector('label textarea'), 'Myra takes the key & retreats.');
+await change(field('Instructions value for this use'), 'Keep the action concrete.');
+await chooseContext('Additional Context', 'Binder', 'A chapter');
+const rolePreviews = [...field('Prompt preview').querySelectorAll('section[aria-label$="Message preview"]')];
+assert.deepEqual(rolePreviews.map(section => section.getAttribute('aria-label')),
+  ['System Message preview', 'User Message preview', 'Assistant Message preview', 'User Message preview']);
+assert.match(rolePreviews[0].textContent, /present tense.*Keep the action concrete/s);
+assert.match(rolePreviews[1].textContent, /<personas>.*<codex>.*Harbor lighthouse.*<storySoFar>.*<act title="Harbor Act">.*Earlier summary &amp; evidence/s);
+assert.doesNotMatch(rolePreviews[1].textContent, /Whole chapter summary|Current scene summary|Later summary/);
+assert.match(rolePreviews[2].textContent, /The lamp sputtered/);
+assert.match(rolePreviews[3].textContent, /about 325 words.*First person, Myra.*Myra takes the key &amp; retreats.*Revised chapter/s);
+await click(button('Copy prompt'));
+assert.match(copied, /System Message.*User Message.*<storySoFar>.*Assistant Message.*The lamp sputtered.*User Message.*325 words.*<beat>/s);
+const sceneNotes = promptContextNotes(current());
+const sceneOptions = { components: promptLibrary(current()).components };
+const sourceScene = sceneNotes.get(sceneToContinue);
+sceneNotes.set(sceneToContinue, { ...sourceScene, node: { ...sourceScene.node, content: '' } });
+const emptyScene = composePrompt(generalPurpose.promptBlocks, sceneNotes, new Map(), { ...sceneOptions, sceneBeat: { sceneId: sceneToContinue } });
+assert.ok(!emptyScene.parts.some(part => part.role === 'assistant'), 'Previous scene prose requires the same-POV choice');
+const sameView = composePrompt(generalPurpose.promptBlocks, sceneNotes, new Map(), {
+  ...sceneOptions, sceneBeat: { sceneId: sceneToContinue, usePreviousScene: true },
+});
+assert.equal(sameView.parts.find(part => part.role === 'assistant').text, 'The earlier lamp flashed.');
+const preceding = composePrompt(generalPurpose.promptBlocks, sceneNotes, new Map(), {
+  ...sceneOptions, sceneBeat: { sceneId: sceneToContinue, textBefore: 'Omit ' + 'earlier '.repeat(648) + 'last\n\nparagraph' },
+});
+assert.equal(preceding.parts.find(part => part.role === 'assistant').text, 'earlier '.repeat(648) + 'last\n\nparagraph');
 
 await selectNote(id);
 
