@@ -10,7 +10,7 @@ import { openProjectNote } from '@/lib/kachamak/note-navigation';
 import {
   canIncludeComponent, composePrompt, isPromptComponentLink, isPromptInput,
   makePromptBlock, makePromptComponentLink, promptBlockLabel, promptBlockRole, promptContextNotes, promptLibrary,
-  selectedPromptChoices, togglePromptChoice,
+  promptSourceText, selectedPromptChoices, togglePromptChoice,
   MAX_PROMPT_BLOCKS, MAX_PROMPT_DESCRIPTION, MAX_PROMPT_LABEL, MAX_PROMPT_SOURCES, MAX_PROMPT_TEXT,
   PROMPT_BLOCK_MENU, PROMPT_BLOCKS, PROMPT_MESSAGES, PROMPT_SOURCE_FIELDS,
   type PromptBlock, type PromptInput, type PromptLibraryEntry, type PromptRole, type PromptSource,
@@ -21,78 +21,85 @@ import { findNode } from '@/lib/kachamak/utils';
 import { PromptChoiceButtons, PromptChoiceSettings, promptFieldClass as fieldClass } from './PromptChoices';
 import { PromptAdvanced } from './PromptAdvanced';
 import { PromptComponentPicker, PromptInstructions } from './PromptInstructions';
+import { notePickerSource, ProjectNotePicker, type NotePickerSource } from './ProjectNotePicker';
 
 type ContextNotes = ReturnType<typeof promptContextNotes>;
+type ChangeSources = (sources: PromptSource[]) => PromptSource[];
 const promptViews = { instructions: 'Instructions', advanced: 'Advanced', preview: 'Preview' } as const;
 type PromptView = keyof typeof promptViews;
 const inputBlockMenu: (keyof typeof PROMPT_BLOCK_MENU)[] = ['input', 'context', 'source-passage', 'preset-instructions', 'preset-length'];
 
-function ContextSources({ notes, sources, onChange }: {
+function AddContext({ name, notes, choices, sources, onChange }: {
+  name: string;
   notes: ContextNotes;
+  choices: NotePickerSource[];
   sources: PromptSource[];
-  onChange?: (sources: PromptSource[]) => void;
+  onChange: (change: ChangeSources) => void;
 }) {
-  const [query, setQuery] = useState('');
-  const selected = new Set(sources.map(source => source.noteId));
-  const matches = onChange && sources.length < MAX_PROMPT_SOURCES
-    ? [...notes].filter(([id, { path }]) => !selected.has(id) && path.toLowerCase().includes(query.trim().toLowerCase()))
-    : [];
+  if (sources.length >= MAX_PROMPT_SOURCES) return null;
+  return <ProjectNotePicker sources={choices} buttonLabel={'Add context to ' + name} label={'Add context to ' + name}
+    excluded={sources.map(source => source.noteId)} preferred={notes.get(sources[0]?.noteId)?.section === 'codex' ? 'Codex' : 'Binder'}
+    onPick={noteId => {
+      const note = notes.get(noteId)?.node;
+      if (!note) return;
+      const fields = Object.keys(PROMPT_SOURCE_FIELDS) as PromptSource['field'][];
+      const field = fields.find(key => promptSourceText(note[key] ?? ''));
+      if (!field) {
+        toast.info('This note has no text to add.');
+        return;
+      }
+      onChange(current => current.length >= MAX_PROMPT_SOURCES || current.some(source => source.noteId === noteId)
+        ? current : [...current, { noteId, field }]);
+    }} />;
+}
 
+function ContextSources({ name, notes, choices, sources, onChange }: {
+  name: string;
+  notes: ContextNotes;
+  choices: NotePickerSource[];
+  sources: PromptSource[];
+  onChange: (change: ChangeSources) => void;
+}) {
   return (
     <div className="grid gap-2">
-      <h3 className="text-xs font-medium text-muted-foreground">Project notes</h3>
-      {sources.map((source, index) => {
+      <div className="flex items-center gap-1">
+        <h3 className="text-xs font-medium text-muted-foreground">Project notes</h3>
+        <AddContext name={name} notes={notes} choices={choices} sources={sources} onChange={onChange} />
+      </div>
+      {sources.map(source => {
         const path = notes.get(source.noteId)?.path;
-        const fieldName = PROMPT_SOURCE_FIELDS[source.field];
         return (
           <div className="grid gap-1.5 rounded-md border border-border bg-background/60 p-2" key={source.noteId}>
             <span className="break-words text-xs" title={path}>{path ?? 'Unavailable note'}</span>
-            {onChange ? (
-              <div className="flex items-center gap-1">
-                <select className={fieldClass + ' flex-1 py-1 text-xs'} aria-label={'Content from ' + (path ?? 'unavailable note')}
-                  value={source.field} onChange={event => {
-                    const field = event.target.value as PromptSource['field'];
-                    onChange(sources.map((item, i) => i === index ? { ...item, field } : item));
-                  }}>
-                  {Object.entries(PROMPT_SOURCE_FIELDS).map(([field, label]) => <option key={field} value={field}>{label}</option>)}
-                </select>
-                <Button type="button" variant="ghost" size="icon" className="size-7"
-                  aria-label={'Remove ' + (path ?? 'unavailable note')} onClick={() => onChange(sources.filter(item => item !== source))}>
-                  <X aria-hidden="true" />
-                </Button>
-              </div>
-            ) : <span className="text-xs text-muted-foreground">{fieldName}</span>}
+            <div className="flex items-center gap-1">
+              <select className={fieldClass + ' flex-1 py-1 text-xs'} aria-label={'Content from ' + (path ?? 'unavailable note')}
+                value={source.field} onChange={event => {
+                  const field = event.target.value as PromptSource['field'];
+                  onChange(current => current.map(item => item.noteId === source.noteId ? { ...item, field } : item));
+                }}>
+                {Object.entries(PROMPT_SOURCE_FIELDS).map(([field, label]) => <option key={field} value={field}>{label}</option>)}
+              </select>
+              <Button type="button" variant="ghost" size="icon" className="size-7" aria-label={'Remove ' + (path ?? 'unavailable note')}
+                onClick={() => onChange(current => current.filter(item => item.noteId !== source.noteId))}>
+                <X aria-hidden="true" />
+              </Button>
+            </div>
           </div>
         );
       })}
-      {onChange && sources.length < MAX_PROMPT_SOURCES && (
-        <details className="rounded-md border border-border bg-background">
-          <summary className="cursor-pointer px-2.5 py-2 text-sm">Add project notes</summary>
-          <div className="grid gap-2 border-t border-border p-2">
-            <input className={fieldClass} type="search" aria-label="Search project notes" placeholder="Search chapters and notes"
-              value={query} onChange={event => setQuery(event.target.value)} />
-            <div className="max-h-44 overflow-y-auto kachamak-scroll">
-              {matches.slice(0, 40).map(([id, note]) => (
-                <button type="button" key={id} className="w-full break-words rounded px-2 py-1.5 text-left text-xs hover:bg-muted"
-                  onClick={() => onChange([...sources, { noteId: id, field: 'content' }])}>{note.path}</button>
-              ))}
-              {!matches.length && <p className="px-2 py-1.5 text-xs text-muted-foreground">No matching notes.</p>}
-              {matches.length > 40 && <p className="px-2 py-1.5 text-xs text-muted-foreground">Search to narrow the list.</p>}
-            </div>
-          </div>
-        </details>
-      )}
     </div>
   );
 }
 
-function PromptUseInput({ block, from, input, notes, incomplete, onChange, inputRef }: {
+function PromptUseInput({ block, from, input, notes, noteChoices, incomplete, onChange, onChangeSources, inputRef }: {
   block: Extract<PromptBlock, { kind: 'input' | 'context' }>;
   from?: PromptLibraryEntry;
   input: PromptInput | undefined;
   notes: ContextNotes;
+  noteChoices: NotePickerSource[];
   incomplete: boolean;
   onChange: (patch: PromptInput) => void;
+  onChangeSources: (change: ChangeSources) => void;
   inputRef: (element: HTMLElement | null) => void;
 }) {
   const label = promptBlockLabel(block);
@@ -129,7 +136,7 @@ function PromptUseInput({ block, from, input, notes, incomplete, onChange, input
           {description}
           <div className="grid min-w-0 gap-3 @[580px]:grid-cols-2">
             {customField}
-            <ContextSources notes={notes} sources={sources} onChange={sources => onChange({ sources })} />
+            <ContextSources name={label} notes={notes} choices={noteChoices} sources={sources} onChange={onChangeSources} />
           </div>
         </div>
       </details>
@@ -178,6 +185,16 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
   const active = editableBlocks.find(block => block.id === selectedBlock) ?? editableBlocks[0];
   const atLimit = blocks.length >= MAX_PROMPT_BLOCKS;
   const notes = useMemo(() => promptContextNotes(novel), [novel]);
+  const noteChoices = useMemo(() => {
+    const available = (id: string) => {
+      const note = notes.get(id)?.node;
+      return !!(note && (note.content || note.synopsis || note.notes));
+    };
+    return [
+      notePickerSource('Binder', novel.sections.binder, available),
+      notePickerSource('Codex', novel.sections.codex, available),
+    ];
+  }, [notes, novel.sections.binder, novel.sections.codex]);
   const library = useMemo(() => promptLibrary(novel), [novel]);
   const preview = useMemo(() => composePrompt(blocks, notes, inputs, {
     components: library.components, rootComponent: component ? node.id : undefined,
@@ -248,6 +265,21 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
     if (readOnly) return;
     setInputs(previous => new Map(previous).set(id, { ...previous.get(id), ...patch }));
   };
+  const changePreviewSources = (id: string, block: PromptBlock, change: ChangeSources) => {
+    if (readOnly || block.kind !== 'context') return;
+    setInputs(previous => {
+      const input = previous.get(id);
+      const sources = input?.sources ?? block.sources;
+      const next = change(sources);
+      return next === sources ? previous : new Map(previous).set(id, { ...input, sources: next });
+    });
+  };
+  const showInput = (key: string) => {
+    const element = inputElements.current.get(key);
+    if (element?.tagName === 'DETAILS') (element as HTMLDetailsElement).open = true;
+    element?.scrollIntoView({ block: 'nearest' });
+    element?.focus({ preventScroll: true });
+  };
   const rawMessage = active?.showLabel === false;
   const reference = active && isPromptComponentLink(active);
   const activeComponent = active?.componentId ? library.components.get(active.componentId) : undefined;
@@ -270,8 +302,8 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
           </div>
           <div className="grid min-w-0 gap-3 @[580px]:grid-cols-2">
             {preview.inputDefinitions.map(({ key, block, from }) => <PromptUseInput key={key} block={block}
-              from={from} notes={notes} input={inputs.get(key)} incomplete={preview.missing.some(item => item.id === key)}
-              onChange={patch => setInput(key, patch)} inputRef={element => {
+              from={from} notes={notes} noteChoices={noteChoices} input={inputs.get(key)} incomplete={preview.missing.some(item => item.id === key)}
+              onChange={patch => setInput(key, patch)} onChangeSources={change => changePreviewSources(key, block, change)} inputRef={element => {
                 if (element) inputElements.current.set(key, element);
                 else inputElements.current.delete(key);
               }}/>)}
@@ -296,7 +328,9 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
             <div className="grid gap-4 px-4 py-3">
               {message.parts.map(part => <div className="min-w-0" key={part.id}>
                 {part.label && <h3 className="mb-1 whitespace-pre-wrap break-words text-sm font-semibold">{part.label}</h3>}
-                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{part.text}</p>
+                {part.structured
+                  ? <pre className="m-0 whitespace-pre-wrap break-words font-mono text-xs leading-relaxed">{part.text}</pre>
+                  : <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{part.text}</p>}
               </div>)}
             </div>
           ) : <p className="px-4 py-4 text-sm text-muted-foreground">No content in this message.</p>}
@@ -351,13 +385,15 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
           {mode === 'preview' ? (
             <div className="grid gap-2">
               <h2 className="font-semibold">Preview inputs</h2>
-              {!readOnly && preview.inputDefinitions.map(({ key, block, from }) => <Button type="button" variant="ghost" size="sm"
-                className="h-auto justify-start whitespace-normal break-words text-left" key={key} onClick={() => {
-                  const element = inputElements.current.get(key);
-                  if (element?.tagName === 'DETAILS') (element as HTMLDetailsElement).open = true;
-                  element?.scrollIntoView({ block: 'nearest' });
-                  element?.focus({ preventScroll: true });
-                }}>{promptBlockLabel(block)}{from ? ' · ' + from.node.title : ''}</Button>)}
+              {!readOnly && preview.inputDefinitions.map(({ key, block, from }) => (
+                <div key={key} className="flex items-center gap-1">
+                  <Button type="button" variant="ghost" size="sm" className="h-auto min-w-0 justify-start whitespace-normal break-words text-left"
+                    onClick={() => showInput(key)}>{promptBlockLabel(block)}{from ? ' · ' + from.node.title : ''}</Button>
+                  {block.kind === 'context' && <AddContext name={promptBlockLabel(block)} notes={notes} choices={noteChoices}
+                    sources={inputs.get(key)?.sources ?? block.sources}
+                    onChange={change => { changePreviewSources(key, block, change); showInput(key); }} />}
+                </div>
+              ))}
               {!readOnly && !preview.inputDefinitions.length && <p className="text-xs text-muted-foreground">Add an input in Advanced.</p>}
               {readOnly && <p className="text-xs text-muted-foreground">This preview uses the saved values.</p>}
             </div>
@@ -451,8 +487,9 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
               </label>}
               {advanced && active.kind === 'input' && <PromptChoiceSettings block={active}
                 onChange={patch => updateBlock(active.id, block => block.kind === 'input' ? { ...block, ...patch } : block)} />}
-              {advanced && active.kind === 'context' && <ContextSources notes={notes} sources={active.sources}
-                onChange={sources => updateBlock(active.id, block => block.kind === 'context' ? { ...block, sources } : block)} />}
+              {advanced && active.kind === 'context' && <ContextSources name={promptBlockLabel(active)} notes={notes}
+                choices={noteChoices} sources={active.sources}
+                onChange={change => updateBlock(active.id, block => block.kind === 'context' ? { ...block, sources: change(block.sources) } : block)} />}
               <Button type="button" size="sm" variant="ghost" className="justify-self-start text-destructive"
                 onClick={() => changeBlocks(saved => saved.filter(block => block.id !== active.id))}>
                 <Trash2 aria-hidden="true" />{reference ? 'Remove component link' : 'Remove block'}

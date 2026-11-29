@@ -241,6 +241,19 @@ export function promptSourceText(html: string): string {
   return (template.content.textContent ?? '').replace(/\u00a0/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+const contextFields = { content: 'full_text', synopsis: 'synopsis', notes: 'notes' } as const;
+const xmlEntities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+
+function escapePromptXml(value: string, attribute = false): string {
+  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
+    .replace(attribute ? /[&<>"]/g : /[&<>]/g, character => xmlEntities[character]);
+}
+
+function promptXmlBlock(tag: string, body: string, attributes: Record<string, string> = {}): string {
+  const fields = Object.entries(attributes).map(([key, value]) => ' ' + key + '="' + escapePromptXml(value, true) + '"').join('');
+  return '<' + tag + fields + '>\n' + body + '\n</' + tag + '>';
+}
+
 type PromptInputBlock = PromptTextBlock | PromptContextBlock;
 export type ResolvedPromptInput = { key: string; block: PromptInputBlock; from?: PromptLibraryEntry };
 
@@ -300,8 +313,13 @@ export function composePrompt(
     const text = (input?.text ?? block.text).trim();
     const counted = isPromptInput(block) && block.sourceText;
     if (counted && text) sourceText.set('input/' + inputKey, text);
-    const content = [text];
+    const content: string[] = [];
     if (block.kind === 'context') {
+      const groups = new Map<string, string[]>();
+      if (text) {
+        if (counted) groups.set('source_passage', [promptXmlBlock('text', escapePromptXml(text))]);
+        else groups.set('additional_context', [escapePromptXml(text)]);
+      }
       for (const source of input?.sources ?? block.sources) {
         const note = notes.get(source.noteId);
         if (!note) continue;
@@ -309,10 +327,19 @@ export function composePrompt(
         if (!noteTexts.has(key)) noteTexts.set(key, promptSourceText(note.node[source.field] ?? ''));
         const body = noteTexts.get(key)!;
         if (!body) continue;
-        if (counted && source.field === 'content' && note.section === 'binder') sourceText.set(key, body);
-        content.push(note.path + '\n' + body);
+        const passage = counted && source.field === 'content' && note.section === 'binder';
+        if (passage) sourceText.set(key, body);
+        const codex = note.section === 'codex';
+        const group = passage ? 'source_passage' : codex ? 'codex' : note.section === 'binder' ? 'binder' : 'project_notes';
+        const kind = note.node.kind;
+        const tag = codex ? 'entry' : kind === 'chapter' || kind === 'scene' ? kind : 'note';
+        const attributes = { [codex ? 'name' : 'title']: note.node.title, path: note.path, field: contextFields[source.field] };
+        const items = groups.get(group) ?? [];
+        items.push(promptXmlBlock(tag, escapePromptXml(body), attributes));
+        groups.set(group, items);
       }
-    }
+      for (const [tag, items] of groups) content.push(promptXmlBlock(tag, items.join('\n\n')));
+    } else content.push(text);
     const selected = block.kind === 'input' && block.choices
       ? selectedPromptChoices(block.choices, text, input?.choiceIds) : [];
     return { id, block, role, inputKey, content, selected };
@@ -333,7 +360,7 @@ export function composePrompt(
       return [];
     }
     const label = block.showLabel === false ? '' : promptBlockLabel(block);
-    return [{ id, label, text, role }];
+    return [{ id, label, text, role, structured: block.kind === 'context' }];
   });
   return { parts, missing, inputDefinitions: [...definitions.values()], included: [...included.values()], issues: [...issues], sourceWords };
 }

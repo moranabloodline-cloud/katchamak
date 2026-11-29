@@ -1,3 +1,5 @@
+> **2026-11-29 — Binder i Codex kontekst za Prompts.** Tools koristi isti birač kao Codex u Details, sa odvojenim prikazom Bindera i Codexa. Izabrani odlomci i beleške imaju strukturisane oznake u pregledu i kopiranoj poruci.
+>
 > **2026-11-29 — Sačuvane komponente u Prompts.** Instructions uređuje poruke i ubacuje komponente iz projekta. Advanced prikazuje sopstvene i nasleđene unose, povezane komponente i pregled uživo. Preview koristi izabrane vrednosti pri sklapanju poruka za kopiranje.
 >
 > **2026-11-29 — Timeline veze u Details.** Povezani događaji za poglavlja i likove prikazuju se u desnom panelu Details. Radna površina prikazuje rukopis. U demou i prikazu na užem ekranu veze se otvaraju iz inspektora.
@@ -865,6 +867,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-29 — Birač i format konteksta.** Plus u Tools dodaje stavku u izabrani unos, uključujući nasleđene unose u Preview. Birač grupiše beleške iz Bindera i Codexa, prikazuje njihove ikonice i boje i pretražuje putanje i aliase. Advanced čuva podrazumevane izbore. Preview sklapa i kopira iste označene blokove izvornog teksta, Binder referenci i Codex zapisa. Stariji sačuvani izvori otvaraju se iz postojećih referenci.
 
 - **2026-11-29 — Prompt Components.** Desni klik u stablu Prompts kreira komponentu za ponovnu upotrebu. Veze u Instructions razrešavaju trenutni sadržaj komponente i njene unose. Advanced prikazuje Included Components, a komponenta prikazuje Usages. Double i Triple uzimaju broj reči iz označenog izvornog teksta. Kontekst uključuje izabrane beleške iz projekta. U read-only demou dostupni su sačuvani pregled i navigacija.
 

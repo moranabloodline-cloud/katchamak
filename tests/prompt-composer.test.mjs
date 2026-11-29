@@ -24,7 +24,7 @@ const { NotesSection } = await import('../src/components/kachamak/NotesSection.t
 const { useKachamak } = await import('../src/lib/kachamak/store.ts');
 const { findNode } = await import('../src/lib/kachamak/utils.ts');
 const { isReadableProject } = await import('../src/lib/kachamak/project-validation.ts');
-const { canIncludeComponent, composePrompt, makePromptComponentLink, promptLibrary, validPromptBlocks } = await import('../src/lib/kachamak/prompt-composition.ts');
+const { canIncludeComponent, composePrompt, makePromptComponentLink, promptContextNotes, promptLibrary, validPromptBlocks } = await import('../src/lib/kachamak/prompt-composition.ts');
 const { createLibraryNotePatch, applyLibraryNotePatch } = await import('../src/lib/kachamak/cloud-note-patch.mjs');
 
 const actions = useKachamak.getState();
@@ -32,10 +32,15 @@ actions.createNovel('Prompt test', 'Tester');
 const chapter = actions.addNode('binder', null, 'chapter', 'A chapter');
 const character = actions.addNode('codex', null, 'doc', 'A character');
 const hidden = actions.addNode('codex', null, 'doc', 'Hidden character');
+const characters = actions.addNode('codex', null, 'folder', 'Characters');
+const synopsisOnly = actions.addNode('codex', characters, 'doc', 'Ciarán & "the Tide"');
+const research = actions.addNode('research', null, 'doc', 'Older reference');
 const parent = actions.addNode('prompts', null, 'folder', 'Reusable prompts');
 actions.updateNode('binder', chapter, { content: '<p>First &amp; second.</p><p>Third line.</p>' });
 actions.updateNode('codex', character, { content: '<p>Character body.</p>', synopsis: '<p>Saved character synopsis.</p>' });
 actions.updateNode('codex', hidden, { hidden: true, content: '<p>Hidden text.</p>' });
+actions.updateNode('codex', synopsisOnly, { synopsis: '<p>Lantern &amp; tide &lt;/codex&gt;.</p>', color: '#3fb950' });
+actions.updateNode('research', research, { content: '<p>Earlier saved reference.</p>' });
 actions.setTab('prompts');
 actions.select(parent);
 
@@ -75,6 +80,16 @@ const treeMenu = async name => {
 const selectNote = noteId => act(async () => actions.select(noteId));
 const systemPreview = () => field('System Message preview').textContent;
 const userPreview = () => field('User Message preview').textContent;
+const contextPicker = () => [...document.querySelectorAll('[role="dialog"]')]
+  .find(dialog => dialog.getAttribute('aria-label')?.startsWith('Add context to '));
+
+async function chooseContext(input, source, title) {
+  await click(tool('Add context to ' + input));
+  const picker = contextPicker();
+  assert.ok(picker);
+  await click(button(source, picker));
+  await click(button(title, picker));
+}
 
 await render('editor');
 assert.equal(field('Prompt preview'), null, 'Existing prompt notes keep their text editor');
@@ -104,9 +119,14 @@ await click(button('Double', field('Default choices')));
 assert.equal(button('Copy prompt').disabled, false);
 await click(tool('Project context'));
 await click([...field('Prompt tools').querySelectorAll('label')].find(label => label.textContent.startsWith('Count as source text')).querySelector('input'));
-await click(tool('Binder / A chapter'));
-assert.ok(!tool('Codex / Hidden character'), 'Hidden notes stay out of the context picker');
-await click(tool('Codex / A character'));
+await chooseContext('Project context', 'Binder', 'A chapter');
+await click(tool('Add context to Project context'));
+assert.ok(!button('A chapter', contextPicker()), 'The current input does not offer its selected note twice');
+assert.ok(!button('Research', contextPicker()));
+await click(button('Codex', contextPicker()));
+assert.ok(!button('Hidden character', contextPicker()), 'Hidden notes stay out of the context picker');
+assert.ok(contextPicker().querySelector('h3')?.textContent.includes('Characters'));
+await click(button('A character', contextPicker()));
 await change(field('Prompt tools').querySelector('[aria-label="Content from Codex / A character"]'), 'synopsis');
 assert.match(systemPreview(), /Target about 10 words/);
 await go('Instructions');
@@ -114,9 +134,10 @@ await change(field('Add prompt block'), 'output');
 await change(field('Prompt instructions').querySelector('textarea[aria-label="Output format"]'), 'Return three observations.');
 await click(button('Move Output format up'));
 await go('Advanced');
-assert.match(preview(), /Review this chapter.*Output format.*Return three observations.*Project context.*First & second\.\nThird line\..*Saved character synopsis\./s);
+assert.match(preview(), /Review this chapter.*Output format.*Return three observations.*Project context.*First &amp; second\.\nThird line\..*Saved character synopsis\./s);
 assert.doesNotMatch(preview(), /Character body|Hidden text/);
-assert.match(field('User Message preview').textContent, /Return three observations/);
+assert.match(userPreview(), /<source_passage>.*<chapter title="A chapter".*<\/source_passage>.*<codex>.*<entry name="A character"[^>]*field="synopsis"/s);
+assert.doesNotMatch(systemPreview(), /<source_passage>|<codex>/, 'The context goes in its assigned message');
 
 const saved = snapshot();
 assert.equal(isReadableProject(saved.novels[0]), true);
@@ -138,6 +159,11 @@ assert.ok(validPromptBlocks(legacy));
 assert.deepEqual(composePrompt(legacy, new Map(), new Map()).parts.map(part => [part.role, part.text]), [
   ['system', 'Keep this'], ['user', 'Sample'],
 ]);
+const olderContext = [{ id: 'older-context', kind: 'context', label: 'References', text: '', message: 'system',
+  sources: [{ noteId: research, field: 'content' }] }];
+const oldPart = composePrompt(olderContext, promptContextNotes(current()), new Map()).parts[0];
+assert.equal(oldPart.role, 'system');
+assert.match(oldPart.text, /<project_notes>.*Earlier saved reference/s);
 
 await go('Preview');
 const useInputs = field('Prompt inputs');
@@ -162,7 +188,8 @@ const expectedSystem = [
 ].join('\n\n');
 const expectedUser = [
   'Output format\nReturn three observations.',
-  'Project context\nOnly look at the final paragraph.\n\nBinder / A chapter\nFirst & second.\nThird line.',
+  'Project context\n<source_passage>\n<text>\nOnly look at the final paragraph.\n</text>\n\n' +
+  '<chapter title="A chapter" path="Binder / A chapter" field="full_text">\nFirst &amp; second.\nThird line.\n</chapter>\n</source_passage>',
 ].join('\n\n');
 await click(button('Copy System Message'));
 assert.equal(copied, expectedSystem);
@@ -194,7 +221,7 @@ await act(async () => actions.updateNode('prompts', componentId, { title: 'Study
 await change(field('Component text'), 'Check for inconsistencies with the project.');
 await go('Advanced');
 await change(field('Add prompt input'), 'source-passage');
-await click(tool('Binder / A chapter'));
+await chooseContext('Source passage', 'Binder', 'A chapter');
 await selectNote(id);
 await click(button('Insert component in User Message'));
 await change(field('Find prompt components'), 'Study passage');
@@ -213,6 +240,21 @@ await change(field('Source passage additional text'), 'New source text.');
 assert.match(systemPreview(), /Target about 15 words/);
 assert.match(userPreview(), /New source text/);
 assert.doesNotMatch(findNode(current().sections.prompts, componentId).promptBlocks[1].text, /New source text/);
+await click(tool('Add context to Source passage'));
+await click(button('Codex', contextPicker()));
+await change(contextPicker().querySelector('input'), 'ciaran tide');
+const option = button('Ciarán & "the Tide"', contextPicker());
+assert.equal(option.getAttribute('title'), 'Codex / Characters / Ciarán & "the Tide"');
+assert.ok(option.querySelector('svg'));
+await click(option);
+assert.match(systemPreview(), /Target about 15 words/, 'Codex remains reference context even if added to Source passage');
+assert.match(userPreview(), /<codex>\n<entry name="Ciarán &amp; &quot;the Tide&quot;" [^>]*field="synopsis">/);
+assert.doesNotMatch(systemPreview(), /Ciarán/);
+const codexBlock = [...field('User Message preview').querySelectorAll('pre')].find(part => part.textContent.includes('&lt;/codex&gt;')).textContent;
+const xml = new DOMParser().parseFromString('<message>' + codexBlock + '</message>', 'application/xml');
+assert.equal(xml.querySelector('parsererror'), null, 'Reference text and title cannot break the generated tags');
+assert.equal(xml.querySelector('codex > entry').textContent.trim(), 'Lantern & tide </codex>.');
+assert.equal(findNode(current().sections.prompts, componentId).promptBlocks[1].sources.length, 1);
 await go('Advanced');
 await click(button('From Study passage', field('Input definitions')));
 assert.equal(useKachamak.getState().selectedNodeId, componentId);
@@ -224,6 +266,7 @@ assert.equal(useKachamak.getState().selectedNodeId, id);
 await go('Preview');
 assert.match(userPreview(), /Check the revised passage/);
 assert.doesNotMatch(userPreview(), /New source text/);
+assert.doesNotMatch(userPreview(), /Ciarán/);
 assert.match(systemPreview(), /Target about 4 words/);
 assert.ok(isReadableProject(current()));
 const graph = promptLibrary(current()).components;
@@ -257,6 +300,7 @@ dom.history.pushState({}, '', '/demo');
 await render('read-only');
 assert.match(preview(), /Revised chapter/);
 assert.ok(!field('Prompt inputs') && !button('Copy prompt') && !button('Copy System Message'));
+assert.ok(!tool('Add context to Source passage'));
 await go('Instructions');
 assert.ok(!field('Prompt instructions').querySelector('textarea') && !button('Insert component in User Message'));
 await go('Advanced');
@@ -264,4 +308,4 @@ assert.match(field('Included Components').textContent, /Revised context/);
 assert.ok(!field('Add prompt input'));
 await act(async () => root.unmount());
 dom.close();
-console.log('Prompt messages, choices, linked components, inherited inputs, cloud persistence and read-only preview passed.');
+console.log('Prompt messages, grouped context, XML formatting, source length, linked inputs, cloud persistence and read-only preview passed.');
