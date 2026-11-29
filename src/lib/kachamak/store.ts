@@ -35,6 +35,7 @@ import {type CanvasInspectorTab, changeInspectorTab, clampInspectorWidth, inspec
 import {moveWorkspaceTabOrder,workspaceTabs,isWorkspaceTabHidden,revealWorkspaceTab,visibleTabLocation,workspaceTabNameTaken} from './workspace-tabs';
 import type {WorkspaceTabKey} from './types';
 import {validDocumentTarget} from './document-target';
+import {makePromptBlock, validPromptBlocks} from './prompt-composition';
 import {familyDeletionImpact,validFamilyMembers,validFamilyRelationships} from './family-tree';
 import {relationshipKey,validKind} from './kinship';
 import {availableProjectImage, validProjectImage, galleryImageRef, projectImageRefs, type GalleryImage} from './project-image';
@@ -175,7 +176,7 @@ interface KachamakState {
   addNode: (
     section: SectionKey,
     parentId: string | null,
-    kind?: NoteNode["kind"] | TransactionType | { templateId: string } | {bookStyle:import("./book-style").BookStyle},
+    kind?: NoteNode["kind"] | "prompt" | TransactionType | { templateId: string } | {bookStyle:import("./book-style").BookStyle},
     title?: string,
     visibleRootBlocks?: DetailBlockKey[]
   ) => string | null;
@@ -869,8 +870,12 @@ export const useKachamak = create<KachamakState>()(
         const template = typeof kind === "object" && "templateId" in kind ? findNode(novel.sections.templates, kind.templateId) : null;
         if (typeof kind === "object" && !template && !preset) return null;
         const financial = kind === "income" || kind === "expense";
+        const prompt = kind === "prompt";
         if (financial && section !== "finance") return null;
-        const n = makeNode(typeof kind === "string" && !financial ? kind : "doc", template?.title ?? title ?? "Untitled", template ?? undefined);
+        if (prompt && section !== "prompts") return null;
+        const n = makeNode(typeof kind === "string" && !financial && !prompt ? kind : "doc",
+          template?.title ?? title ?? (prompt ? "New prompt" : "Untitled"), template ?? undefined);
+        if (prompt) n.promptBlocks = [makePromptBlock('instructions'), makePromptBlock('context')];
         if (section === 'publish') {
           if (n.kind === 'folder') n.icon = 'folder';
           else n.bookStyle = structuredClone(preset ?? baseStyle);
@@ -898,12 +903,12 @@ export const useKachamak = create<KachamakState>()(
           parent.collapsed = false;
         }
         set((s) => ({
-          ...(s.view==='homepage' ? {view:'write' as const} : {}),
+          ...(prompt || s.view==='homepage' ? {view:'write' as const} : {}),
           selectedNodeId: created?.id ?? null,
           renamingNodeId: financial || preset ? null : created?.id ?? null,
           paneAId: s.activePane === "a" ? (created?.id ?? s.paneAId) : s.paneAId,
           paneBId: s.activePane === "b" ? (created?.id ?? s.paneBId) : s.paneBId,
-          novels: s.novels.map((x) => (x.id === novel.id ? touch(financial ? withInspectorLayout(x, s, {open: true}) : x) : x)),
+          novels: s.novels.map((x) => (x.id === novel.id ? touch(financial || prompt ? withInspectorLayout(x, s, {open: true}) : x) : x)),
         }));
         return created?.id ?? null;
       },
@@ -919,6 +924,7 @@ export const useKachamak = create<KachamakState>()(
         if (patch.bookStyle && (section!=="publish" || target.kind==="folder" || !validBookStyle(patch.bookStyle) || !availableProjectImage(novel.gallery,patch.bookStyle.chapterImage))) return;
         if (patch.kanban !== undefined && (!validKanban(patch.kanban) || patch.kanban.columns.some(col => col.cards.some(card => !availableProjectImage(novel.gallery,card.cover))))) return;
         if(patch.transaction!==undefined && !validTransaction(patch.transaction))return;
+        if(!validPromptBlocks(patch.promptBlocks))return;
         if(patch.mapAtlas!==undefined&&(section!=='maps'||!validAtlas(patch.mapAtlas)))return;
         if(!validNoteMap(patch.noteMap) || (patch.noteMap?.kind==='gallery' && !availableProjectImage(novel.gallery,patch.noteMap.image)))return;
         if(!validFamilyMembers(patch.familyMembers))return;
@@ -1189,7 +1195,7 @@ export const useKachamak = create<KachamakState>()(
     },get),
     {
       name: STORAGE_KEY,
-      version: 73,
+      version: 74,
       storage: createSessionStorage<KachamakState>(),
       /* v0 → v1: original-style statuses, free-text labels instead of label ids
          v2 → v3: every note gets its icon + colour (like the original app —
@@ -1202,6 +1208,7 @@ export const useKachamak = create<KachamakState>()(
          (no data migration; older stores simply lack the field) */
       migrate: (persisted, version) => {
         const s = persisted as KachamakState;
+        if (version < 74) { /* Prompt blocks are optional. Existing prompt notes retain their text editor. */ }
         if (version < 73) { /* Older projects show Canvas by default. */ }
         if (version < 71) { /* Map is opt-in in the Codex Details order; existing notes need no new fields. */ }
         if (version < 70) { /* Existing map pins are read in place until their first atlas edit. */ }

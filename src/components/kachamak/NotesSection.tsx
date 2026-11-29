@@ -29,6 +29,7 @@ import {isDemoWorkspace} from "@/lib/kachamak/demo-workspace";
 import { ListView } from "./ListView";
 import { clampInspectorWidth, inspectorOpen, inspectorWidth } from "@/lib/kachamak/inspector-tabs";
 import { PublishWorkspace } from "./PublishWorkspace";
+import { PromptWorkspace } from "./PromptWorkspace";
 import { RightPanel } from "./RightPanel";
 import { changeNoteInspectorTab } from "@/lib/kachamak/note-inspector-settings";
 import { TrashInfo, TrashSections, TrashView } from "./TrashView";
@@ -336,6 +337,8 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   const [galleryDetailsHost,setGalleryDetailsHost]=useState<HTMLDivElement|null>(null);
   const [timelineToolsHost,setTimelineToolsHost]=useState<HTMLDivElement|null>(null);
   const [timelineToolsActive,setTimelineToolsActive]=useState(true);
+  const [promptToolsHost,setPromptToolsHost]=useState<HTMLDivElement|null>(null);
+  const [promptToolsActive,setPromptToolsActive]=useState(true);
   const [compactTimeline,setCompactTimeline]=useState(false);
   useEffect(()=>{
     setTimelineToolsActive(true);
@@ -404,6 +407,8 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
     setCompactFamily(true);
   };
   const selectedSection = hit?.section ?? section;
+  const promptBlocks = view==='write' ? selected?.promptBlocks : undefined;
+  useEffect(()=>setPromptToolsActive(true),[activeNovelId,selectedNodeId,!!promptBlocks]);
   const homeSelection = useKachamak(s=>s.activeHomePageId);
   const homePage = view==='homepage' && novel ? homepageEntry(novel,homeSelection) ?? homepageEntry(novel,HOME_ROOT) ?? novel.homePages?.[0] : undefined;
   const homeId = homePage?.id ?? HOME_ROOT;
@@ -497,13 +502,16 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
 
       <main ref={mainRef} tabIndex={-1} style={{"--workspace-canvas-zoom":canvasZoom} as CSSProperties} className="flex min-w-0 flex-1 flex-col outline-none">
         <CtrlZoom panel="mid" targetRef={mainRef} />
-        <EditorToolbar node={typeof window !== 'undefined' && window.location.pathname !== '/demo' && (view==='write' || view==='split') ? selected : null} inspectorId={homePage?.id ?? selected?.id} />
+        {!promptBlocks && <EditorToolbar node={typeof window !== 'undefined' && window.location.pathname !== '/demo' && (view==='write' || view==='split') ? selected : null} inspectorId={homePage?.id ?? selected?.id} />}
         {trash ? <TrashView key={activeNovelId}/> : view==='gallery' && novel ? <GalleryCanvas key={novel.id} novel={novel} setDrag={setGalleryDrag} folderId={folderId} openFolder={openFolder}
           inspector={{preview:galleryPreviewHost,details:galleryDetailsHost,show:showWorkspaceInspector}}/> : view==='homepage' && novel ? (homePage ? <ProjectHomepage key={novel.id+':'+homeId} novel={novel} pageId={homeId} toolsHost={canvasToolsHost}
           onShowInspector={()=>{setCompactCanvas(true);if(!rightPanelOpen)toggleRightPanel();}} onToolPicked={()=>setCompactCanvas(false)} onShowPages={()=>setMobilePages(true)} /> : <div className="grid flex-1 content-center justify-items-center gap-3 p-6 text-center">
           <p className="text-sm text-muted-foreground">No canvas pages. Right-click in the Canvas tree to create one.</p>
           <Button type="button" variant="outline" size="sm" onClick={()=>{if(!leftPanelOpen)toggleLeftPanel();setMobilePages(true);}}>Show canvas pages</Button>
         </div>) : maps && novel ? <MapsWorkspace novel={novel} selected={selected} host={canvasToolsHost} featuresHost={mapFeaturesHost} showTree={()=>setMobilePages(true)} showTools={showWorkspaceInspector} onToolPicked={()=>setCompactCanvas(false)}/> : publish && novel ? <PublishWorkspace key={novel.id} novel={novel} selected={selected} rootId={rootId} zoom={canvasZoom} toolsHost={canvasToolsHost} inspector={publishInspector} onInspect={setPublishInspector} onShowTree={()=>setMobilePages(true)} onShowTools={()=>{setCompactCanvas(true);if(!rightPanelOpen)toggleRightPanel();}}/> : kanban && novel ? <KanbanWorkspace key={novel.id+':'+(selected?.id??rootId??'')} novel={novel} rootId={rootId} selected={selected} zoom={canvasZoom} onShowTree={()=>setMobilePages(true)} /> : <>
+        {promptBlocks && selected && novel ? <PromptWorkspace key={novel.id+':'+selected.id}
+          novel={novel} node={selected} section={selectedSection} blocks={promptBlocks} toolsHost={promptToolsHost}
+          onShowTools={()=>{setPromptToolsActive(true);showWorkspaceInspector();}}/> :
         <div style={{zoom:view==="split"?undefined:canvasZoom}} className="min-h-0 flex-1 overflow-y-auto kachamak-scroll">
           {finance && novel && <FinanceWorkspace key={treeScopeKey} novel={novel} rootId={rootId} selected={selected} list={view==='finance-list'} showInspector={showWorkspaceInspector}/>}
           {view === "corkboard" && <Corkboard section={section} rootId={rootId} />}
@@ -516,10 +524,10 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
             {view === "write" && (selected ? <WriteArea key={selected.id} node={selected} section={selectedSection}/> : <div className="p-10 text-center text-sm text-muted-foreground">Select a note from the tree to start writing.</div>)}
             {view === "continuous" && <ContinuousWriteArea key={`${activeNovelId}:${section}:${rootId??""}`} section={section} rootId={rootId}/>}
           </DocumentOutline>}
-        </div>
+        </div>}
 
         <div data-workspace-chrome className="@container relative flex h-10 shrink-0 items-center border-t border-amber-500/25">
-          {!finance && <><DocumentTarget node={selected} section={selectedSection}/>
+          {!finance && !promptBlocks && <><DocumentTarget node={selected} section={selectedSection}/>
           <WorkspaceWordCount novel={novel} section={section} selectedSection={selectedSection} selected={selected} view={storedView} rootId={rootId}/></>}
           <div
             role="toolbar"
@@ -556,15 +564,16 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
             data-workspace-chrome
             ref={rightPanelRef}
             style={{width: `var(--inspector-drag-width, ${rightPanelWidth}px)`}}
-            className={(homePage || publish || workspaceInspector) && compactCanvas || view==='family' && compactFamily && familySettings || view==='timeline' && compactTimeline ? "absolute right-0 top-10 bottom-0 z-30 flex max-w-[95vw] flex-col border-l border-border bg-background lg:static lg:z-auto lg:shrink-0" : "hidden min-w-0 shrink-0 flex-col bg-black/20 lg:flex"}
+            className={(homePage || publish || workspaceInspector || promptBlocks) && compactCanvas || view==='family' && compactFamily && familySettings || view==='timeline' && compactTimeline ? "absolute right-0 top-10 bottom-0 z-30 flex max-w-[95vw] flex-col border-l border-border bg-background lg:static lg:z-auto lg:shrink-0" : "hidden min-w-0 shrink-0 flex-col bg-black/20 lg:flex"}
           >
             <CtrlZoom panel="right" targetRef={rightPanelRef} />
             {novel && <div className="min-h-0 flex-1">
               <RightPanel timelineTools={view==='timeline'?{host:setTimelineToolsHost, active:timelineToolsActive, setActive:setTimelineToolsActive}:undefined} workspaceInspector={workspaceInspector} publishTools={publish?{host:setCanvasToolsHost,tab:publishInspector,select:setPublishInspector}:undefined} canvas={homePage?{page:homePage,toolsRef:setCanvasToolsHost}:undefined} key={homePage?'canvas:'+novel.id+':'+homeId:novel.id}
+                promptTools={promptBlocks?{host:setPromptToolsHost,active:promptToolsActive,setActive:setPromptToolsActive}:undefined}
                 novel={novel} node={selected} section={selectedSection} familySettings={familySettings}
                 emptyInfo={trash ? <TrashInfo/> : undefined}
                 onHide={()=>{
-                  if((homePage || publish || workspaceInspector) && !window.matchMedia('(min-width:64rem)').matches){setCompactCanvas(false);return;}
+                  if((homePage || publish || workspaceInspector || promptBlocks) && !window.matchMedia('(min-width:64rem)').matches){setCompactCanvas(false);return;}
                   if(view==='timeline'&&!window.matchMedia('(min-width:64rem)').matches){setCompactTimeline(false);return;}
                   setCompactFamily(false);
                   if(!compactFamily || window.matchMedia('(min-width:64rem)').matches)toggleRightPanel();

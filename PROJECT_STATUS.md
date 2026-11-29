@@ -1,3 +1,5 @@
+> **2026-11-29 — Sastavljanje promptova.** Desni klik u stablu Prompts otvara New prompt. Desni panel Tools uređuje blokove, a sredina prikazuje tekst za kopiranje. Build čuva sastav i podrazumevani kontekst uz projekat. Use dodaje kontekst za trenutnu upotrebu.
+>
 > **2026-11-29 — Timeline prati izbor u stablu.** Iz desnog panela Tools uklonjeni su birač korena, putanja i dugme Import timeline. Ranije izabran fiksni koren više ne utiče na prikaz.
 >
 > **2026-11-29 — Ilustrovana Story Chronology.** Svih 12 događaja u Morrigan’s Ocean ima pojedinačne banere. Objavljivanje demoa koristi uređenu hronologiju kao izvor, pa uklonjena zastarela grana Story Timeline ne nastaje ponovo.
@@ -857,6 +859,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-29 — Prompts.** Sastavljač podržava uputstva, slobodan tekst, polja za ponovnu upotrebu, format rezultata i kontekst iz poglavlja i beležaka u istom projektu. Pregled koristi aktuelan tekst izabranih izvora. Privremeni unosi u Use važe do zatvaranja prompta. U demou se sačuvani promptovi otvaraju za čitanje.
 
 - **2026-11-29 — Timeline Tools.** Prikaz prati izbor u stablu i na projektima sa ranije sačuvanim fiksnim korenom. Očuvani su kontekst pri otvaranju kartice, veze iz Bindera i Codexa i dodavanje događaja u izabranu granu.
 

@@ -113,6 +113,7 @@ export interface NoteNode {
   linkChoices?: LinkChoice[];
   bookStyle?: import("./book-style").BookStyle;
   kanban?: import('./kanban').KanbanBoard;
+  promptBlocks?: import('./prompt-composition').PromptBlock[];
   transaction?: import('./finance').Transaction;
   event?: StoryEvent;
   timelineKind?: 'event' | 'period'; // an undated Timeline note awaiting its dates

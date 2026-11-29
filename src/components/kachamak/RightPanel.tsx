@@ -151,6 +151,7 @@ export function RightPanel({
   onHide,
   timelineSettings,
   timelineTools,
+  promptTools,
   familySettings,
   emptyInfo,
   workspaceInspector,
@@ -163,6 +164,7 @@ export function RightPanel({
   onHide?: () => void;
   timelineSettings?: ReactNode;
   timelineTools?: {host:(host:HTMLDivElement|null)=>void;active:boolean;setActive:(active:boolean)=>void};
+  promptTools?: {host:(host:HTMLDivElement|null)=>void;active:boolean;setActive:(active:boolean)=>void};
   familySettings?: ReactNode;
   emptyInfo?: ReactNode;
   workspaceInspector?: WorkspaceInspector;
@@ -187,8 +189,9 @@ export function RightPanel({
   const savedLayout=useZoomSetting(layoutKey,'tabs');
   let layout:RibbonLayout={};
   try { layout=JSON.parse(savedLayout??'{}')??{}; } catch { /* Use the default order. */ }
+  const noteTools = timelineTools ?? promptTools;
   const tabs = workspaceInspector?.tabs ?? (publishTools ? [toolsTab,manuscriptTab] :
-    canvas ? [INSPECTOR_TABS[0],toolsTab] : [...(timelineTools?[toolsTab]:[]),...INSPECTOR_TABS]);
+    canvas ? [INSPECTOR_TABS[0],toolsTab] : [...(noteTools?[toolsTab]:[]),...INSPECTOR_TABS]);
   const byKey=new Map<RibbonTab,{key:RibbonTab;label:string}>(tabs.map(tab=>[tab.key,tab] as const));
   const rememberedOrder=[...new Set([...(Array.isArray(layout.order)?layout.order:[]),...byKey.keys()])];
   const order=rememberedOrder.filter(key=>byKey.has(key));
@@ -206,7 +209,7 @@ export function RightPanel({
     else if(node)updateNode(section,node.id,{[field]:html},images);
   };
   const preferredTab = workspaceInspector ? layout.selected ?? workspaceInspector.tabs[0].key :
-    timelineTools?.active ? 'tools' : publishTools ? publishTools.tab : canvas ? novel.inspectorByTab?.homepage?.selected ?? 'info' : emptyKanban ? layout.selected??'info' : selectedInspectorTab(settings, workspace) ?? '';
+    noteTools?.active ? 'tools' : publishTools ? publishTools.tab : canvas ? novel.inspectorByTab?.homepage?.selected ?? 'info' : emptyKanban ? layout.selected??'info' : selectedInspectorTab(settings, workspace) ?? '';
   const activeTab=visibleTabs.includes(preferredTab as RibbonTab)?preferredTab:visibleTabs[0]??'';
   const setInspectorTabHidden = useKachamak(s => s.setInspectorTabHidden);
   const selectInspectorTab = useKachamak(s => s.selectInspectorTab);
@@ -222,7 +225,7 @@ export function RightPanel({
     if(canvas){if(key==='info'||key==='tools')selectCanvasTab(novel.id,key);return;}
     if(localSelection){if(layout.selected!==key)saveLayout({selected:key});return;}
     if(localOnly)return;
-    timelineTools?.setActive(key==='tools');
+    noteTools?.setActive(key==='tools');
     const noteTab=INSPECTOR_TABS.find(tab=>tab.key===key);
     if(noteTab)changeTab(noteTab.key,'select');
   };
@@ -280,7 +283,7 @@ export function RightPanel({
           modifiers={[horizontalOnly]} onDragEnd={({active,over})=>{
             if(over)moveTab(active.id as RibbonTab,over.id as RibbonTab);
           }}>
-          <TabsList aria-label={workspaceInspector?.label ?? (publishTools?"Publish inspector":canvas?"Canvas inspector":timelineTools?"Timeline inspector":"Note inspector")} className={"h-auto min-w-0 justify-start gap-1 overflow-x-auto rounded-none bg-transparent p-0 "+(visibleTabs.length>3?"[&>[role=tab]]:px-2 [&>[role=tab]]:text-xs":"")}>
+          <TabsList aria-label={workspaceInspector?.label ?? (publishTools?"Publish inspector":canvas?"Canvas inspector":timelineTools?"Timeline inspector":promptTools?"Prompt inspector":"Note inspector")} className={"h-auto min-w-0 justify-start gap-1 overflow-x-auto rounded-none bg-transparent p-0 "+(visibleTabs.length>3?"[&>[role=tab]]:px-2 [&>[role=tab]]:text-xs":"")}>
             <SortableContext items={visibleTabs} strategy={horizontalListSortingStrategy}>
               {visibleTabs.map((key,index)=>{
                 const label=byKey.get(key)!.label;
@@ -379,7 +382,7 @@ export function RightPanel({
             </div>
           </div>
         </TabsContent>}
-        {timelineTools && <TabsContent value="tools" forceMount hidden={activeTab!=='tools'} className="mt-0 data-[state=inactive]:hidden"><div ref={timelineTools.host}/></TabsContent>}
+        {noteTools && <TabsContent value="tools" forceMount hidden={activeTab!=='tools'} className="mt-0 data-[state=inactive]:hidden"><div ref={noteTools.host}/></TabsContent>}
         {publishTools && <TabsContent value={publishTools.tab} className="mt-0"><div ref={publishTools.host}/></TabsContent>}
         {canvas && <TabsContent value="tools" className="mt-0"><div ref={canvas.toolsRef}/></TabsContent>}
 

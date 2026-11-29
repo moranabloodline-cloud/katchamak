@@ -117,7 +117,12 @@ function TreeRow({ node, section, depth, novelTitle, dnd, revealed, onDismissRev
   const selected = useKachamak((s) => s.selectedNodeId === node.id);
   const renaming = useKachamak((s) => s.renamingNodeId === node.id);
   const { select: selectNode, updateNode, addNode, deleteNode, moveNodeTo, duplicateNode, sortChildren, setRenamingNode } = useKachamak.getState();
-  const select=(id:string|null)=>{selectNode(id);dnd.onActivate?.();if(section==="timeline" || section==="family")useKachamak.getState().setView(section);};
+  const select=(id:string|null)=>{
+    selectNode(id);
+    dnd.onActivate?.();
+    if(section==="timeline" || section==="family")useKachamak.getState().setView(section);
+    else if(id===node.id && node.promptBlocks)useKachamak.getState().setView('write');
+  };
 
   const [draft, setDraft] = useState(node.title);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -388,7 +393,8 @@ function TreeRow({ node, section, depth, novelTitle, dnd, revealed, onDismissRev
                 <DropdownMenuItem onSelect={()=>addFinanceNote(node.id,'folder')}>New folder</DropdownMenuItem>
                 <DropdownMenuItem onSelect={()=>addFinanceNote(node.id,'income')}>+ Income</DropdownMenuItem>
                 <DropdownMenuItem onSelect={()=>addFinanceNote(node.id,'expense')}>+ Expense</DropdownMenuItem>
-              </> : <><DropdownMenuItem onSelect={() => addNode(section, node.id, "doc")}>
+              </> : <>{section==="prompts" && <DropdownMenuItem onSelect={() => addNode(section, node.id, "prompt")}>New prompt</DropdownMenuItem>}
+              <DropdownMenuItem onSelect={() => addNode(section, node.id, "doc")}>
                 Create note
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => onTemplate(node.id)}>Insert Template</DropdownMenuItem></>}
@@ -693,7 +699,8 @@ export function NoteTree({ section, rootId, reveal, onDismissReveal, onActivate 
                 <ContextMenuItem onSelect={()=>addFinanceNote(rootId??null,'folder')}>New folder</ContextMenuItem>
                 <ContextMenuItem onSelect={()=>addFinanceNote(rootId??null,'income')}>+ Income</ContextMenuItem>
                 <ContextMenuItem onSelect={()=>addFinanceNote(rootId??null,'expense')}>+ Expense</ContextMenuItem>
-              </> : <><ContextMenuItem onSelect={() => addNode(section,rootId??null,'doc')}>
+              </> : <>{section==="prompts" && <ContextMenuItem onSelect={() => addNode(section,rootId??null,'prompt')}>New prompt</ContextMenuItem>}
+              <ContextMenuItem onSelect={() => addNode(section,rootId??null,'doc')}>
           {rootId?'Create note':'Create top-level note'}
         </ContextMenuItem>
         <ContextMenuItem onSelect={() => openTemplates(rootId ?? null)}>Insert Template</ContextMenuItem></>}

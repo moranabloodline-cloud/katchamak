@@ -17,6 +17,7 @@ import { HOME_ROOT, validHomepage, validHomePages } from './homepage';
 import { validDocumentTarget } from './document-target';
 import {validFamilyMembers,validFamilyRelationships} from './family-tree';
 import { validEvent, validTimelineExtra } from './story-calendar';
+import { validPromptBlocks } from './prompt-composition';
 
 // The existing reader contract, shared with cloud writes. Do not normalize,
 // strip unknown fields or impose newer schema requirements here.
@@ -48,6 +49,7 @@ export function isReadableProject(value: unknown): boolean {
       validNotePageSettings(node.pageSettings) && validNoteFontSize(node.bodyFontSize) && validHiddenDetailBlocks(node.hiddenDetailBlocks) &&
       validHiddenDetailBlocks(node.collapsedDetailBlocks) && validDetailBlockOrder(node.detailBlockOrder) && validNoteMap(node.noteMap) && (node.mapAtlas===undefined || validAtlas(node.mapAtlas as MapAtlas)) &&
       (node.event === undefined || validEvent(node.event)) &&
+      validPromptBlocks(node.promptBlocks) &&
       (node.timelineKind === undefined || (node.timelineKind==="event"||node.timelineKind==="period")) &&
       (node.linkChoices === undefined || Array.isArray(node.linkChoices) && node.linkChoices.every(c => c && Number.isInteger(c.start) && Number.isInteger(c.end) && c.start >= 0 && c.end > c.start && typeof c.text === 'string' && (c.targetId === null || typeof c.targetId === 'string'))) &&
       isTree(node.children);

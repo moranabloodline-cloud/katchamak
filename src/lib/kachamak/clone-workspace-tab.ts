@@ -232,6 +232,13 @@ export function cloneWorkspaceTab(source: Novel, sourceTab: WorkspaceTabKey, des
     if(node.noteMap?.kind==='gallery')node.noteMap={...node.noteMap,image:transferImage(node.noteMap.image)!};
     if(node.bookStyle?.chapterImage)node.bookStyle={...node.bookStyle,chapterImage:transferImage(node.bookStyle.chapterImage)};
     if(node.kanban)node.kanban={...node.kanban,columns:node.kanban.columns.map(column=>({...column,cards:column.cards.map(card=>({...card,cover:transferImage(card.cover)}))}))};
+    for (const block of node.promptBlocks ?? []) {
+      if (block.kind !== 'context') continue;
+      block.sources = block.sources.flatMap(source => {
+        const noteId = mapping.get(source.noteId)?.id;
+        return noteId ? [{ ...source, noteId }] : [];
+      });
+    }
     if (node.image) node.image=transferImage(node.image);
     if (node.event?.banner) node.event.banner=transferImage(node.event.banner);
     if (node.event?.groupId) node.event.groupId=groupIds.get(node.event.groupId);
