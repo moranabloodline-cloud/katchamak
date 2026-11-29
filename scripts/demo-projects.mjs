@@ -1,4 +1,5 @@
 const MORRIGAN_DEMO_KEY='morrigans-ocean';
+const MORRIGAN_CHRONOLOGY_TITLE='Morrigan’s Ocean · Story Chronology';
 const demoSections=['binder','codex','planning','research','templates','prompts','timeline','family'];
 // Fictional demonstration dates, anchored to the novel's surveillance duration,
 // the 03:11 ledger entry and the final three-to-five-AM corridor.
@@ -54,9 +55,7 @@ const chronologyDestinations = new Map([
 function visibleDemoNotes(nodes) {
   return nodes.filter(node=>!node.hidden).flatMap(node=>[node,...visibleDemoNotes(node.children)]);
 }
-function linkMorriganChronology(novel) {
-  const root = novel.sections.timeline.find(note=>!note.hidden && note.title === 'Morrigan’s Ocean · Story Chronology');
-  if (!root) return;
+function linkMorriganChronology(novel,root) {
   const chapters = new Map();
   const characters = new Map();
   for (const note of visibleDemoNotes(novel.sections.binder ?? [])) {
@@ -76,12 +75,18 @@ function linkMorriganChronology(novel) {
 }
 export function prepareMorriganDemo(source,version=Date.now()) {
   const novel=demoTimelineSection(structuredClone(source));novel.trash=[];novel.archived=false;
+  const chronology=novel.sections.timeline.find(note=>!note.hidden && note.title===MORRIGAN_CHRONOLOGY_TITLE);
+  const chronologyEvents=chronology?visibleDemoNotes(chronology.children).filter(note=>note.event&&note.event.type!=='period'):[];
+  if(chronologyEvents.length){
+    novel.demo={key:MORRIGAN_DEMO_KEY,version,edition:2,timelineRootId:chronology.id};
+    linkMorriganChronology(novel,chronology);
+    return {novel,chapterCount:chronologyEvents.length};
+  }
   const find=(nodes,id)=>{for(const node of nodes){if(node.id===id)return node;const hit=find(node.children,id);if(hit)return hit;}return null;};
   const previous=source.demo?.edition===2&&demoSections.map(section=>find(novel.sections[section]||[],source.demo.timelineRootId)).find(Boolean);
   if(previous){
     novel.demo={...source.demo,version};
     delete novel.demo.source;
-    linkMorriganChronology(novel);
     return {novel,chapterCount:visibleDemoNotes(novel.sections.timeline).filter(n=>n.event&&n.event.type!=='period').length};
   }
 

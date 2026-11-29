@@ -29,7 +29,16 @@ edition.sections.codex[0].children.push(note('ciaran','Ciarán'),{...note('morri
 const linkedEdition = prepareMorriganDemo(edition,2);
 assert.deepEqual(linkedEdition.novel.sections.timeline[1].children[0].links,['declan','ch1','ciaran']);
 assert.deepEqual(scene.links,['declan'],'Publishing leaves input untouched and excludes hidden targets');
+assert.equal(linkedEdition.novel.demo.timelineRootId,'curated-root');
+assert.equal(linkedEdition.chapterCount,1);
 assert.deepEqual(prepareMorriganDemo(linkedEdition.novel,3).novel.sections.timeline[1].children[0].links,['declan','ch1','ciaran']);
+const deletedLegacyRoot=structuredClone(edition);
+deletedLegacyRoot.sections.timeline.shift();
+const republishedChronology=prepareMorriganDemo(deletedLegacyRoot,4);
+assert.deepEqual(republishedChronology.novel.sections.timeline.map(root=>root.id),['curated-root'],'A deleted fallback timeline is never recreated when the curated chronology exists');
+assert.deepEqual(republishedChronology.novel.timeline,edition.timeline,'Publishing the curated chronology preserves Timeline display and calendar settings');
+assert.equal(republishedChronology.novel.sections.timeline[0].children[0].event.banner,scene.event.banner);
+assert.deepEqual(republishedChronology.novel.sections.timeline[0].children[0].links,['declan','ch1','ciaran']);
 assert.equal((await call(null,'/api/library/demo/install','POST')).status,401);
 assert.equal((await call(member,'/api/library/demo/publish','POST',{projectId:source.id})).status,403);
 assert.equal((await call(owner,'/api/library/demo/publish','POST',{projectId:secret.id})).status,400);

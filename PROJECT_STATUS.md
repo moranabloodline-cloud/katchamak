@@ -1,3 +1,5 @@
+> **2026-11-29 — Ilustrovana Story Chronology.** Svih 12 događaja u Morrigan’s Ocean ima pojedinačne banere. Objavljivanje demoa koristi uređenu hronologiju kao izvor, pa uklonjena zastarela grana Story Timeline ne nastaje ponovo.
+>
 > **2026-11-29 — Tabovi za Maps, Finance i Gallery.** Maps ima Tools i Features za navigaciju do pinova, putanja i oblasti. Finance ima Info i Summary sa finansijama izabranog foldera ili celog projekta. Gallery ima Preview i Details za izabranu sliku i trenutni folder. Redosled se pamti posle osvežavanja u istom pregledaču.
 >
 > **2026-11-29 — Prevlačenje tabova inspektora.** Tabovi u desnom panelu mogu da se prevlače mišem ulevo i udesno. Redosled se pamti po projektu i radnom tabu u postojećim podešavanjima pregledača.
@@ -853,6 +855,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-29 — Story Chronology.** Demo pri objavi prepoznaje postojeću uređenu granu i čuva kalendar, prikaz, banere i veze. Provera pokriva brisanje stare grane, ponovno objavljivanje i očuvanje ilustracija uz događaje.
 
 - **2026-11-29 — Maps, Finance i Gallery.** Tri desna panela koriste zajedničke tabove, kontekstni meni i prevlačenje. Gallery koristi postojeći per-project raspored i otvara pregled slike pune veličine iz kartice Preview.
 
