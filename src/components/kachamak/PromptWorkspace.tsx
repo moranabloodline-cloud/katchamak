@@ -143,7 +143,8 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
   const library = useMemo(() => promptLibrary(novel), [novel]);
   const preview = useMemo(() => composePrompt(blocks, notes, inputs, {
     components: library.components, rootComponent: component ? node.id : undefined,
-  }), [blocks, notes, inputs, library, component, node.id]);
+    projectLanguage: novel.language,
+  }), [blocks, notes, inputs, library, component, node.id, novel.language]);
   const previewInputs = preview.inputDefinitions.filter(({ block }) => !block.hideInput);
   const usages = component ? library.entries.filter(entry => entry.node.id !== node.id &&
     entry.node.promptBlocks?.some(block => block.componentId === node.id)) : [];

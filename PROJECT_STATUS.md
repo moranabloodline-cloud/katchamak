@@ -1,3 +1,5 @@
+> **2026-11-29 — Chat/DefaultInstructions.** Tekst komponente u pregledu razvija oznaku `{novel.language}` u sačuvani jezik romana. Ako je polje prazno, koristi General English.
+>
 > **2026-11-29 — Additional Instructions.** Jedno neobavezno polje Instructions dodaje uvod i blok `<instructions>` kad je unet tekst.
 >
 > **2026-11-29 — Additional Context.** Komponenta ima više izvora iz Bindera i Codexa, podrazumevani kontekst, uslovni uvod i izostavljanje beležaka već uključenih u istu poruku. Clone component, Copy include reference i Usages koriste sačuvane veze u projektu.
@@ -871,6 +873,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-29 — Jezik u porukama prompta.** Oznaka `{novel.language}` u tekstu poruke koristi podešavanje romana u Preview i kopiji. Unosi korisnika tokom pregleda ostaju doslovni.
 
 - **2026-11-29 — Additional Instructions.** Podešavanje unosa čuva podrazumevanu vrednost i uvod. Preview i kopiranje koriste isti strukturisani tekst. Prazan unos izostavlja ceo blok.
 

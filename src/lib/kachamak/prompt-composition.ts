@@ -375,11 +375,13 @@ export function composePrompt(
   blocks: readonly PromptBlock[],
   notes: ReadonlyMap<string, ContextNote>,
   inputs: ReadonlyMap<string, PromptInput>,
-  { components, rootComponent }: {
+  { components, rootComponent, projectLanguage }: {
     components?: ReadonlyMap<string, PromptLibraryEntry>;
     rootComponent?: string;
+    projectLanguage?: string;
   } = {},
 ) {
+  const language = projectLanguage?.trim() || 'General English';
   const included = new Map<string, PromptLibraryEntry>();
   const definitions = new Map<string, ResolvedPromptInput>();
   const entries: { id: string; block: PromptBlock; role: PromptRole; inputKey: string }[] = [];
@@ -464,7 +466,9 @@ export function composePrompt(
       for (const [tag, items] of groups) content.push(promptXmlBlock(tag, items.join('\n\n')));
       const introduction = block.context?.introduction?.trim();
       if (content.length && introduction) content.unshift(introduction);
-    } else content.push(text);
+    } else {
+      content.push(block.kind === 'text' && block.showLabel === false ? text.replaceAll('{novel.language}', () => language) : text);
+    }
     const selected = block.kind === 'input' && block.choices
       ? selectedPromptChoices(block.choices, text, input?.choiceIds) : [];
     return { id, block, role, inputKey, content, selected, satisfied: !!(text || references.length) };

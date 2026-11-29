@@ -407,6 +407,14 @@ const linkedInstructions = composePrompt([makePromptComponentLink(includedInstru
     components: promptLibrary(current()).components,
   });
 assert.deepEqual(linkedInstructions.parts.map(part => [part.role, part.text]), [['system', wrapped]]);
+const languageMessage = { id: 'chat-language', kind: 'text', label: 'Component text', message: 'user', showLabel: false,
+  text: 'Format the response in Markdown. Avoid HTML tags.\n\nUse {novel.language} spelling and grammar.' };
+const languageText = projectLanguage => composePrompt([languageMessage], new Map(), new Map(), { projectLanguage }).parts[0].text;
+assert.equal(languageText(undefined), 'Format the response in Markdown. Avoid HTML tags.\n\nUse General English spelling and grammar.');
+assert.match(languageText('  British English  '), /Use British English spelling and grammar\.$/);
+assert.match(languageText('  '), /Use General English spelling and grammar\.$/);
+const literalInput = { kind: 'input', id: 'literal-text', label: 'Instructions', text: '{novel.language}' };
+assert.equal(composePrompt([literalInput], new Map(), new Map(), { projectLanguage: 'British English' }).parts[0].text, '{novel.language}');
 await click(button('Reset inputs'));
 assert.equal(componentPreview.querySelector('pre'), null);
 await selectNote(id);
