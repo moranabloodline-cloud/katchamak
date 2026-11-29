@@ -385,10 +385,11 @@ export function composePrompt(
   blocks: readonly PromptBlock[],
   notes: ReadonlyMap<string, ContextNote>,
   inputs: ReadonlyMap<string, PromptInput>,
-  { components, rootComponent, projectLanguage }: {
+  { components, rootComponent, projectLanguage, projectSeries }: {
     components?: ReadonlyMap<string, PromptLibraryEntry>;
     rootComponent?: string;
     projectLanguage?: string;
+    projectSeries?: string;
   } = {},
 ) {
   const included = new Map<string, PromptLibraryEntry>();
@@ -470,7 +471,9 @@ export function composePrompt(
   const drafts = withInputs.map(({ id, block, role, inputKey, input, references, glossary }) => {
     const text = block.kind === 'context' && block.context?.customText === false ? '' : (input?.text ?? block.text).trim();
     const rawText = block.kind === 'text' && block.showLabel === false;
-    const personas = rawText ? text.match(/^\{personas\}(?:[ \t]*\r?\n([\s\S]*))?$/) : null;
+    const contextTemplate = rawText ? text.match(/^\{(personas|series\.context)\}(?:[ \t]*\r?\n([\s\S]*))?$/) : null;
+    const contextType = contextTemplate?.[1];
+    const contextBody = contextTemplate?.[2]?.trim();
     const counted = isPromptInput(block) && block.sourceText;
     if (counted && text) sourceText.set('input/' + inputKey, text);
     const content: string[] = [];
@@ -500,12 +503,17 @@ export function composePrompt(
       for (const [tag, items] of groups) content.push(promptXmlBlock(tag, items.join('\n\n')));
       const introduction = block.context?.introduction?.trim();
       if (content.length && introduction) content.unshift(introduction);
-    } else if (personas) {
-      const profile = personas[1]?.trim();
-      if (profile) content.push(
+    } else if (contextType === 'personas') {
+      if (contextBody) content.push(
         'Use these author preferences when preparing your response.',
-        promptXmlBlock('personas', escapePromptXml(profile)),
+        promptXmlBlock('personas', escapePromptXml(contextBody)),
       );
+    } else if (contextType === 'series.context') {
+      const series = projectSeries?.trim();
+      if (series) {
+        content.push('This novel is part of the “' + series + '” series.');
+        if (contextBody) content.push(promptXmlBlock('seriesDescription', escapePromptXml(contextBody)));
+      }
     } else {
       content.push(rawText
         ? text.replaceAll('{novel.language}', () => promptLanguageLabel(projectLanguage))
@@ -515,7 +523,7 @@ export function composePrompt(
       ? selectedPromptChoices(block.choices, text, input?.choiceIds) : [];
     return {
       id, block, role, inputKey, content, selected, satisfied: !!(text || references.length),
-      structured: block.kind === 'context' || !!personas,
+      structured: block.kind === 'context' || !!contextTemplate,
     };
   });
   const sourceWords = [...sourceText.values()].reduce((count, text) => count + text.split(/\s+/).length, 0);

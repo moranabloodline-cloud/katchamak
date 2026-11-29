@@ -474,6 +474,35 @@ const linkedPersonas = composePrompt([makePromptComponentLink(personasComponent,
 assert.deepEqual(linkedPersonas.inputDefinitions, []);
 assert.deepEqual(linkedPersonas.parts.map(part => [part.role, part.text]), [['system', personaPreview]]);
 
+const seriesContextId = await treeMenu('New prompt component');
+await act(async () => actions.updateNode('prompts', seriesContextId, { title: 'SeriesContext' }));
+const seriesDescription = 'A coast of hidden doors & changing tides.\nKeep <runes> as written.';
+await change(field('Component text'), '{series.context}\n\n' + seriesDescription);
+await go('Advanced');
+assert.match(field('Component text preview').textContent, /No content in this message/);
+assert.ok(!field('Prompt inputs'));
+assert.match(field('Included Components').textContent, /No components included yet/);
+assert.equal(button('Copy Component text').disabled, true);
+await act(async () => assert.ok(actions.updateNovelSettings(current().id, { series: 'The Salt Atlas' })));
+await go('Preview');
+const seriesIntro = 'This novel is part of the “The Salt Atlas” series.';
+const seriesPreview = field('Component text preview').querySelector('pre').textContent;
+assert.equal(seriesPreview, seriesIntro + '\n\n<seriesDescription>\nA coast of hidden doors &amp; changing tides.\nKeep &lt;runes&gt; as written.\n</seriesDescription>');
+await click(button('Copy Component text'));
+assert.equal(copied, seriesPreview);
+const seriesComponent = findNode(current().sections.prompts, seriesContextId);
+const linkedSeries = composePrompt([makePromptComponentLink(seriesComponent, 'system')], glossaryNotes, new Map(), {
+  components: promptLibrary(current()).components, projectSeries: current().series,
+});
+assert.deepEqual(linkedSeries.inputDefinitions, []);
+assert.deepEqual(linkedSeries.parts.map(part => [part.role, part.text]), [['system', seriesPreview]]);
+await go('Instructions');
+await change(field('Component text'), '{series.context}\n  ');
+await go('Preview');
+assert.equal(field('Component text preview').querySelector('pre').textContent, seriesIntro);
+await act(async () => assert.ok(actions.updateNovelSettings(current().id, { series: '' })));
+assert.match(field('Component text preview').textContent, /No content in this message/);
+
 await selectNote(id);
 
 dom.history.pushState({}, '', '/demo');
