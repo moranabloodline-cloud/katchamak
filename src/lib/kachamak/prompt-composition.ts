@@ -1,4 +1,4 @@
-import { TABS, type NoteNode, type Novel } from './types';
+import { TABS, type NoteNode, type Novel, type SectionKey } from './types';
 import { stripHtml, uid } from './utils';
 
 export const PROMPT_BLOCKS = {
@@ -16,6 +16,7 @@ export const PROMPT_BLOCK_MENU = {
   ...PROMPT_BLOCKS,
   'preset-instructions': 'Instruction choices',
   'preset-length': 'Length choices',
+  'source-passage': 'Source passage',
 } as const;
 
 export const PROMPT_SOURCE_FIELDS = {
@@ -36,15 +37,15 @@ type PromptBlockKind = keyof typeof PROMPT_BLOCKS;
 export type PromptRole = keyof typeof PROMPT_MESSAGES;
 type PromptSourceField = keyof typeof PROMPT_SOURCE_FIELDS;
 export type PromptSource = { noteId: string; field: PromptSourceField };
-export type PromptOption = { id: string; label: string; text: string };
+export type PromptOption = { id: string; label: string; text: string; wordMultiplier?: 0 | 2 | 3 };
 export type PromptChoices = {
   options: PromptOption[];
   defaults: string[];
   multiple: boolean;
   combineWithText: boolean;
 };
-type PromptBlockFields = { id: string; label: string; text: string; message?: PromptRole; showLabel?: false };
-type InputFields = { description?: string; required?: boolean };
+type PromptBlockFields = { id: string; label: string; text: string; message?: PromptRole; showLabel?: false; componentId?: string | null };
+type InputFields = { description?: string; required?: boolean; sourceText?: true };
 export type PromptTextBlock = PromptBlockFields & InputFields & { kind: 'input'; choices?: PromptChoices };
 type PromptContextBlock = PromptBlockFields & InputFields & { kind: 'context'; sources: PromptSource[] };
 export type PromptBlock = PromptBlockFields & (
@@ -56,13 +57,32 @@ export function isPromptInput(block: PromptBlock): block is PromptTextBlock | Pr
   return block.kind === 'input' || block.kind === 'context';
 }
 
+export function isPromptComponentLink(block: PromptBlock): block is PromptBlock & { componentId: string | null } {
+  return block.componentId !== undefined;
+}
+
+export function makePromptComponentLink(source: NoteNode, message: PromptRole): PromptBlock {
+  return { id: uid(), kind: 'text', label: source.title.slice(0, MAX_PROMPT_LABEL), text: '', componentId: source.id, message };
+}
+
 export function makePromptOption(label = '', text = ''): PromptOption {
   return { id: uid(), label, text };
+}
+
+export function promptWordMultiplier(option: PromptOption): 0 | 2 | 3 {
+  if (option.wordMultiplier !== undefined) return option.wordMultiplier;
+  // Recognize the built-in choices saved before numerical targets were supported.
+  if (option.label === 'Double' && option.text === 'Aim for roughly twice the original length.') return 2;
+  if (option.label === 'Triple' && option.text === 'Aim for roughly three times the original length.') return 3;
+  return 0;
 }
 
 export function makePromptBlock(kind: keyof typeof PROMPT_BLOCK_MENU): PromptBlock {
   if (kind === 'system' || kind === 'user') {
     return { id: uid(), kind: 'text', label: PROMPT_MESSAGES[kind], text: '', message: kind, showLabel: false };
+  }
+  if (kind === 'source-passage') {
+    return { id: uid(), kind: 'context', label: 'Source passage', text: '', sources: [], sourceText: true };
   }
   if (kind === 'preset-instructions' || kind === 'preset-length') {
     const length = kind === 'preset-length';
@@ -72,8 +92,8 @@ export function makePromptBlock(kind: keyof typeof PROMPT_BLOCK_MENU): PromptBlo
       choices: {
         defaults: [], multiple: !length, combineWithText: !length,
         options: length ? [
-          makePromptOption('Double', 'Aim for roughly twice the original length.'),
-          makePromptOption('Triple', 'Aim for roughly three times the original length.'),
+          { ...makePromptOption('Double', 'Aim for roughly twice the original length.'), wordMultiplier: 2 },
+          { ...makePromptOption('Triple', 'Aim for roughly three times the original length.'), wordMultiplier: 3 },
         ] : [
           makePromptOption('Setting', 'Ground the passage in specific details of its setting.'),
           makePromptOption('Sensory detail', 'Add sensory details that the viewpoint character would notice.'),
@@ -119,7 +139,8 @@ function validPromptChoices(value: unknown): boolean {
   const ids = new Set<string>();
   for (const option of value.options) {
     if (!isRecord(option) || !validId(option.id) || ids.has(option.id)
-      || !limitedText(option.label, MAX_PROMPT_LABEL) || !limitedText(option.text, MAX_PROMPT_CHOICE_TEXT)) return false;
+      || !limitedText(option.label, MAX_PROMPT_LABEL) || !limitedText(option.text, MAX_PROMPT_CHOICE_TEXT)
+      || (option.wordMultiplier !== undefined && option.wordMultiplier !== 0 && option.wordMultiplier !== 2 && option.wordMultiplier !== 3)) return false;
     ids.add(option.id);
   }
   return new Set(value.defaults).size === value.defaults.length &&
@@ -136,6 +157,8 @@ export function validPromptBlocks(value: unknown): boolean {
       || !limitedText(block.label, MAX_PROMPT_LABEL) || !limitedText(block.text, MAX_PROMPT_TEXT)
       || (block.message !== undefined && block.message !== 'system' && block.message !== 'user')
       || (block.showLabel !== undefined && (block.showLabel !== false || block.kind !== 'text' || !block.message))
+      || (block.componentId !== undefined && (block.kind !== 'text' || block.text !== '' || (block.componentId !== null && !validId(block.componentId))))
+      || (block.sourceText !== undefined && (block.sourceText !== true || (block.kind !== 'input' && block.kind !== 'context')))
       || (block.description !== undefined && !limitedText(block.description, MAX_PROMPT_DESCRIPTION))
       || (block.required !== undefined && typeof block.required !== 'boolean')
       || (block.choices !== undefined && (block.kind !== 'input' || !validPromptChoices(block.choices)))) return false;
@@ -152,20 +175,55 @@ export function validPromptBlocks(value: unknown): boolean {
 }
 
 const contextSections = ['binder', 'codex', 'planning', 'research', 'timeline'] as const;
-type ContextNote = { node: NoteNode; path: string };
+type ContextNote = { node: NoteNode; path: string; section: SectionKey };
+export type PromptLibraryEntry = { node: NoteNode; path: string };
+
+export function promptLibrary(novel: Novel) {
+  const entries: PromptLibraryEntry[] = [];
+  const components = new Map<string, PromptLibraryEntry>();
+  function visit(nodes: NoteNode[], parent: string) {
+    for (const node of nodes) {
+      if (node.hidden) continue;
+      const path = parent ? parent + ' / ' + node.title : node.title;
+      if (node.promptBlocks) {
+        const entry = { node, path };
+        entries.push(entry);
+        if (node.promptComponent) components.set(node.id, entry);
+      }
+      visit(node.children, path);
+    }
+  }
+  visit(novel.sections.prompts ?? [], '');
+  return { entries, components };
+}
+
+export function canIncludeComponent(components: ReadonlyMap<string, PromptLibraryEntry>, ownerId: string, targetId: string) {
+  const pending = [targetId];
+  const visited = new Set<string>();
+  while (pending.length) {
+    const id = pending.pop()!;
+    if (id === ownerId) return false;
+    if (visited.has(id)) continue;
+    visited.add(id);
+    for (const block of components.get(id)?.node.promptBlocks ?? []) {
+      if (block.componentId) pending.push(block.componentId);
+    }
+  }
+  return components.has(targetId);
+}
 
 export function promptContextNotes(novel: Novel): Map<string, ContextNote> {
   const notes = new Map<string, ContextNote>();
-  const visit = (nodes: NoteNode[], parent: string) => {
+  const visit = (nodes: NoteNode[], parent: string, section: SectionKey) => {
     for (const node of nodes) {
       if (node.hidden) continue;
       const path = parent + ' / ' + node.title;
-      if (node.kind !== 'folder' || node.content || node.synopsis || node.notes) notes.set(node.id, { node, path });
-      visit(node.children, path);
+      if (node.kind !== 'folder' || node.content || node.synopsis || node.notes) notes.set(node.id, { node, path, section });
+      visit(node.children, path, section);
     }
   };
   for (const section of contextSections) {
-    visit(novel.sections[section] ?? [], TABS.find(tab => tab.key === section)!.label);
+    visit(novel.sections[section] ?? [], TABS.find(tab => tab.key === section)!.label, section);
   }
   return notes;
 }
@@ -183,34 +241,99 @@ export function promptSourceText(html: string): string {
   return (template.content.textContent ?? '').replace(/\u00a0/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+type PromptInputBlock = PromptTextBlock | PromptContextBlock;
+export type ResolvedPromptInput = { key: string; block: PromptInputBlock; from?: PromptLibraryEntry };
+
+const MAX_EXPANDED_BLOCKS = 400;
+const MAX_COMPONENT_DEPTH = 12;
+
 export function composePrompt(
   blocks: readonly PromptBlock[],
   notes: ReadonlyMap<string, ContextNote>,
   inputs: ReadonlyMap<string, PromptInput>,
+  { components, rootComponent }: {
+    components?: ReadonlyMap<string, PromptLibraryEntry>;
+    rootComponent?: string;
+  } = {},
 ) {
-  const missing: { id: string; label: string }[] = [];
-  const parts = blocks.flatMap(block => {
-    const input = isPromptInput(block) ? inputs.get(block.id) : undefined;
-    const customText = (input?.text ?? block.text).trim();
-    const content = block.kind === 'input' && block.choices
-      ? selectedPromptChoices(block.choices, customText, input?.choiceIds).map(option => option.text.trim() || option.label.trim())
-      : [];
-    content.push(customText);
+  const included = new Map<string, PromptLibraryEntry>();
+  const definitions = new Map<string, ResolvedPromptInput>();
+  const entries: { id: string; block: PromptBlock; role: PromptRole; inputKey: string }[] = [];
+  const issues = new Set<string>();
+  const visiting = new Set<string>(rootComponent ? [rootComponent] : []);
+  let visitedBlocks = 0;
+  function collect(items: readonly PromptBlock[], prefix: string, from?: PromptLibraryEntry, role?: PromptRole) {
+    for (const block of items) {
+      if (++visitedBlocks > MAX_EXPANDED_BLOCKS) {
+        issues.add('This prompt exceeds the expanded block limit.');
+        return;
+      }
+      const id = prefix + block.id;
+      const destination = role ?? promptBlockRole(block);
+      if (isPromptComponentLink(block)) {
+        const component = block.componentId ? components?.get(block.componentId) : undefined;
+        if (!component) {
+          issues.add('Unavailable component · ' + promptBlockLabel(block));
+        } else if (visiting.has(component.node.id)) {
+          issues.add('Circular component link · ' + component.node.title);
+        } else if (visiting.size >= MAX_COMPONENT_DEPTH) {
+          issues.add('Component nesting limit · ' + component.node.title);
+        } else {
+          included.set(component.node.id, component);
+          visiting.add(component.node.id);
+          collect(component.node.promptBlocks ?? [], id + '/', component, destination);
+          visiting.delete(component.node.id);
+        }
+        continue;
+      }
+      const inputKey = from ? JSON.stringify([from.node.id, block.id]) : block.id;
+      if (isPromptInput(block) && !definitions.has(inputKey)) definitions.set(inputKey, { key: inputKey, block, from });
+      entries.push({ id, block, role: destination, inputKey });
+    }
+  }
+  collect(blocks, '', undefined, rootComponent ? 'user' : undefined);
+
+  const sourceText = new Map<string, string>();
+  const noteTexts = new Map<string, string>();
+  const drafts = entries.map(({ id, block, role, inputKey }) => {
+    const input = isPromptInput(block) ? inputs.get(inputKey) : undefined;
+    const text = (input?.text ?? block.text).trim();
+    const counted = isPromptInput(block) && block.sourceText;
+    if (counted && text) sourceText.set('input/' + inputKey, text);
+    const content = [text];
     if (block.kind === 'context') {
       for (const source of input?.sources ?? block.sources) {
         const note = notes.get(source.noteId);
         if (!note) continue;
-        const text = promptSourceText(note.node[source.field] ?? '');
-        if (text) content.push(note.path + '\n' + text);
+        const key = JSON.stringify([source.noteId, source.field]);
+        if (!noteTexts.has(key)) noteTexts.set(key, promptSourceText(note.node[source.field] ?? ''));
+        const body = noteTexts.get(key)!;
+        if (!body) continue;
+        if (counted && source.field === 'content' && note.section === 'binder') sourceText.set(key, body);
+        content.push(note.path + '\n' + body);
       }
     }
-    const text = content.filter(Boolean).join('\n\n');
+    const selected = block.kind === 'input' && block.choices
+      ? selectedPromptChoices(block.choices, text, input?.choiceIds) : [];
+    return { id, block, role, inputKey, content, selected };
+  });
+  const sourceWords = [...sourceText.values()].reduce((count, text) => count + text.split(/\s+/).length, 0);
+  const missing: { id: string; label: string }[] = [];
+  const parts = drafts.flatMap(({ id, block, role, inputKey, content, selected }) => {
+    const choices = selected.map(option => {
+      const words = sourceWords * promptWordMultiplier(option);
+      const text = option.text.trim() || option.label.trim();
+      return words ? [text, 'Target about ' + words.toLocaleString('en-US') + ' words.'].filter(Boolean).join(' ') : text;
+    });
+    const text = [...choices, ...content].filter(Boolean).join('\n\n');
     if (!text) {
-      if (isPromptInput(block) && block.required) missing.push({ id: block.id, label: promptBlockLabel(block) });
+      if (isPromptInput(block) && block.required && !missing.some(item => item.id === inputKey)) {
+        missing.push({ id: inputKey, label: promptBlockLabel(block) });
+      }
       return [];
     }
     const label = block.showLabel === false ? '' : promptBlockLabel(block);
-    return [{ id: block.id, label, text, role: promptBlockRole(block) }];
+    return [{ id, label, text, role }];
   });
-  return { parts, missing };
+  return { parts, missing, inputDefinitions: [...definitions.values()], included: [...included.values()], issues: [...issues], sourceWords };
 }

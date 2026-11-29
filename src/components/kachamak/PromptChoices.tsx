@@ -4,7 +4,7 @@ import { Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   MAX_PROMPT_CHOICES, MAX_PROMPT_CHOICE_TEXT, MAX_PROMPT_LABEL,
-  makePromptOption, selectedPromptChoices, togglePromptChoice,
+  makePromptOption, promptWordMultiplier, selectedPromptChoices, togglePromptChoice,
   type PromptChoices, type PromptOption, type PromptTextBlock,
 } from '@/lib/kachamak/prompt-composition';
 
@@ -87,6 +87,15 @@ export function PromptChoiceSettings({ block, onChange }: {
               <textarea className={promptFieldClass + ' min-h-16 resize-y'} maxLength={MAX_PROMPT_CHOICE_TEXT} value={option.text}
                 placeholder="Optional. Uses the button label if empty."
                 onChange={event => updateOption(option.id, { text: event.target.value })} />
+            </label>
+            <label className="grid gap-1">
+              <span className="text-xs text-muted-foreground">Target from source length</span>
+              <select className={promptFieldClass} value={promptWordMultiplier(option)}
+                onChange={event => updateOption(option.id, { wordMultiplier: Number(event.target.value) as 0 | 2 | 3 })}>
+                <option value={0}>No word target</option>
+                <option value={2}>2× source words</option>
+                <option value={3}>3× source words</option>
+              </select>
             </label>
             <Button type="button" size="sm" variant="ghost" className="justify-self-start text-destructive"
               aria-label={'Remove choice ' + optionLabel(option)} onClick={() => save({

@@ -176,7 +176,7 @@ interface KachamakState {
   addNode: (
     section: SectionKey,
     parentId: string | null,
-    kind?: NoteNode["kind"] | "prompt" | TransactionType | { templateId: string } | {bookStyle:import("./book-style").BookStyle},
+    kind?: NoteNode["kind"] | "prompt" | "prompt-component" | TransactionType | { templateId: string } | {bookStyle:import("./book-style").BookStyle},
     title?: string,
     visibleRootBlocks?: DetailBlockKey[]
   ) => string | null;
@@ -870,12 +870,16 @@ export const useKachamak = create<KachamakState>()(
         const template = typeof kind === "object" && "templateId" in kind ? findNode(novel.sections.templates, kind.templateId) : null;
         if (typeof kind === "object" && !template && !preset) return null;
         const financial = kind === "income" || kind === "expense";
-        const prompt = kind === "prompt";
+        const component = kind === "prompt-component";
+        const prompt = kind === "prompt" || component;
         if (financial && section !== "finance") return null;
         if (prompt && section !== "prompts") return null;
         const n = makeNode(typeof kind === "string" && !financial && !prompt ? kind : "doc",
-          template?.title ?? title ?? (prompt ? "New prompt" : "Untitled"), template ?? undefined);
-        if (prompt) n.promptBlocks = [
+          template?.title ?? title ?? (component ? "New prompt component" : prompt ? "New prompt" : "Untitled"), template ?? undefined);
+        if (component) {
+          n.promptComponent = true;
+          n.promptBlocks = [{ ...makePromptBlock('user'), label: 'Component text' }];
+        } else if (prompt) n.promptBlocks = [
           makePromptBlock('system'), makePromptBlock('preset-instructions'),
           makePromptBlock('preset-length'), makePromptBlock('context'),
         ];
@@ -927,7 +931,8 @@ export const useKachamak = create<KachamakState>()(
         if (patch.bookStyle && (section!=="publish" || target.kind==="folder" || !validBookStyle(patch.bookStyle) || !availableProjectImage(novel.gallery,patch.bookStyle.chapterImage))) return;
         if (patch.kanban !== undefined && (!validKanban(patch.kanban) || patch.kanban.columns.some(col => col.cards.some(card => !availableProjectImage(novel.gallery,card.cover))))) return;
         if(patch.transaction!==undefined && !validTransaction(patch.transaction))return;
-        if(!validPromptBlocks(patch.promptBlocks))return;
+        if(!validPromptBlocks(patch.promptBlocks) ||
+          (patch.promptComponent !== undefined && (patch.promptComponent !== true || !(patch.promptBlocks ?? target.promptBlocks))))return;
         if(patch.mapAtlas!==undefined&&(section!=='maps'||!validAtlas(patch.mapAtlas)))return;
         if(!validNoteMap(patch.noteMap) || (patch.noteMap?.kind==='gallery' && !availableProjectImage(novel.gallery,patch.noteMap.image)))return;
         if(!validFamilyMembers(patch.familyMembers))return;
@@ -1198,7 +1203,7 @@ export const useKachamak = create<KachamakState>()(
     },get),
     {
       name: STORAGE_KEY,
-      version: 75,
+      version: 76,
       storage: createSessionStorage<KachamakState>(),
       /* v0 → v1: original-style statuses, free-text labels instead of label ids
          v2 → v3: every note gets its icon + colour (like the original app —
@@ -1211,6 +1216,7 @@ export const useKachamak = create<KachamakState>()(
          (no data migration; older stores simply lack the field) */
       migrate: (persisted, version) => {
         const s = persisted as KachamakState;
+        if (version < 76) { /* Component references and source length settings are optional. */ }
         if (version < 75) { /* Existing prompt blocks resolve their message from their kind. Choice settings are optional. */ }
         if (version < 74) { /* Prompt blocks are optional. Existing prompt notes retain their text editor. */ }
         if (version < 73) { /* Older projects show Canvas by default. */ }

@@ -50,6 +50,7 @@ export function isReadableProject(value: unknown): boolean {
       validHiddenDetailBlocks(node.collapsedDetailBlocks) && validDetailBlockOrder(node.detailBlockOrder) && validNoteMap(node.noteMap) && (node.mapAtlas===undefined || validAtlas(node.mapAtlas as MapAtlas)) &&
       (node.event === undefined || validEvent(node.event)) &&
       validPromptBlocks(node.promptBlocks) &&
+      (node.promptComponent === undefined || (node.promptComponent === true && Array.isArray(node.promptBlocks))) &&
       (node.timelineKind === undefined || (node.timelineKind==="event"||node.timelineKind==="period")) &&
       (node.linkChoices === undefined || Array.isArray(node.linkChoices) && node.linkChoices.every(c => c && Number.isInteger(c.start) && Number.isInteger(c.end) && c.start >= 0 && c.end > c.start && typeof c.text === 'string' && (c.targetId === null || typeof c.targetId === 'string'))) &&
       isTree(node.children);

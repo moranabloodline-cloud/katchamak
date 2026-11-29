@@ -370,7 +370,10 @@ function TreeRow({ node, section, depth, novelTitle, dnd, revealed, onDismissRev
             className="flex-1 min-w-0 bg-black/40 border border-orange-500/50 rounded px-1 text-sm outline-none"
           />
         ) : (
-          <span className="min-w-0 flex-1 truncate" style={{ color: node.color || undefined }} title={node.title}>{node.title}</span>
+          <>
+            <span className="min-w-0 flex-1 truncate" style={{ color: node.color || undefined }} title={node.title}>{node.title}</span>
+            {section === 'prompts' && node.promptComponent && <span title="Prompt component" className="shrink-0 text-[10px] text-muted-foreground">Component</span>}
+          </>
         )}
         {/* three-dot menu at the END of the row — exact structure from the
             documentation; the dots stay visible while a menu/picker is open */}
@@ -393,7 +396,10 @@ function TreeRow({ node, section, depth, novelTitle, dnd, revealed, onDismissRev
                 <DropdownMenuItem onSelect={()=>addFinanceNote(node.id,'folder')}>New folder</DropdownMenuItem>
                 <DropdownMenuItem onSelect={()=>addFinanceNote(node.id,'income')}>+ Income</DropdownMenuItem>
                 <DropdownMenuItem onSelect={()=>addFinanceNote(node.id,'expense')}>+ Expense</DropdownMenuItem>
-              </> : <>{section==="prompts" && <DropdownMenuItem onSelect={() => addNode(section, node.id, "prompt")}>New prompt</DropdownMenuItem>}
+              </> : <>{section==="prompts" && <>
+                <DropdownMenuItem onSelect={() => addNode(section, node.id, "prompt")}>New prompt</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => addNode(section, node.id, "prompt-component")}>New prompt component</DropdownMenuItem>
+              </>}
               <DropdownMenuItem onSelect={() => addNode(section, node.id, "doc")}>
                 Create note
               </DropdownMenuItem>
@@ -699,7 +705,10 @@ export function NoteTree({ section, rootId, reveal, onDismissReveal, onActivate 
                 <ContextMenuItem onSelect={()=>addFinanceNote(rootId??null,'folder')}>New folder</ContextMenuItem>
                 <ContextMenuItem onSelect={()=>addFinanceNote(rootId??null,'income')}>+ Income</ContextMenuItem>
                 <ContextMenuItem onSelect={()=>addFinanceNote(rootId??null,'expense')}>+ Expense</ContextMenuItem>
-              </> : <>{section==="prompts" && <ContextMenuItem onSelect={() => addNode(section,rootId??null,'prompt')}>New prompt</ContextMenuItem>}
+              </> : <>{section==="prompts" && <>
+                <ContextMenuItem onSelect={() => addNode(section,rootId??null,'prompt')}>New prompt</ContextMenuItem>
+                <ContextMenuItem onSelect={() => addNode(section,rootId??null,'prompt-component')}>New prompt component</ContextMenuItem>
+              </>}
               <ContextMenuItem onSelect={() => addNode(section,rootId??null,'doc')}>
           {rootId?'Create note':'Create top-level note'}
         </ContextMenuItem>

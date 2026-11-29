@@ -24,7 +24,7 @@ const { NotesSection } = await import('../src/components/kachamak/NotesSection.t
 const { useKachamak } = await import('../src/lib/kachamak/store.ts');
 const { findNode } = await import('../src/lib/kachamak/utils.ts');
 const { isReadableProject } = await import('../src/lib/kachamak/project-validation.ts');
-const { composePrompt, validPromptBlocks } = await import('../src/lib/kachamak/prompt-composition.ts');
+const { canIncludeComponent, composePrompt, makePromptComponentLink, promptLibrary, validPromptBlocks } = await import('../src/lib/kachamak/prompt-composition.ts');
 const { createLibraryNotePatch, applyLibraryNotePatch } = await import('../src/lib/kachamak/cloud-note-patch.mjs');
 
 const actions = useKachamak.getState();
@@ -63,25 +63,31 @@ function current() {
 }
 const snapshot = () => ({ novels: [structuredClone(current())] });
 const preview = () => field('Prompt preview').textContent;
-const textarea = () => field('Prompt tools').querySelector('textarea');
+const go = name => click(button(name, field('Prompt views')));
+const tool = name => button(name, field('Prompt tools'));
+const treeMenu = async name => {
+  const row = document.querySelector('[data-note-id="' + parent + '"]');
+  assert.ok(row);
+  await act(async () => row.dispatchEvent(new dom.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })));
+  await click([...document.querySelectorAll('[role="menuitem"]')].find(el => el.textContent === name));
+  return useKachamak.getState().selectedNodeId;
+};
+const selectNote = noteId => act(async () => actions.select(noteId));
+const systemPreview = () => field('System Message preview').textContent;
+const userPreview = () => field('User Message preview').textContent;
 
 await render('editor');
 assert.equal(field('Prompt preview'), null, 'Existing prompt notes keep their text editor');
-const row = document.querySelector(`[data-note-id="${parent}"]`);
-assert.ok(row);
-await act(async () => row.dispatchEvent(new dom.MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })));
-const action = [...document.querySelectorAll('[role="menuitem"]')].find(el => el.textContent === 'New prompt');
-await click(action);
-const id = useKachamak.getState().selectedNodeId;
+const id = await treeMenu('New prompt');
 assert.equal(findNode(current().sections.prompts, parent).children[0].id, id);
 assert.equal(field('Prompt tools').closest('[role="tabpanel"]').hidden, false, 'New prompts open the right Tools tab');
-assert.equal(button('Copy prompt').disabled, true);
 
 const base = snapshot();
-await change(textarea(), 'Review this chapter for continuity.');
-assert.match(field('System Message preview').textContent, /Review this chapter/);
-assert.doesNotMatch(field('User Message preview').textContent, /Review this chapter/);
-await click(button('Instructions'));
+await change(field('Prompt instructions').querySelector('textarea[aria-label="System Message"]'), 'Review this chapter for continuity.');
+await go('Advanced');
+assert.match(systemPreview(), /Review this chapter/);
+assert.doesNotMatch(userPreview(), /Review this chapter/);
+await click(tool('Instructions'));
 await click(button('Add choice'));
 const newOption = [...field('Prompt tools').querySelectorAll('details')].find(panel => panel.querySelector('summary')?.textContent === 'Untitled choice');
 assert.ok(newOption);
@@ -90,20 +96,24 @@ await change(newOption.querySelector('input'), 'Tension');
 await change(newOption.querySelector('textarea'), 'Build tension through setup and delay.');
 await click(button('Setting', field('Default choices')));
 await click(button('Tension', field('Default choices')));
-assert.match(field('System Message preview').textContent, /specific details of its setting.*Build tension through setup and delay/s);
-await click(button('Length'));
+assert.match(systemPreview(), /specific details of its setting.*Build tension through setup and delay/s);
+await click(tool('Length'));
 await click([...field('Prompt tools').querySelectorAll('label')].find(label => label.textContent === 'Required input').querySelector('input'));
 assert.equal(button('Copy prompt').disabled, true);
 await click(button('Double', field('Default choices')));
 assert.equal(button('Copy prompt').disabled, false);
-await click(button('Project context'));
-await click(button('Binder / A chapter'));
-assert.ok(!button('Codex / Hidden character'), 'Hidden notes stay out of the context picker');
-await click(button('Codex / A character'));
-await change(field('Content from Codex / A character'), 'synopsis');
+await click(tool('Project context'));
+await click([...field('Prompt tools').querySelectorAll('label')].find(label => label.textContent.startsWith('Count as source text')).querySelector('input'));
+await click(tool('Binder / A chapter'));
+assert.ok(!tool('Codex / Hidden character'), 'Hidden notes stay out of the context picker');
+await click(tool('Codex / A character'));
+await change(field('Prompt tools').querySelector('[aria-label="Content from Codex / A character"]'), 'synopsis');
+assert.match(systemPreview(), /Target about 10 words/);
+await go('Instructions');
 await change(field('Add prompt block'), 'output');
-await change(textarea(), 'Return three observations.');
+await change(field('Prompt instructions').querySelector('textarea[aria-label="Output format"]'), 'Return three observations.');
 await click(button('Move Output format up'));
+await go('Advanced');
 assert.match(preview(), /Review this chapter.*Output format.*Return three observations.*Project context.*First & second\.\nThird line\..*Saved character synopsis\./s);
 assert.doesNotMatch(preview(), /Character body|Hidden text/);
 assert.match(field('User Message preview').textContent, /Return three observations/);
@@ -129,20 +139,20 @@ assert.deepEqual(composePrompt(legacy, new Map(), new Map()).parts.map(part => [
   ['system', 'Keep this'], ['user', 'Sample'],
 ]);
 
-await click(button('Use'));
+await go('Preview');
 const useInputs = field('Prompt inputs');
 const lengthChoices = field('Length choices');
 assert.equal(button('Double', lengthChoices).getAttribute('aria-pressed'), 'true');
 await click(button('Triple', lengthChoices));
 assert.equal(button('Double', lengthChoices).getAttribute('aria-pressed'), 'false');
-assert.match(field('System Message preview').textContent, /roughly three times/);
+assert.match(systemPreview(), /roughly three times.*Target about 15 words/s);
 await click(button('Clear', lengthChoices));
 assert.equal(button('Copy prompt').disabled, true);
 await change(field('Length custom text'), '450 words');
 assert.equal(button('Triple', lengthChoices).getAttribute('aria-pressed'), 'false');
 await click(button('Sensory detail', field('Instructions choices')));
 await change(field('Instructions custom text'), 'Preserve the point of view.');
-await click([...useInputs.querySelectorAll('summary')].find(summary => summary.textContent.trim() === 'Project context'));
+await click([...useInputs.querySelectorAll('summary')].find(summary => summary.textContent.trim().startsWith('Project context')));
 await change(field('Project context additional text'), 'Only look at the final paragraph.');
 await click(button('Remove Codex / A character', useInputs));
 const expectedSystem = [
@@ -163,9 +173,10 @@ assert.equal(copied, 'System Message\n' + expectedSystem + '\n\nUser Message\n' 
 await click(button('Reset inputs'));
 assert.equal(button('Double', lengthChoices).getAttribute('aria-pressed'), 'true');
 assert.doesNotMatch(field('System Message preview').textContent, /450 words|Preserve the point of view/);
-assert.deepEqual(snapshot(), saved, 'Use does not change the saved prompt');
+assert.deepEqual(snapshot(), saved, 'Preview inputs do not change the saved prompt');
 
 await render('reopened');
+await go('Preview');
 assert.doesNotMatch(preview(), /Only look/);
 assert.match(preview(), /Saved character synopsis/);
 assert.match(field('System Message preview').textContent, /roughly twice/);
@@ -173,13 +184,84 @@ await act(async () => actions.updateNode('binder', chapter, { content: '<p>Revis
 assert.match(preview(), /Revised chapter/);
 await act(async () => actions.deleteNode('codex', character));
 assert.doesNotMatch(preview(), /Saved character synopsis/);
-await click(button('Project context'));
+await go('Advanced');
+await click(tool('Project context'));
 assert.match(field('Prompt tools').textContent, /Unavailable note/);
+
+const componentId = await treeMenu('New prompt component');
+assert.equal(findNode(current().sections.prompts, componentId).promptComponent, true);
+await act(async () => actions.updateNode('prompts', componentId, { title: 'Study passage' }));
+await change(field('Component text'), 'Check for inconsistencies with the project.');
+await go('Advanced');
+await change(field('Add prompt input'), 'source-passage');
+await click(tool('Binder / A chapter'));
+await selectNote(id);
+await click(button('Insert component in User Message'));
+await change(field('Find prompt components'), 'Study passage');
+await click(button('Reusable prompts / Study passage', document.querySelector('[role="dialog"]')));
+await go('Advanced');
+assert.match(field('Included Components').textContent, /Study passage/);
+assert.match(field('Input definitions').textContent, /Source passageFrom Study passage/);
+assert.match(userPreview(), /Check for inconsistencies/);
+assert.match(systemPreview(), /Target about 4 words/, 'The same source is counted once across components');
+await click(button('Triple', field('Length choices')));
+await go('Preview');
+assert.match(systemPreview(), /Target about 6 words/);
+const sourceInput = [...field('Prompt inputs').querySelectorAll('summary')].find(summary => summary.textContent.trim().startsWith('Source passage'));
+await click(sourceInput);
+await change(field('Source passage additional text'), 'New source text.');
+assert.match(systemPreview(), /Target about 15 words/);
+assert.match(userPreview(), /New source text/);
+assert.doesNotMatch(findNode(current().sections.prompts, componentId).promptBlocks[1].text, /New source text/);
+await go('Advanced');
+await click(button('From Study passage', field('Input definitions')));
+assert.equal(useKachamak.getState().selectedNodeId, componentId);
+await change(field('Component text'), 'Check the revised passage against the project.');
+await go('Advanced');
+assert.match(field('Usages').textContent, /New prompt/);
+await click(button('Reusable prompts / New prompt', field('Usages')));
+assert.equal(useKachamak.getState().selectedNodeId, id);
+await go('Preview');
+assert.match(userPreview(), /Check the revised passage/);
+assert.doesNotMatch(userPreview(), /New source text/);
+assert.match(systemPreview(), /Target about 4 words/);
+assert.ok(isReadableProject(current()));
+const graph = promptLibrary(current()).components;
+assert.equal(canIncludeComponent(graph, componentId, componentId), false);
+const otherId = await treeMenu('New prompt component');
+const updatedGraph = promptLibrary(current()).components;
+const other = updatedGraph.get(otherId).node;
+await act(async () => actions.updateNode('prompts', otherId, {
+  promptBlocks: [makePromptComponentLink(updatedGraph.get(componentId).node, 'user')],
+}));
+assert.equal(canIncludeComponent(promptLibrary(current()).components, componentId, otherId), false);
+const second = findNode(current().sections.prompts, otherId);
+await act(async () => actions.updateNode('prompts', componentId, {
+  promptBlocks: [...findNode(current().sections.prompts, componentId).promptBlocks, makePromptComponentLink(second, 'user')],
+}));
+await selectNote(id);
+await go('Preview');
+assert.match(preview(), /Circular component link/);
+assert.equal(button('Copy prompt').disabled, true);
+await act(async () => actions.updateNode('prompts', componentId, {
+  promptBlocks: findNode(current().sections.prompts, componentId).promptBlocks.slice(0, -1),
+  hidden: true,
+}));
+assert.match(preview(), /Unavailable component/);
+assert.equal(button('Copy prompt').disabled, true);
+await act(async () => actions.updateNode('prompts', componentId, { hidden: false, title: 'Revised context' }));
+assert.match(userPreview(), /Check the revised passage/);
+assert.equal(button('Copy prompt').disabled, false);
 
 dom.history.pushState({}, '', '/demo');
 await render('read-only');
 assert.match(preview(), /Revised chapter/);
-assert.ok(!textarea() && !field('Add prompt block') && !button('Use') && !button('Copy prompt') && !button('Copy System Message'));
+assert.ok(!field('Prompt inputs') && !button('Copy prompt') && !button('Copy System Message'));
+await go('Instructions');
+assert.ok(!field('Prompt instructions').querySelector('textarea') && !button('Insert component in User Message'));
+await go('Advanced');
+assert.match(field('Included Components').textContent, /Revised context/);
+assert.ok(!field('Add prompt input'));
 await act(async () => root.unmount());
 dom.close();
-console.log('Prompt messages, choices and defaults, cloud persistence, reuse and read-only preview passed.');
+console.log('Prompt messages, choices, linked components, inherited inputs, cloud persistence and read-only preview passed.');

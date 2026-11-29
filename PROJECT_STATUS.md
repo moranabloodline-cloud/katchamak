@@ -1,3 +1,5 @@
+> **2026-11-29 — Sačuvane komponente u Prompts.** Instructions uređuje poruke i ubacuje komponente iz projekta. Advanced prikazuje sopstvene i nasleđene unose, povezane komponente i pregled uživo. Preview koristi izabrane vrednosti pri sklapanju poruka za kopiranje.
+>
 > **2026-11-29 — Timeline veze u Details.** Povezani događaji za poglavlja i likove prikazuju se u desnom panelu Details. Radna površina prikazuje rukopis. U demou i prikazu na užem ekranu veze se otvaraju iz inspektora.
 >
 > **2026-11-29 — System Message i izbori za prompt.** Prompts prikazuje System Message i User Message sa zasebnim kopiranjem. U Tools se podešavaju dugmad, podrazumevani izbori i obavezna polja. U Use su unosi i kontekst iznad pregleda poruka.
@@ -863,6 +865,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-29 — Prompt Components.** Desni klik u stablu Prompts kreira komponentu za ponovnu upotrebu. Veze u Instructions razrešavaju trenutni sadržaj komponente i njene unose. Advanced prikazuje Included Components, a komponenta prikazuje Usages. Double i Triple uzimaju broj reči iz označenog izvornog teksta. Kontekst uključuje izabrane beleške iz projekta. U read-only demou dostupni su sačuvani pregled i navigacija.
 
 - **2026-11-29 — Timeline veze van editora.** Zajednički editor prikazuje tekst beleške, a povezani događaji se otvaraju iz Details. Putanje za Publish i izvoz koriste sadržaj sačuvanog rukopisa. Provera obuhvata editor, navigaciju u demou i izlazne formate.
 

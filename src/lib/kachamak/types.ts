@@ -114,6 +114,7 @@ export interface NoteNode {
   bookStyle?: import("./book-style").BookStyle;
   kanban?: import('./kanban').KanbanBoard;
   promptBlocks?: import('./prompt-composition').PromptBlock[];
+  promptComponent?: true;
   transaction?: import('./finance').Transaction;
   event?: StoryEvent;
   timelineKind?: 'event' | 'period'; // an undated Timeline note awaiting its dates
