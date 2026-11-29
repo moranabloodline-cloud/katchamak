@@ -191,7 +191,7 @@ interface KachamakState {
     destParentId: string | null,
     destIndex?: number
   ) => void;
-  duplicateNode: (section: SectionKey, id: string) => void;
+  duplicateNode: (section: SectionKey, id: string, title?: string) => string | undefined;
   sortChildren: (
     section: SectionKey,
     id: string,
@@ -1080,11 +1080,12 @@ export const useKachamak = create<KachamakState>()(
       },
 
       /* deep-copy the note (with all sub-pages) right below the original */
-      duplicateNode: (section, id) => {
+      duplicateNode: (section, id, title) => {
         const novel = get().novels.find((n) => n.id === get().activeNovelId);
         if (!novel) return;
         const roots = novel.sections[section];
-        if (!findNode(roots, id)) return;
+        const source = findNode(roots, id);
+        if (!source) return;
         if(section==='codex') preserveCodexLinks(novel);
         const deep = (n: NoteNode): NoteNode => ({
           ...n,
@@ -1093,10 +1094,12 @@ export const useKachamak = create<KachamakState>()(
           updatedAt: Date.now(),
           children: n.children.map(deep),
         });
+        const duplicate = deep(source);
+        if (title !== undefined) duplicate.title = title;
         const insertAfter = (list: NoteNode[]): boolean => {
           const i = list.findIndex((n) => n.id === id);
           if (i >= 0) {
-            list.splice(i + 1, 0, deep(list[i]));
+            list.splice(i + 1, 0, duplicate);
             return true;
           }
           return list.some((n) => insertAfter(n.children));
@@ -1105,6 +1108,7 @@ export const useKachamak = create<KachamakState>()(
         set((s) => ({
           novels: s.novels.map((x) => (x.id === novel.id ? touch({ ...x }) : x)),
         }));
+        return duplicate.id;
       },
 
       /* sort sub-pages of a note — title A→Z / Z→A, oldest or newest first */
@@ -1203,7 +1207,7 @@ export const useKachamak = create<KachamakState>()(
     },get),
     {
       name: STORAGE_KEY,
-      version: 76,
+      version: 77,
       storage: createSessionStorage<KachamakState>(),
       /* v0 → v1: original-style statuses, free-text labels instead of label ids
          v2 → v3: every note gets its icon + colour (like the original app —
@@ -1216,6 +1220,7 @@ export const useKachamak = create<KachamakState>()(
          (no data migration; older stores simply lack the field) */
       migrate: (persisted, version) => {
         const s = persisted as KachamakState;
+        if (version < 77) { /* Advanced prompt inputs and context scopes are optional. */ }
         if (version < 76) { /* Component references and source length settings are optional. */ }
         if (version < 75) { /* Existing prompt blocks resolve their message from their kind. Choice settings are optional. */ }
         if (version < 74) { /* Prompt blocks are optional. Existing prompt notes retain their text editor. */ }

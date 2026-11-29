@@ -80,6 +80,7 @@ const treeMenu = async name => {
 const selectNote = noteId => act(async () => actions.select(noteId));
 const systemPreview = () => field('System Message preview').textContent;
 const userPreview = () => field('User Message preview').textContent;
+const usages = () => document.querySelector('section[aria-label="Usages"]');
 const contextPicker = () => [...document.querySelectorAll('[role="dialog"]')]
   .find(dialog => dialog.getAttribute('aria-label')?.startsWith('Add context to '));
 
@@ -259,9 +260,9 @@ await go('Advanced');
 await click(button('From Study passage', field('Input definitions')));
 assert.equal(useKachamak.getState().selectedNodeId, componentId);
 await change(field('Component text'), 'Check the revised passage against the project.');
-await go('Advanced');
-assert.match(field('Usages').textContent, /New prompt/);
-await click(button('Reusable prompts / New prompt', field('Usages')));
+await go('Usages');
+assert.match(usages().textContent, /New prompt/);
+await click(button('Reusable prompts / New prompt', usages()));
 assert.equal(useKachamak.getState().selectedNodeId, id);
 await go('Preview');
 assert.match(userPreview(), /Check the revised passage/);
@@ -295,6 +296,80 @@ assert.equal(button('Copy prompt').disabled, true);
 await act(async () => actions.updateNode('prompts', componentId, { hidden: false, title: 'Revised context' }));
 assert.match(userPreview(), /Check the revised passage/);
 assert.equal(button('Copy prompt').disabled, false);
+
+const additionalId = await treeMenu('New prompt component');
+await act(async () => actions.updateNode('prompts', additionalId, { title: 'Additional Context' }));
+await click(tool('Remove block'));
+await go('Advanced');
+await change(field('Add prompt input'), 'additional-context');
+assert.match(field('Component text preview').textContent, /No content in this message/);
+assert.equal(tool('Add context to Additional Context').textContent.trim(), 'Context');
+const settings = field('Prompt tools');
+const checkbox = label => [...settings.querySelectorAll('label')].find(item => item.textContent.trim() === label).querySelector('input');
+assert.equal(checkbox('Allow multiple selections').checked, true);
+assert.equal(checkbox('Include selected notes in prompt').checked, true);
+assert.equal(checkbox('Skip notes already in this message').checked, true);
+assert.equal(checkbox('Label').checked, false);
+await chooseContext('Additional Context', 'Binder', 'Full manuscript');
+await chooseContext('Additional Context', 'Codex', 'Ciarán & "the Tide"');
+assert.match(field('Component text preview').textContent, /Use the project references below.*<binder>.*Revised chapter.*<codex>.*Lantern &amp; tide/s);
+const configured = findNode(current().sections.prompts, additionalId).promptBlocks[0];
+assert.equal(configured.sources[0].scope, 'manuscript');
+assert.equal(configured.sources.length, 2);
+await click(checkbox('Include selected notes in prompt'));
+assert.match(field('Component text preview').textContent, /No content in this message/);
+await click(checkbox('Include selected notes in prompt'));
+await click(checkbox('Allow multiple selections'));
+assert.doesNotMatch(field('Component text preview').textContent, /Lantern/);
+await click(checkbox('Allow multiple selections'));
+assert.match(field('Component text preview').textContent, /Lantern/);
+await click(checkbox('Show in Preview'));
+assert.equal(field('Prompt inputs'), null);
+assert.match(field('Component text preview').textContent, /Lantern/, 'A hidden input still resolves its saved defaults');
+await click(checkbox('Show in Preview'));
+
+const extra = findNode(current().sections.prompts, additionalId);
+const direct = { id: 'direct-context', kind: 'context', label: 'Primary references', text: '', sources: [{ noteId: synopsisOnly, field: 'synopsis' }] };
+const mixed = composePrompt([makePromptComponentLink(extra, 'user'), direct], promptContextNotes(current()), new Map(), {
+  components: promptLibrary(current()).components,
+});
+assert.equal(mixed.parts.filter(part => part.text.includes('Lantern')).length, 1, 'Additional context deduplicates a note already included later in the same message');
+assert.match(mixed.parts.find(part => part.label === 'Primary references').text, /Lantern/);
+assert.match(mixed.parts.find(part => part.label === 'Additional Context').text, /Revised chapter/);
+
+await go('Instructions');
+await click(button('Copy Additional Context introduction'));
+assert.match(copied, /Use the project references below/);
+await click(button('Copy include reference'));
+const copiedReference = copied;
+assert.equal(copiedReference, '[[component:' + additionalId + ']]');
+const consumer = await treeMenu('New prompt');
+await act(async () => actions.updateNode('prompts', consumer, { title: 'Context example' }));
+await click(button('Add text to User Message'));
+const userText = field('User Message');
+await change(userText, 'Before.\n\nAfter.');
+userText.setSelectionRange(9, 9);
+await act(async () => {
+  const paste = new dom.Event('paste', { bubbles: true, cancelable: true });
+  Object.defineProperty(paste, 'clipboardData', { value: { getData: () => copiedReference } });
+  userText.dispatchEvent(paste);
+  assert.equal(paste.defaultPrevented, true);
+});
+await go('Preview');
+assert.match(userPreview(), /Before\..*Use the project references below.*Revised chapter.*Lantern.*After\./s);
+assert.doesNotMatch(userPreview(), /\[\[component:/);
+await selectNote(additionalId);
+await go('Usages');
+assert.match(usages().textContent, /Context example/);
+await click(button('Reusable prompts / Context example', usages()));
+assert.equal(useKachamak.getState().selectedNodeId, consumer);
+await selectNote(additionalId);
+await click(button('Clone component'));
+const cloned = findNode(current().sections.prompts, useKachamak.getState().selectedNodeId);
+assert.notEqual(cloned.id, additionalId);
+assert.equal(cloned.title, 'Additional Context (copy)');
+assert.deepEqual(cloned.promptBlocks, findNode(current().sections.prompts, additionalId).promptBlocks);
+await selectNote(id);
 
 dom.history.pushState({}, '', '/demo');
 await render('read-only');

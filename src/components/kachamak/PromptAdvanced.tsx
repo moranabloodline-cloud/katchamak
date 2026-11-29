@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { openProjectNote } from '@/lib/kachamak/note-navigation';
 import { promptBlockLabel, type PromptLibraryEntry, type ResolvedPromptInput } from '@/lib/kachamak/prompt-composition';
 
-function ReferenceList({ title, entries, empty }: { title: string; entries: PromptLibraryEntry[]; empty: string }) {
+export function PromptReferenceList({ title, entries, empty }: { title: string; entries: PromptLibraryEntry[]; empty: string }) {
   return (
     <section aria-label={title} className="grid min-w-0 gap-2">
       <h2 className="text-sm font-semibold">{title}</h2>
@@ -21,10 +21,9 @@ function ReferenceList({ title, entries, empty }: { title: string; entries: Prom
   );
 }
 
-export function PromptAdvanced({ inputs, included, usages, readOnly, onConfigure }: {
+export function PromptAdvanced({ inputs, included, readOnly, onConfigure }: {
   inputs: ResolvedPromptInput[];
   included: PromptLibraryEntry[];
-  usages?: PromptLibraryEntry[];
   readOnly: boolean;
   onConfigure: (id: string) => void;
 }) {
@@ -49,8 +48,7 @@ export function PromptAdvanced({ inputs, included, usages, readOnly, onConfigure
           </div>
         ))}
       </section>
-      <ReferenceList title="Included Components" entries={included} empty="No components included yet."/>
-      {usages && <ReferenceList title="Usages" entries={usages} empty="This component has no usages yet."/>}
+      <PromptReferenceList title="Included Components" entries={included} empty="No components included yet."/>
     </div>
   );
 }

@@ -236,6 +236,7 @@ export function cloneWorkspaceTab(source: Novel, sourceTab: WorkspaceTabKey, des
       if (typeof block.componentId === 'string') block.componentId = mapping.get(block.componentId)?.id ?? null;
       if (block.kind !== 'context') continue;
       block.sources = block.sources.flatMap(source => {
+        if (!('noteId' in source)) return [];
         const noteId = mapping.get(source.noteId)?.id;
         return noteId ? [{ ...source, noteId }] : [];
       });

@@ -17,6 +17,7 @@ export const PROMPT_BLOCK_MENU = {
   'preset-instructions': 'Instruction choices',
   'preset-length': 'Length choices',
   'source-passage': 'Source passage',
+  'additional-context': 'Additional Context',
 } as const;
 
 export const PROMPT_SOURCE_FIELDS = {
@@ -36,7 +37,29 @@ export const MAX_PROMPT_CHOICE_TEXT = 4_000;
 type PromptBlockKind = keyof typeof PROMPT_BLOCKS;
 export type PromptRole = keyof typeof PROMPT_MESSAGES;
 type PromptSourceField = keyof typeof PROMPT_SOURCE_FIELDS;
-export type PromptSource = { noteId: string; field: PromptSourceField };
+export const PROMPT_CONTEXT_TYPES = {
+  manuscript: 'Full manuscript',
+  act: 'Act',
+  chapter: 'Chapter',
+  scene: 'Scene',
+  note: 'Binder note',
+  codex: 'Codex entry',
+  label: 'Label',
+} as const;
+export type PromptContextType = keyof typeof PROMPT_CONTEXT_TYPES;
+export const DEFAULT_CONTEXT_TYPES: PromptContextType[] = ['act', 'chapter', 'scene', 'note', 'codex'];
+export type PromptSource = (
+  { noteId: string; scope?: 'branch' } | { scope: 'manuscript' } | { scope: 'label'; label: string }
+) & { field: PromptSourceField };
+export type PromptContextSettings = {
+  allowed?: PromptContextType[];
+  multiple?: false;
+  buttonLabel?: string;
+  includeNotes?: false;
+  deduplicate?: true;
+  customText?: false;
+  introduction?: string;
+};
 export type PromptOption = { id: string; label: string; text: string; wordMultiplier?: 0 | 2 | 3 };
 export type PromptChoices = {
   options: PromptOption[];
@@ -45,9 +68,11 @@ export type PromptChoices = {
   combineWithText: boolean;
 };
 type PromptBlockFields = { id: string; label: string; text: string; message?: PromptRole; showLabel?: false; componentId?: string | null };
-type InputFields = { description?: string; required?: boolean; sourceText?: true };
+type InputFields = { description?: string; required?: boolean; sourceText?: true; hideInput?: true };
 export type PromptTextBlock = PromptBlockFields & InputFields & { kind: 'input'; choices?: PromptChoices };
-type PromptContextBlock = PromptBlockFields & InputFields & { kind: 'context'; sources: PromptSource[] };
+export type PromptContextBlock = PromptBlockFields & InputFields & {
+  kind: 'context'; sources: PromptSource[]; context?: PromptContextSettings;
+};
 export type PromptBlock = PromptBlockFields & (
   { kind: Exclude<PromptBlockKind, 'input' | 'context'> } | PromptTextBlock | PromptContextBlock
 );
@@ -63,6 +88,19 @@ export function isPromptComponentLink(block: PromptBlock): block is PromptBlock 
 
 export function makePromptComponentLink(source: NoteNode, message: PromptRole): PromptBlock {
   return { id: uid(), kind: 'text', label: source.title.slice(0, MAX_PROMPT_LABEL), text: '', componentId: source.id, message };
+}
+
+export const promptComponentReference = (id: string) => '[[component:' + id + ']]';
+export const readPromptComponentReference = (text: string) => text.trim().match(/^\[\[component:([A-Za-z0-9_-]{1,128})\]\]$/)?.[1];
+
+export function promptSourceKey(source: PromptSource): string {
+  if (source.scope === 'manuscript') return 'scope/manuscript';
+  if (source.scope === 'label') return 'scope/label/' + source.label;
+  return 'note/' + source.noteId;
+}
+
+export function promptContextSelection(block: PromptContextBlock, sources = block.sources): PromptSource[] {
+  return block.context?.multiple === false ? sources.slice(0, 1) : sources;
 }
 
 export function makePromptOption(label = '', text = ''): PromptOption {
@@ -83,6 +121,16 @@ export function makePromptBlock(kind: keyof typeof PROMPT_BLOCK_MENU): PromptBlo
   }
   if (kind === 'source-passage') {
     return { id: uid(), kind: 'context', label: 'Source passage', text: '', sources: [], sourceText: true };
+  }
+  if (kind === 'additional-context') {
+    return {
+      id: uid(), kind: 'context', label: 'Additional Context', text: '', sources: [],
+      description: 'Add chapters, scenes or story references for this prompt.',
+      context: {
+        allowed: ['manuscript', ...DEFAULT_CONTEXT_TYPES], buttonLabel: 'Context', deduplicate: true, customText: false,
+        introduction: 'Use the project references below as context for this response.',
+      },
+    };
   }
   if (kind === 'preset-instructions' || kind === 'preset-length') {
     const length = kind === 'preset-length';
@@ -147,6 +195,19 @@ function validPromptChoices(value: unknown): boolean {
     value.defaults.every(id => typeof id === 'string' && ids.has(id));
 }
 
+function validContextSettings(value: unknown): boolean {
+  return isRecord(value)
+    && (value.allowed === undefined || Array.isArray(value.allowed)
+      && new Set(value.allowed).size === value.allowed.length
+      && value.allowed.every(kind => typeof kind === 'string' && Object.hasOwn(PROMPT_CONTEXT_TYPES, kind)))
+    && (value.multiple === undefined || value.multiple === false)
+    && (value.buttonLabel === undefined || limitedText(value.buttonLabel, MAX_PROMPT_LABEL))
+    && (value.includeNotes === undefined || value.includeNotes === false)
+    && (value.deduplicate === undefined || value.deduplicate === true)
+    && (value.customText === undefined || value.customText === false)
+    && (value.introduction === undefined || limitedText(value.introduction, MAX_PROMPT_DESCRIPTION));
+}
+
 export function validPromptBlocks(value: unknown): boolean {
   if (value === undefined) return true;
   if (!Array.isArray(value) || value.length > MAX_PROMPT_BLOCKS) return false;
@@ -161,14 +222,21 @@ export function validPromptBlocks(value: unknown): boolean {
       || (block.sourceText !== undefined && (block.sourceText !== true || (block.kind !== 'input' && block.kind !== 'context')))
       || (block.description !== undefined && !limitedText(block.description, MAX_PROMPT_DESCRIPTION))
       || (block.required !== undefined && typeof block.required !== 'boolean')
+      || (block.hideInput !== undefined && (block.hideInput !== true || (block.kind !== 'input' && block.kind !== 'context')))
+      || (block.context !== undefined && (block.kind !== 'context' || !validContextSettings(block.context)))
       || (block.choices !== undefined && (block.kind !== 'input' || !validPromptChoices(block.choices)))) return false;
     ids.add(block.id);
     if (block.kind !== 'context') return block.sources === undefined;
     const noteIds = new Set<string>();
     return Array.isArray(block.sources) && block.sources.length <= MAX_PROMPT_SOURCES && block.sources.every(source => {
-      if (!isRecord(source) || typeof source.noteId !== 'string' || !source.noteId || noteIds.has(source.noteId)
-        || typeof source.field !== 'string' || !Object.hasOwn(PROMPT_SOURCE_FIELDS, source.field)) return false;
-      noteIds.add(source.noteId);
+      if (!isRecord(source) || typeof source.field !== 'string' || !Object.hasOwn(PROMPT_SOURCE_FIELDS, source.field)) return false;
+      if (source.scope === 'label') {
+        if (!limitedText(source.label, MAX_PROMPT_LABEL) || !source.label.trim()) return false;
+      } else if (source.scope !== 'manuscript' && ((source.scope !== undefined && source.scope !== 'branch') ||
+        typeof source.noteId !== 'string' || !source.noteId)) return false;
+      const key = promptSourceKey(source as PromptSource);
+      if (noteIds.has(key)) return false;
+      noteIds.add(key);
       return true;
     });
   });
@@ -218,7 +286,7 @@ export function promptContextNotes(novel: Novel): Map<string, ContextNote> {
     for (const node of nodes) {
       if (node.hidden) continue;
       const path = parent + ' / ' + node.title;
-      if (node.kind !== 'folder' || node.content || node.synopsis || node.notes) notes.set(node.id, { node, path, section });
+      notes.set(node.id, { node, path, section });
       visit(node.children, path, section);
     }
   };
@@ -226,6 +294,37 @@ export function promptContextNotes(novel: Novel): Map<string, ContextNote> {
     visit(novel.sections[section] ?? [], TABS.find(tab => tab.key === section)!.label, section);
   }
   return notes;
+}
+
+export function promptContextType(note: ContextNote): PromptContextType | undefined {
+  if (note.section === 'codex') return 'codex';
+  if (note.section !== 'binder') return undefined;
+  const { kind } = note.node;
+  return kind === 'act' || kind === 'chapter' || kind === 'scene' ? kind : 'note';
+}
+
+export function promptSourceName(source: PromptSource, notes: ReadonlyMap<string, ContextNote>): string | undefined {
+  if (source.scope === 'manuscript') return 'Binder / Full manuscript';
+  if (source.scope === 'label') return 'Label / ' + source.label;
+  return notes.get(source.noteId)?.path;
+}
+
+function promptSourceNotes(source: PromptSource, notes: ReadonlyMap<string, ContextNote>): ContextNote[] {
+  if (source.scope === 'manuscript') return [...notes.values()].filter(note => note.section === 'binder');
+  if (source.scope === 'label') return [...notes.values()].filter(note =>
+    (note.section === 'binder' || note.section === 'codex') && note.node.label === source.label);
+  const root = notes.get(source.noteId);
+  if (!root) return [];
+  if (source.scope !== 'branch' || root.section !== 'binder') return [root];
+  const branch: ContextNote[] = [];
+  const visit = (node: NoteNode) => {
+    const note = notes.get(node.id);
+    if (!note) return;
+    branch.push(note);
+    node.children.forEach(visit);
+  };
+  visit(root.node);
+  return branch;
 }
 
 // Imported rich text is parsed in an inert template and rendered as text only.
@@ -308,9 +407,23 @@ export function composePrompt(
 
   const sourceText = new Map<string, string>();
   const noteTexts = new Map<string, string>();
-  const drafts = entries.map(({ id, block, role, inputKey }) => {
-    const input = isPromptInput(block) ? inputs.get(inputKey) : undefined;
-    const text = (input?.text ?? block.text).trim();
+  const supplied = { system: new Set<string>(), user: new Set<string>() };
+  const withInputs = entries.map(entry => {
+    const { block, inputKey, role } = entry;
+    const input = isPromptInput(block) && !block.hideInput ? inputs.get(inputKey) : undefined;
+    const references = block.kind === 'context' ? promptContextSelection(block, input?.sources).flatMap(source =>
+      promptSourceNotes(source, notes).flatMap(note => {
+        const key = JSON.stringify([note.node.id, source.field]);
+        if (!noteTexts.has(key)) noteTexts.set(key, promptSourceText(note.node[source.field] ?? ''));
+        const body = noteTexts.get(key)!;
+        if (!body) return [];
+        if (!block.context?.deduplicate && block.context?.includeNotes !== false) supplied[role].add(note.node.id);
+        return [{ key, note, field: source.field, body }];
+      })) : [];
+    return { ...entry, input, references };
+  });
+  const drafts = withInputs.map(({ id, block, role, inputKey, input, references }) => {
+    const text = block.kind === 'context' && block.context?.customText === false ? '' : (input?.text ?? block.text).trim();
     const counted = isPromptInput(block) && block.sourceText;
     if (counted && text) sourceText.set('input/' + inputKey, text);
     const content: string[] = [];
@@ -320,33 +433,33 @@ export function composePrompt(
         if (counted) groups.set('source_passage', [promptXmlBlock('text', escapePromptXml(text))]);
         else groups.set('additional_context', [escapePromptXml(text)]);
       }
-      for (const source of input?.sources ?? block.sources) {
-        const note = notes.get(source.noteId);
-        if (!note) continue;
-        const key = JSON.stringify([source.noteId, source.field]);
-        if (!noteTexts.has(key)) noteTexts.set(key, promptSourceText(note.node[source.field] ?? ''));
-        const body = noteTexts.get(key)!;
-        if (!body) continue;
-        const passage = counted && source.field === 'content' && note.section === 'binder';
+      const added = new Set<string>();
+      for (const { key, note, field, body } of block.context?.includeNotes === false ? [] : references) {
+        if (added.has(key) || (block.context?.deduplicate && supplied[role].has(note.node.id))) continue;
+        added.add(key);
+        if (block.context?.deduplicate) supplied[role].add(note.node.id);
+        const passage = counted && field === 'content' && note.section === 'binder';
         if (passage) sourceText.set(key, body);
         const codex = note.section === 'codex';
         const group = passage ? 'source_passage' : codex ? 'codex' : note.section === 'binder' ? 'binder' : 'project_notes';
         const kind = note.node.kind;
         const tag = codex ? 'entry' : kind === 'chapter' || kind === 'scene' ? kind : 'note';
-        const attributes = { [codex ? 'name' : 'title']: note.node.title, path: note.path, field: contextFields[source.field] };
+        const attributes = { [codex ? 'name' : 'title']: note.node.title, path: note.path, field: contextFields[field] };
         const items = groups.get(group) ?? [];
         items.push(promptXmlBlock(tag, escapePromptXml(body), attributes));
         groups.set(group, items);
       }
       for (const [tag, items] of groups) content.push(promptXmlBlock(tag, items.join('\n\n')));
+      const introduction = block.context?.introduction?.trim();
+      if (content.length && introduction) content.unshift(introduction);
     } else content.push(text);
     const selected = block.kind === 'input' && block.choices
       ? selectedPromptChoices(block.choices, text, input?.choiceIds) : [];
-    return { id, block, role, inputKey, content, selected };
+    return { id, block, role, inputKey, content, selected, satisfied: !!(text || references.length) };
   });
   const sourceWords = [...sourceText.values()].reduce((count, text) => count + text.split(/\s+/).length, 0);
   const missing: { id: string; label: string }[] = [];
-  const parts = drafts.flatMap(({ id, block, role, inputKey, content, selected }) => {
+  const parts = drafts.flatMap(({ id, block, role, inputKey, content, selected, satisfied }) => {
     const choices = selected.map(option => {
       const words = sourceWords * promptWordMultiplier(option);
       const text = option.text.trim() || option.label.trim();
@@ -354,7 +467,7 @@ export function composePrompt(
     });
     const text = [...choices, ...content].filter(Boolean).join('\n\n');
     if (!text) {
-      if (isPromptInput(block) && block.required && !missing.some(item => item.id === inputKey)) {
+      if (!satisfied && isPromptInput(block) && block.required && !missing.some(item => item.id === inputKey)) {
         missing.push({ id: inputKey, label: promptBlockLabel(block) });
       }
       return [];

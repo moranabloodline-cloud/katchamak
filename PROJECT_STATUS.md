@@ -1,3 +1,5 @@
+> **2026-11-29 — Additional Context.** Komponenta ima više izvora iz Bindera i Codexa, podrazumevani kontekst, uslovni uvod i izostavljanje beležaka već uključenih u istu poruku. Clone component, Copy include reference i Usages koriste sačuvane veze u projektu.
+>
 > **2026-11-29 — Binder i Codex kontekst za Prompts.** Tools koristi isti birač kao Codex u Details, sa odvojenim prikazom Bindera i Codexa. Izabrani odlomci i beleške imaju strukturisane oznake u pregledu i kopiranoj poruci.
 >
 > **2026-11-29 — Sačuvane komponente u Prompts.** Instructions uređuje poruke i ubacuje komponente iz projekta. Advanced prikazuje sopstvene i nasleđene unose, povezane komponente i pregled uživo. Preview koristi izabrane vrednosti pri sklapanju poruka za kopiranje.
@@ -867,6 +869,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-29 — Podešavanja komponente Additional Context.** Advanced podešava obaveznost, prikaz, više izbora, dozvoljene tipove, vidljivi naziv dugmeta i podrazumevane izvore. Binder bira pojedinačne beleške, grane i ceo rukopis. Codex koristi postojeće grupe. Uvod se sklapa samo kad ima dodatnog sadržaja. Komponenta ima zaseban prikaz Usages, klon i referencu koja se lepljenjem u Instructions umeće na poziciju kursora.
 
 - **2026-11-29 — Birač i format konteksta.** Plus u Tools dodaje stavku u izabrani unos, uključujući nasleđene unose u Preview. Birač grupiše beleške iz Bindera i Codexa, prikazuje njihove ikonice i boje i pretražuje putanje i aliase. Advanced čuva podrazumevane izbore. Preview sklapa i kopira iste označene blokove izvornog teksta, Binder referenci i Codex zapisa. Stariji sačuvani izvori otvaraju se iz postojećih referenci.
 
