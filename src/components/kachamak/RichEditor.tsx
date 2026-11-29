@@ -116,7 +116,7 @@ export function RichEditor({
       pasteTask.current?.abort();
       el.innerHTML = DOMPurify.sanitize(html || "", {FORBID_TAGS:["style","script","iframe","object","embed"],FORBID_ATTR:["srcdoc"],ADD_ATTR:["referrerpolicy"]});
       const repaired=repairListWrappers(el);
-      const paragraphs=wrapRootParagraphs(el);
+      const paragraphs=wrapRootParagraphs(el, {preserveStandaloneBreaks: true});
       const repairedHtml=repaired||paragraphs ? storedEditorHtml(el.innerHTML) : undefined;
       formatEditorMedia(el);
       formatPastedReports(el);

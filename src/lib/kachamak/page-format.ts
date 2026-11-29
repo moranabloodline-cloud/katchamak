@@ -34,17 +34,17 @@ export function validTabPageSettings(value:unknown):value is TabPageSettings {
       Object.keys(page).every(k=>Object.hasOwn(DEFAULT_PAGE_FORMAT,k)) && validPageFormat({...DEFAULT_PAGE_FORMAT,...page})));
 }
 
-// A tab overrides only the individual properties the writer has chosen there.
+// Tab settings provide defaults for properties the note has not saved.
 export function noteAppearance(defaults:Pick<EditorAppearance,'spacing'|'page'>,tab?:TabPageSettings,node?:NoteNode|null) {
   const local=node?.pageSettings;
-  const explicitSpacing=tab?.spacing??local?.spacing;
+  const explicitSpacing=local?.spacing??tab?.spacing;
   return {
-    font:tab?.font??local?.font??'Tahoma',
+    font:local?.font??tab?.font??'Tahoma',
     // Earlier versions automatically stamped new notes with 8px.
-    size:tab?.size??(node?.bodyFontSize===8?undefined:node?.bodyFontSize)??NOTE_BODY_SIZE,
+    size:(node?.bodyFontSize===8&&!local?.page?undefined:node?.bodyFontSize)??tab?.size??NOTE_BODY_SIZE,
     spacing:explicitSpacing??defaults.spacing,
     explicitSpacing,
-    page:{...(local?.page??defaults.page),...tab?.page}
+    page:{...defaults.page,...tab?.page,...local?.page}
   };
 }
 export function noteTypography(font:string,size:number,spacing:string):CSSProperties {

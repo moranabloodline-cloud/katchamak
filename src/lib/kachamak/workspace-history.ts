@@ -138,6 +138,7 @@ export function withEditSource<T>(edit:EditSource,run:()=>T){
 const resetListeners=new Set<()=>void>();
 export const onHistoryReset=(listener:()=>void)=>{resetListeners.add(listener);return ()=>{resetListeners.delete(listener);};};
 let normalizing=0;
+export function isNormalizingEditorContent(){return normalizing>0;}
 export function normalizeEditorContent(run:()=>void){normalizing++;try{run();}finally{normalizing--;}}
 function active(s:Workspace){return s.novels.find(n=>n.id===s.activeNovelId);}
 export function historyStoreChanged(next:Workspace){

@@ -1,6 +1,6 @@
 /** Chromium starts an empty contentEditable with bare inline text, then creates
  * blocks on Enter. Give that first line the same paragraph rules as later ones. */
-export function wrapRootParagraphs(editor:HTMLElement):boolean {
+export function wrapRootParagraphs(editor:HTMLElement, {preserveStandaloneBreaks = false} = {}):boolean {
   const children=Array.from(editor.childNodes);
   const inline=(node:Node)=>node.nodeType===3||node.nodeType===1&&!/^(ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|DIV|DL|FIELDSET|FIGURE|FOOTER|FORM|H[1-6]|HEADER|HR|LI|MAIN|NAV|OL|P|PRE|SECTION|TABLE|UL)$/.test((node as Element).tagName);
   const selection=editor.ownerDocument.getSelection();
@@ -10,6 +10,7 @@ export function wrapRootParagraphs(editor:HTMLElement):boolean {
   for(let index=0;index<children.length;){
     if(!inline(children[index])){index++;continue;}
     const run:Node[]=[];while(index<children.length&&inline(children[index]))run.push(children[index++]);
+    if(preserveStandaloneBreaks&&run.every(node=>node.nodeType===3?!node.textContent?.trim():(node as Element).tagName==='BR'))continue;
     // Whitespace separating existing blocks is not a new paragraph.
     if(!run.some(node=>node.nodeType===1||!!node.textContent?.trim())&&children.some(node=>!inline(node)))continue;
     const paragraph=editor.ownerDocument.createElement('p');editor.insertBefore(paragraph,run[0]);

@@ -51,5 +51,14 @@ for(const section of SECTION_KEYS){
  await React.act(async()=>root.render(React.createElement(RichEditor,{key:section+'-legacy',html:changed,onChange:repaired})));
  assert.equal(repairs,1,'Receiving the normalized saved content does not trigger another save');
 }
+const savedSpacing='<p style="margin-block-end:0">First</p><br><p>Second</p><ul><li>Third</li><li>Fourth</li></ul>';
+let spacingWrites=0;
+for(const key of ['open','reopen']){
+ await React.act(async()=>root.render(React.createElement(RichEditor,{key,html:savedSpacing,onChange:()=>spacingWrites++})));
+ const body=box.querySelector('[contenteditable]');
+ assert.deepEqual(Array.from(body.children,e=>e.tagName),['P','BR','P','UL']);
+ assert.equal(parseFloat(body.firstElementChild.style.marginBlockEnd),0);
+}
+assert.equal(spacingWrites,0,'Opening a saved break does not add a paragraph or rewrite the note');
 await React.act(async()=>root.unmount());
 console.log('RichEditor passed: safe HTML, internal navigation, paste, typed list dividers, Enter fallback and Undo in every note tab.');

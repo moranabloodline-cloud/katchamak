@@ -606,7 +606,7 @@ html[data-theme="light"] .kachamak-editor { --editor-web-link: #1d4ed8; }
 .kachamak-editor span[data-editor-spacing-flow] { display: block; line-height: 1 !important; }
 .kachamak-editor span[data-editor-spacing-run=""] { line-height: var(--editor-natural-leading, var(--page-leading, 1.5)) !important; }
 [data-document-page] .kachamak-editor :is(p,div) { text-indent: var(--page-indent,0em); }
-[data-document-page][data-page-spacing="custom"] .kachamak-editor :is(p,div):not(li *, :has(> p, > div, > ul, > ol)) { margin-block: 0 var(--page-gap,0em) !important; }
+[data-document-page][data-page-spacing="custom"] .kachamak-editor :is(p,div):not(li *, :has(> p, > div, > ul, > ol)) { margin-block: 0 var(--page-gap,0em); }
 [data-document-page] .kachamak-editor li, [data-document-page] .kachamak-editor li :is(p,div) { margin-block: 0 !important; text-indent: 0; }
 [data-document-page][data-page-chicago="true"] .kachamak-editor > :is(p,div):first-child,
 [data-document-page][data-page-chicago="true"] .kachamak-editor > :is(h1,h2,h3,h4,h5,h6,hr,blockquote,ul,ol) + :is(p,div) { text-indent: 0; }

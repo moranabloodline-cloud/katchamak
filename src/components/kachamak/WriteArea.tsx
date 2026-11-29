@@ -30,6 +30,7 @@ import {editorForRange,selectionBlock,applyBlockStyle,applyEditorIndent,applyEdi
 import {useWorkspaceHistory} from './useWorkspaceHistory';
 import {activeWritingEditor} from './WorkspaceNavigation';
 import {PageSurface,useNoteAppearance} from './PageSurface';
+import {isNormalizingEditorContent} from '@/lib/kachamak/workspace-history';
 import {applyEditorQuote,clearEditorFormatting} from '@/lib/kachamak/editor-formatting';
 import {PAGE_FONTS,NOTE_FONT_SIZES} from '@/lib/kachamak/page-format';
 import {PresetColourPicker} from "./PresetColourPicker";
@@ -367,7 +368,20 @@ export function EditorPage({ node, section, continuous=false }: { node: NoteNode
               colorizeAnnotations={appearance.page.colorizeAnnotations}
               noteId={node.id}
               html={node.content}
-              onChange={(html, images) => updateNode(section, node.id, { content: html },images)}
+              onChange={(html, images) => {
+                const keepAppearance = html !== node.content && !node.pageSettings?.page && !isNormalizingEditorContent();
+                updateNode(section, node.id, {
+                  content: html,
+                  ...(keepAppearance && {
+                    pageSettings: {
+                      font: appearance.font,
+                      ...(appearance.explicitSpacing && {spacing: appearance.explicitSpacing}),
+                      page: appearance.page,
+                    },
+                    bodyFontSize: appearance.size,
+                  }),
+                }, images);
+              }}
               placeholder="Write here..."
               className={continuous ? "min-h-12 text-foreground" : "min-h-[50vh] text-foreground"}
             />

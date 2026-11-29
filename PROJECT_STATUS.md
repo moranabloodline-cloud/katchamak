@@ -1,3 +1,5 @@
+> **2026-11-29 — Format sačuvane strane.** Editor uz izmenu sadržaja pamti izgled strane. Pri ponovnom otvaranju poštuje sačuvana podešavanja i razmake, a samostalne prelome ne pretvara u pasuse.
+>
 > **2026-11-29 — Cloud preuzimanje posle Lifetime refunda.** My Account prikazuje poslednju sinhronizovanu reviziju svakog dostupnog Cloud projekta i preuzima je kao TAR arhivu sa rukopisom i prilozima. Nalog bez aktivne licence ide na demo, a Cloud upis ostaje zaključan.
 >
 > **2026-11-29 — Nastavak Cloud sinhronizacije posle obnove.** Kada aplikacija potvrdi da je Cloud ponovo aktivan, pozadinska sinhronizacija nastavlja red za projekte pauzirane zbog isteka. Red zadržava lokalne izmene i priloge. Sukobi revizija i drugi trajni razlozi za pauzu i dalje traže odgovarajuću radnju.
