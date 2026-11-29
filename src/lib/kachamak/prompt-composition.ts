@@ -469,6 +469,8 @@ export function composePrompt(
   });
   const drafts = withInputs.map(({ id, block, role, inputKey, input, references, glossary }) => {
     const text = block.kind === 'context' && block.context?.customText === false ? '' : (input?.text ?? block.text).trim();
+    const rawText = block.kind === 'text' && block.showLabel === false;
+    const personas = rawText ? text.match(/^\{personas\}(?:[ \t]*\r?\n([\s\S]*))?$/) : null;
     const counted = isPromptInput(block) && block.sourceText;
     if (counted && text) sourceText.set('input/' + inputKey, text);
     const content: string[] = [];
@@ -498,18 +500,27 @@ export function composePrompt(
       for (const [tag, items] of groups) content.push(promptXmlBlock(tag, items.join('\n\n')));
       const introduction = block.context?.introduction?.trim();
       if (content.length && introduction) content.unshift(introduction);
+    } else if (personas) {
+      const profile = personas[1]?.trim();
+      if (profile) content.push(
+        'Use these author preferences when preparing your response.',
+        promptXmlBlock('personas', escapePromptXml(profile)),
+      );
     } else {
-      content.push(block.kind === 'text' && block.showLabel === false
+      content.push(rawText
         ? text.replaceAll('{novel.language}', () => promptLanguageLabel(projectLanguage))
         : text);
     }
     const selected = block.kind === 'input' && block.choices
       ? selectedPromptChoices(block.choices, text, input?.choiceIds) : [];
-    return { id, block, role, inputKey, content, selected, satisfied: !!(text || references.length) };
+    return {
+      id, block, role, inputKey, content, selected, satisfied: !!(text || references.length),
+      structured: block.kind === 'context' || !!personas,
+    };
   });
   const sourceWords = [...sourceText.values()].reduce((count, text) => count + text.split(/\s+/).length, 0);
   const missing: { id: string; label: string }[] = [];
-  const parts = drafts.flatMap(({ id, block, role, inputKey, content, selected, satisfied }) => {
+  const parts = drafts.flatMap(({ id, block, role, inputKey, content, selected, satisfied, structured }) => {
     const choices = selected.map(option => {
       const words = sourceWords * promptWordMultiplier(option);
       const text = option.text.trim() || option.label.trim();
@@ -528,7 +539,7 @@ export function composePrompt(
       return [{ id, label: '', text: message, role, structured: true }];
     }
     const label = block.showLabel === false ? '' : promptBlockLabel(block);
-    return [{ id, label, text, role, structured: block.kind === 'context' }];
+    return [{ id, label, text, role, structured }];
   });
   return { parts, missing, inputDefinitions: [...definitions.values()], included: [...included.values()], issues: [...issues], sourceWords };
 }

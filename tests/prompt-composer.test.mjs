@@ -451,6 +451,29 @@ const selectedGlossary = composePrompt([codexLink, manualCodex], glossaryNotes, 
 assert.equal(selectedGlossary.parts.length, 1, 'A selected Codex field takes precedence in the same message');
 assert.match(selectedGlossary.parts[0].text, /Lantern &amp; tide/);
 
+const personasId = await treeMenu('New prompt component');
+await act(async () => actions.updateNode('prompts', personasId, { title: 'Personas' }));
+await change(field('Component text'), '{personas}\n   ');
+await go('Advanced');
+assert.match(field('Component text preview').textContent, /No content in this message/);
+assert.ok(!field('Prompt inputs'));
+assert.match(field('Included Components').textContent, /No components included yet/);
+assert.equal(button('Copy Component text').disabled, true);
+await go('Instructions');
+const persona = 'Prefer direct prose & keep <beats> visible.\nPreserve paragraphs.';
+await change(field('Component text'), '{personas}\n\n' + persona);
+await go('Preview');
+const personaPreview = field('Component text preview').querySelector('pre').textContent;
+assert.equal(personaPreview, 'Use these author preferences when preparing your response.\n\n<personas>\nPrefer direct prose &amp; keep &lt;beats&gt; visible.\nPreserve paragraphs.\n</personas>');
+await click(button('Copy Component text'));
+assert.equal(copied, personaPreview);
+const personasComponent = findNode(current().sections.prompts, personasId);
+const linkedPersonas = composePrompt([makePromptComponentLink(personasComponent, 'system')], glossaryNotes, new Map(), {
+  components: promptLibrary(current()).components,
+});
+assert.deepEqual(linkedPersonas.inputDefinitions, []);
+assert.deepEqual(linkedPersonas.parts.map(part => [part.role, part.text]), [['system', personaPreview]]);
+
 await selectNote(id);
 
 dom.history.pushState({}, '', '/demo');
