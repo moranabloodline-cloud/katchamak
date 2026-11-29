@@ -1,6 +1,5 @@
 "use client";
 
-import {TimelineEventBacklinks} from './TimelineRelatedNotes';
 import { useEffect, useRef, useState } from "react";
 import {
   AlignCenter,
@@ -363,7 +362,6 @@ export function EditorPage({ node, section, continuous=false }: { node: NoteNode
               placeholder="Title"
             />
           </div>
-          {!continuous && (section==='binder' || section==='codex') && <TimelineEventBacklinks noteId={node.id}/>}
           <div>
             <RichEditor
               colorizeAnnotations={appearance.page.colorizeAnnotations}

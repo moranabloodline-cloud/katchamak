@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { ChevronLeft, ChevronRight, Info, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Info, PanelRight, X } from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {DocumentTarget} from './DocumentTarget';
 import { WorkspaceWordCount } from './WorkspaceWordCount';
@@ -407,6 +407,8 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
     setCompactFamily(true);
   };
   const selectedSection = hit?.section ?? section;
+  const noteInspector = selected && (selectedSection==='binder' || selectedSection==='codex') &&
+    (view==='write' || view==='split' || view==='continuous' || view==='corkboard' || view==='list');
   const promptBlocks = view==='write' ? selected?.promptBlocks : undefined;
   useEffect(()=>setPromptToolsActive(true),[activeNovelId,selectedNodeId,!!promptBlocks]);
   const homeSelection = useKachamak(s=>s.activeHomePageId);
@@ -550,6 +552,11 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
               </button>
             ))}
           </div>
+          {noteInspector && <button type="button" aria-label="Show note inspector" title="Show note inspector"
+            aria-expanded={rightPanelOpen && compactCanvas}
+            onClick={showWorkspaceInspector} className="shrink-0 rounded p-2 text-muted-foreground hover:bg-muted lg:hidden">
+            <PanelRight className="size-4" aria-hidden="true"/>
+          </button>}
         </div>
         </>}
       </main>
@@ -564,7 +571,7 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
             data-workspace-chrome
             ref={rightPanelRef}
             style={{width: `var(--inspector-drag-width, ${rightPanelWidth}px)`}}
-            className={(homePage || publish || workspaceInspector || promptBlocks) && compactCanvas || view==='family' && compactFamily && familySettings || view==='timeline' && compactTimeline ? "absolute right-0 top-10 bottom-0 z-30 flex max-w-[95vw] flex-col border-l border-border bg-background lg:static lg:z-auto lg:shrink-0" : "hidden min-w-0 shrink-0 flex-col bg-black/20 lg:flex"}
+            className={(homePage || publish || workspaceInspector || promptBlocks || noteInspector) && compactCanvas || view==='family' && compactFamily && familySettings || view==='timeline' && compactTimeline ? "absolute right-0 top-10 bottom-0 z-30 flex max-w-[95vw] flex-col border-l border-border bg-background lg:static lg:z-auto lg:shrink-0" : "hidden min-w-0 shrink-0 flex-col bg-black/20 lg:flex"}
           >
             <CtrlZoom panel="right" targetRef={rightPanelRef} />
             {novel && <div className="min-h-0 flex-1">
@@ -573,7 +580,7 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
                 novel={novel} node={selected} section={selectedSection} familySettings={familySettings}
                 emptyInfo={trash ? <TrashInfo/> : undefined}
                 onHide={()=>{
-                  if((homePage || publish || workspaceInspector || promptBlocks) && !window.matchMedia('(min-width:64rem)').matches){setCompactCanvas(false);return;}
+                  if((homePage || publish || workspaceInspector || promptBlocks || noteInspector) && !window.matchMedia('(min-width:64rem)').matches){setCompactCanvas(false);return;}
                   if(view==='timeline'&&!window.matchMedia('(min-width:64rem)').matches){setCompactTimeline(false);return;}
                   setCompactFamily(false);
                   if(!compactFamily || window.matchMedia('(min-width:64rem)').matches)toggleRightPanel();

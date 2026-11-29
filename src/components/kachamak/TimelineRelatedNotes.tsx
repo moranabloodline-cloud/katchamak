@@ -2,9 +2,8 @@
 
 import {BookOpen, CalendarDays, Users} from 'lucide-react';
 import {useMemo} from 'react';
-import type {NoteNode, SectionKey} from '@/lib/kachamak/types';
+import type {NoteNode, Novel, SectionKey} from '@/lib/kachamak/types';
 import {openProjectNote} from '@/lib/kachamak/note-navigation';
-import {useKachamak} from '@/lib/kachamak/store';
 import {eventType} from '@/lib/kachamak/story-calendar';
 
 const linkClass = 'inline-flex max-w-full items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-left text-xs text-foreground/85 hover:border-amber-500/50 hover:text-amber-200';
@@ -27,8 +26,7 @@ export function TimelineRelatedNotes({notes}:{notes:{node:NoteNode;section:Secti
   </ul>;
 }
 
-export function TimelineEventBacklinks({noteId}:{noteId:string}) {
-  const roots = useKachamak(state=>state.novels.find(book=>book.id===state.activeNovelId)?.sections.timeline);
+export function TimelineEventBacklinks({novel,noteId}:{novel:Novel;noteId:string}) {
   const events = useMemo(()=>{
     const matches: {id:string; title:string; start:number}[] = [];
     function visit(nodes: NoteNode[]) {
@@ -40,12 +38,12 @@ export function TimelineEventBacklinks({noteId}:{noteId:string}) {
         visit(node.children);
       }
     }
-    if (roots) visit(roots);
+    visit(novel.sections.timeline ?? []);
     return matches.sort((a,b)=>a.start-b.start);
-  },[roots,noteId]);
+  },[novel,noteId]);
 
   if (!events.length) return null;
-  return <section data-workspace-chrome aria-label="Related Timeline events" className="mb-5 grid gap-2 rounded-lg border border-border bg-background/60 p-3 font-sans">
+  return <section aria-label="Related Timeline events" className="grid shrink-0 gap-2 rounded-lg border border-border bg-background/60 p-3">
     <h2 className="text-xs font-semibold text-muted-foreground">Related Timeline events</h2>
     <ul className="flex flex-wrap gap-1.5">
       {events.map(node=><li key={node.id} className="min-w-0 max-w-full">

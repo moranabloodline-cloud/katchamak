@@ -11,11 +11,17 @@ const {baseStyle,trims,validBookStyle}=await import('../src/lib/kachamak/book-st
 const {publication,htmlEdition,binderChapterChoices,prepareChapterSample,chapterSpecimen,projectOpeningSample,projectStyleProof}=await import('../src/lib/kachamak/publication.ts');
 const {epubEdition}=await import('../src/lib/kachamak/publish-export.ts');
 const {wordEdition}=await import('../src/lib/kachamak/publish-word.ts');
+const {manuscriptHtml,manuscriptMarkdown}=await import('../src/lib/kachamak/manuscript-export.ts');
 const {validCloudLibrary}=await import('../src/lib/kachamak/cloud-write-validation.mjs');
 const state=()=>useKachamak.getState(), book=()=>state().novels[0];
 state().createNovel('River & Reed','Ana Petrović');
 const ch=state().addNode('binder',null,'chapter','Crossing');
 state().updateNode('binder',ch,{content:'<p>First <strong>four</strong> words stay here &amp; travel.</p><hr><p>Last line.</p><ul><li>Harbour</li></ul><script>bad()</script>'});
+const timelineEvent=state().addNode('timeline',null,'doc','Inspector-only crossing');
+state().updateNode('timeline',timelineEvent,{
+  event:{type:'event',start:0,precision:'day'},links:[ch],content:'<p>Timeline-only description.</p>',
+});
+const inspectorText=/Related Timeline events|Inspector-only crossing|Timeline-only description/;
 // Preview selection follows the visible Binder even when an edition excludes or reorders a chapter.
 {
   const first=book().sections.binder[0];
@@ -80,10 +86,15 @@ const model=publication(book(),style);
 assert.deepEqual(model.sections.map(s=>s.title),['Title page','Dedication','Contents','Crossing','Colophon']);
 const html=htmlEdition(model,style);
 assert(html.includes('Last line.'));assert(!html.includes('bad()'));assert(html.includes('148mm 210mm'));assert(html.includes('role="separator"'));
+assert.doesNotMatch(html,inspectorText,'The publishing model contains only manuscript content and edition matter');
+for(const manuscript of [manuscriptHtml(book()),manuscriptMarkdown(book())]){
+  assert.match(manuscript,/Last line\./);assert.doesNotMatch(manuscript,inspectorText);
+}
 const epub=unzipSync(new Uint8Array(await epubEdition(model,style).arrayBuffer()));
 assert.equal(Object.keys(epub)[0],'mimetype');assert.equal(strFromU8(epub.mimetype),'application/epub+zip');
 const xml=(str)=>{const doc=new dom.DOMParser().parseFromString(str,'application/xml');assert.equal(doc.getElementsByTagName('parsererror').length,0);return doc;};
 for(const [file,bytes] of Object.entries(epub))if(/\.(xml|opf|xhtml)$/.test(file))xml(strFromU8(bytes));
+assert.doesNotMatch(strFromU8(epub['Book/section-4.xhtml']),inspectorText);
 assert.equal(xml(strFromU8(epub['Book/package.opf'])).getElementsByTagName('itemref').length,5);
 assert.match(strFromU8(epub['Book/section-3.xhtml']),/href="section-4.xhtml#entry-0"/);
 const epubPackage = xml(strFromU8(epub['Book/package.opf']));
@@ -96,6 +107,7 @@ assert.deepEqual(Array.from(landmarks.getElementsByTagName('a'), link => [
 ]), [['toc','section-3.xhtml'],['bodymatter','section-4.xhtml']]);
 const word=unzipSync(new Uint8Array(await (await wordEdition(model,style)).arrayBuffer()));
 const w=xml(strFromU8(word['word/document.xml']));assert(w.documentElement.textContent.includes('Last line.'));
+assert.doesNotMatch(w.documentElement.textContent,inspectorText);
 assert.equal(w.getElementsByTagName('w:pgSz')[0].getAttribute('w:w'),String(Math.round(148*1440/25.4)));
 assert.equal(publication(book(),style,'Title page').sections[0].id,'matter-title-page');
 assert.equal(w.getElementsByTagName('w:sectPr')[0].getElementsByTagName('w:titlePg').length,1);

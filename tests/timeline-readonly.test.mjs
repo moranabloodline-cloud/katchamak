@@ -240,8 +240,8 @@ assert.deepEqual(viewTabs().map(el=>el.textContent),['Cards']);
 assert.ok(box.textContent.includes(land.title)&&!box.textContent.includes(sea.title));
 assert.equal(activePrefs().pinnedRootId,nested.id,'A legacy pin is ignored without rewriting the project');
 assert.equal(JSON.stringify(branchBook.sections),initialBranches);assert.equal(JSON.stringify(otherBook.sections),untouchedOther);
-// Demo links derive from the published event without changes to the book.
-const {TimelineEventBacklinks}=await import('../src/components/kachamak/TimelineRelatedNotes.tsx');
+// Both editor layouts and the demo use the same Details inspector for backlinks.
+const {NotesSection}=await import('../src/components/kachamak/NotesSection.tsx');
 const {openDemoWorkspace}=await import('../src/lib/kachamak/demo-workspace.ts');
 const {returnToPreviousNote}=await import('../src/lib/kachamak/note-navigation.ts');
 const linkBook=newNovel('Linked demo','');
@@ -251,26 +251,54 @@ const hiddenTimeline={...note('Hidden timeline',tick(1900),tick(2000),[
   {...note('Hidden event',tick(1966)),links:['chapter']},
 ]),hidden:true};
 linkBook.sections.timeline=[note('Elsewhere',tick(1965),tick(1966)),note('Crossing',tick(1965),tick(1966),[linked]),hiddenTimeline];
-linkBook.sections.binder=[note('chapter')];
-linkBook.sections.codex=[note('character')];
+const proseNote=id=>({...note(id),event:undefined,content:'<p>Keep prose</p>',synopsis:'<p>Synopsis</p>'});
+linkBook.sections.binder=[proseNote('chapter')];
+linkBook.sections.codex=[proseNote('character')];
 linkBook.timeline={...linkBook.timeline,display:'chronicle',pinnedRootId:'Elsewhere'};
 const publishedContent=JSON.stringify(linkBook.sections);
+function LinkedNotesWorkspace() {
+  const tab=useKachamak(state=>state.activeTab);
+  return React.createElement(NotesSection,{section:tab});
+}
+const backlinksSelector='[aria-label="Related Timeline events"],[aria-label^="Open in Timeline:"]';
+const chooseInspector=async label=>{
+  const tab=[...box.querySelectorAll('aside [role="tab"]')].find(el=>el.textContent===label);
+  assert.ok(tab,label);
+  await React.act(async()=>{
+    tab.dispatchEvent(new dom.MouseEvent('mousedown',{bubbles:true,button:0}));
+    tab.click();
+  });
+};
+await React.act(async()=>{
+  useKachamak.setState({novels:[linkBook],activeNovelId:linkBook.id,activeTab:'binder',selectedNodeId:'chapter',paneAId:'chapter',paneBId:'character',activePane:'a',view:'write'});
+  useKachamak.getState().setRightPanelOpen(true);
+  root.render(React.createElement(LinkedNotesWorkspace));
+});
+for(const view of ['write','split','continuous','corkboard','list']){
+  await React.act(async()=>useKachamak.getState().setView(view));
+  assert.equal(box.querySelector('main').querySelector(backlinksSelector),null,view+' has no Timeline backlinks on the work surface');
+}
+await React.act(async()=>useKachamak.getState().setView('write'));
+await chooseInspector('Info');
+assert.equal(box.querySelector(backlinksSelector),null,'The Info panel does not display bookmarks to the Timeline');
+await click('Show note inspector');
+assert.ok(box.querySelector('aside.absolute'),'Opening the inspector reveals it on a narrow screen');
+await chooseInspector('Details');
+assert.equal(box.querySelectorAll('aside [aria-label^="Open in Timeline:"]').length,1);
+await click('Hide panel');
+assert.ok(!box.querySelector('aside.absolute'),'The narrow inspector can be closed again');
+assert.equal(JSON.stringify(linkBook.sections),publishedContent,'Opening the Details panel leaves the manuscript intact');
+
 dom.history.replaceState(null,'','/demo');
 await React.act(async()=>openDemoWorkspace(linkBook));
-function DemoLinks() {
-  const tab=useKachamak(state=>state.activeTab);
-  const selectedId=useKachamak(state=>state.selectedNodeId);
-  return tab==='timeline'
-    ? React.createElement(TimelineView,{section:'timeline',toolsHost})
-    : React.createElement(TimelineEventBacklinks,{noteId:selectedId});
-}
 for(const [tab,id] of [['binder','chapter'],['codex','character']]){
   await React.act(async()=>{
     const state=useKachamak.getState();
     state.setTab(tab);state.setView('write');state.select(id);
-    root.render(React.createElement(DemoLinks));
   });
-  assert.equal(box.querySelectorAll('[aria-label^="Open in Timeline:"]').length,1,'Only the visible linked event appears');
+  assert.equal(box.querySelector('main').querySelector(backlinksSelector),null);
+  await chooseInspector('Details');
+  assert.equal(box.querySelectorAll('aside [aria-label^="Open in Timeline:"]').length,1,'Only the visible linked event appears in Details');
   await click('Open in Timeline: Linked crossing');
   assert.equal(useKachamak.getState().view,'timeline');
   assert.equal(box.querySelector('[data-timeline-selection]').getAttribute('aria-label'),'Open event Linked crossing','A linked event opens despite a legacy pin');
@@ -284,4 +312,4 @@ for(const [tab,id] of [['binder','chapter'],['codex','character']]){
 assert.equal(useKachamak.getState().novels[0].timeline.pinnedRootId,'Elsewhere');
 assert.equal(JSON.stringify(useKachamak.getState().novels[0].sections),publishedContent);
 await React.act(async()=>root.unmount());dom.close();
-console.log('Timeline read-only passed: hierarchy, exact/clipped range geometry, boundary dates, containment validation, broad calendar precision, rounded scales, no drag mutations, viewport-only pan, rejected invalid form, calendar/view context, card details, legacy group visibility, stable dates, root selection, per-book button visibility, and range filtering.');
+console.log('Timeline read-only passed: hierarchy, dates and ranges, stable book preferences, and navigation through Details without Timeline backlinks in the editor.');

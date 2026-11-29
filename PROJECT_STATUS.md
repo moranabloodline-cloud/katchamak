@@ -1,3 +1,5 @@
+> **2026-11-29 — Timeline veze u Details.** Povezani događaji za poglavlja i likove prikazuju se u desnom panelu Details. Radna površina prikazuje rukopis. U demou i prikazu na užem ekranu veze se otvaraju iz inspektora.
+>
 > **2026-11-29 — System Message i izbori za prompt.** Prompts prikazuje System Message i User Message sa zasebnim kopiranjem. U Tools se podešavaju dugmad, podrazumevani izbori i obavezna polja. U Use su unosi i kontekst iznad pregleda poruka.
 >
 > **2026-11-29 — Sastavljanje promptova.** Desni klik u stablu Prompts otvara New prompt. Desni panel Tools uređuje blokove, a sredina prikazuje tekst za kopiranje. Build čuva sastav i podrazumevani kontekst uz projekat. Use dodaje kontekst za trenutnu upotrebu.
@@ -12,7 +14,7 @@
 >
 > **2026-11-29 — Upravljanje tabovima.** Sistemski tabovi se sakrivaju ili kloniraju u drugi projekat. Samo tabovi otvoreni iz beležaka mogu da se uklone iz trake. Proveravaju se nazivi vidljivih, skrivenih i sistemskih tabova. Svaki tab inspektora ima akcije Hide tab, Move left i Move right.
 >
-> **2026-11-29 — Povratne veze do Timeline-a.** Poglavlja u Binderu i likovi u Codexu prikazuju povezane događaje ispod naslova, uključujući demo za čitanje. Klik bira događaj, a istorija čitanja vraća na polaznu belešku.
+> **2026-11-29 — Povratne veze do Timeline-a.** Klik na događaj u Details otvara odgovarajući zapis u Timeline-u. Istorija čitanja vraća na polaznu belešku.
 >
 > **2026-11-29 — Timeline Tools i veze.** Desni tab Tools ima odvojene postavke za Timeline, Calendar i Cards. Kartice iz Morrigan’s Ocean vode do poglavlja u Binderu i likova u Codexu. Prikaz i navigacija dostupni su u demou za čitanje.
 >
@@ -861,6 +863,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-29 — Timeline veze van editora.** Zajednički editor prikazuje tekst beleške, a povezani događaji se otvaraju iz Details. Putanje za Publish i izvoz koriste sadržaj sačuvanog rukopisa. Provera obuhvata editor, navigaciju u demou i izlazne formate.
 
 - **2026-11-29 — Podešavanja unosa za Prompts.** Blokovi se raspoređuju u System Message ili User Message. Novi promptovi dobijaju primere izbora za uputstva i dužinu, uz opcije za opis, obavezan unos, jedan ili više izabranih odgovora i dodatni tekst. Sačuvani blokovi iz prethodne verzije dobijaju poruku prema postojećoj vrsti bloka.
 
