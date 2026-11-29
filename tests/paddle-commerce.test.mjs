@@ -169,7 +169,7 @@ try {
   // A preexisting unrelated provider record with a matching email never gets adopted.
   customers.push({id:id('ctm'),email:'collision@test.local',custom_data:{}});
   await assert.rejects(call('collision','lifetime','start'),/verified linking/);
-  const paymentLink='https://draftopus.com/checkout.html';
+  const paymentLink='https://draftopus.com/checkout';
   const liveEnv={...env,PADDLE_ENVIRONMENT:'live',PADDLE_API_KEY:'pdl_live_fixture',
     PADDLE_WEBHOOK_SECRET:'synthetic-live-secret',PADDLE_CLIENT_TOKEN:'live_fixture',PADDLE_PAYMENT_LINK:paymentLink};
   assert.equal(commerceAvailable({...liveEnv,PADDLE_PAYMENT_LINK:'https://draftopus.example/checkout.html'},'lifetime',new Request(origin)),false);

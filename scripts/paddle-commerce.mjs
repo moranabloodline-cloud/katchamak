@@ -2,7 +2,7 @@ import {cloudCapacityCanSell,projectCloudConfigured} from './project-cloud-runti
 
 const cloudPolicyVersion = 'cloud-2026-11-v1';
 const cloudRecoveryPeriod = 30 * 86400000;
-const apexPaymentLink = 'https://draftopus.com/checkout.html';
+const apexPaymentLink = 'https://draftopus.com/checkout';
 
 const plan = {
   lifetime: { name: 'Draftopus Lifetime', amount: 2000, productEnv: 'PADDLE_LIFETIME_PRODUCT_ID' },

@@ -108,7 +108,7 @@ export default function CheckoutPage() {
   async function openPayment(state:Extract<Checkout,{state:'pending'}>) {
     if(overlayOpen.current)return;
     if(state.paymentUrl){
-      const expected='https://draftopus.com/checkout.html?_ptxn='+state.transactionId+'&draftopus_purchase=1';
+      const expected='https://draftopus.com/checkout?_ptxn='+state.transactionId+'&draftopus_purchase=1';
       if(state.environment!=='live'||!/^txn_[a-z0-9]{26}$/.test(state.transactionId)||state.paymentUrl!==expected)
         throw new Error('The checkout payment link is invalid.');
       window.location.assign(expected);
