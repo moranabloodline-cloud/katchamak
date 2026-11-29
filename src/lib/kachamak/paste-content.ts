@@ -9,6 +9,14 @@ export type PasteMode = 'rich' | 'match' | 'plain';
 export const pasteMediaAttribute = 'data-draftopus-paste-media';
 type PrepareMedia = (element: Element, declarations: string) => Node | null;
 
+/** Empty clipboard wrappers can leave a paragraph with no caret line. An
+ * explicit blank line has a break, while source spacers carry attributes. */
+export function removeEmptyPastedParagraphs(container: Element) {
+  for (const paragraph of container.querySelectorAll(':scope > p:empty')) {
+    if (!paragraph.hasAttributes()) paragraph.remove();
+  }
+}
+
 // Shared emphasis and whitespace rules for both formatted modes.
 function formatting(el:Element,css:string) {
   const declarations=css.replace(/^\s*;+/, '').trim();
@@ -204,6 +212,7 @@ export function preparePastedContent(html: string, text: string, mode: PasteMode
       const container = doc.createElement('div');
       container.setAttribute(pastedDocumentAttribute,'');
       container.append(...root.childNodes);
+      removeEmptyPastedParagraphs(container);
       root.append(container);
     }
     formatPastedReports(root);

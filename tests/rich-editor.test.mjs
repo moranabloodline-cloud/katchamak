@@ -60,5 +60,21 @@ for(const key of ['open','reopen']){
  assert.equal(parseFloat(body.firstElementChild.style.marginBlockEnd),0);
 }
 assert.equal(spacingWrites,0,'Opening a saved break does not add a paragraph or rewrite the note');
+const savedPaste='<div data-draftopus-paste><h1>History</h1><p></p><ul><li><span>Founding</span></li></ul><p></p><div><hr></div><p><br></p><p style="margin-bottom: 2em;"></p></div>';
+let currentPaste=savedPaste;
+for(const key of ['paste-open','paste-reopen']){
+ await React.act(async()=>root.render(React.createElement(RichEditor,{key,html:currentPaste,onChange:value=>{currentPaste=value;spacingWrites++;}})));
+ const body=box.querySelector('[data-draftopus-paste]');
+ assert.deepEqual([...body.children].map(el=>el.tagName),['H1','UL','DIV','P','P']);
+ assert.ok(body.querySelector('p > br'),'A deliberately blank paragraph is still present');
+ assert.equal(body.lastElementChild.style.marginBottom,'2em','An explicitly styled spacer is still present');
+ if(key==='paste-open'){
+   const listItem=body.querySelector('li span');
+   listItem.textContent='Founding revised';
+   await React.act(async()=>body.dispatchEvent(new dom.InputEvent('input',{bubbles:true,inputType:'insertText',data:' revised'})));
+ }
+}
+assert.equal(spacingWrites,1,'Only the edit is saved');
+assert.match(currentPaste,/<h1>History<\/h1><ul><li><span>Founding revised<\/span><\/li><\/ul>/);
 await React.act(async()=>root.unmount());
 console.log('RichEditor passed: safe HTML, internal navigation, paste, typed list dividers, Enter fallback and Undo in every note tab.');

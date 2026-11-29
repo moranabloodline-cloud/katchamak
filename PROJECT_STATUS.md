@@ -1,3 +1,5 @@
+> **2026-11-29 — Razmaci u nalepljenim šablonima.** Editor pri lepljenju i otvaranju uklanja prazne pasuse koje ostave prazni elementi iz clipboarda. Namerno dodati prelomi reda i eksplicitno formatirani razmaci se čuvaju.
+
 > **2026-11-29 — Boja nalepljenih naslova.** Nalepljeni naslovi u editoru koriste isti podrazumevani stil kao naslovi zadati iz alatne trake. Eksplicitno zadate boje teksta imaju prednost.
 >
 > **2026-11-29 — Format sačuvane strane.** Editor uz izmenu sadržaja pamti izgled strane. Pri ponovnom otvaranju poštuje sačuvana podešavanja i razmake, a samostalne prelome ne pretvara u pasuse.
@@ -903,6 +905,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-29 — Editor:** Uklonjeni prazni pasusi oko lista iz nalepljenih šablona, uz proveru lepljenja, izmene i ponovnog otvaranja.
 
 - **2026-11-29 — My Account:** Sandbox provera sa odobrenim Lifetime refundom potvrdila je preuzimanje arhive, identičan prilog, preusmeravanje na demo i odbijanje Cloud upisa i zahteva sa identitetom drugog naloga.
 

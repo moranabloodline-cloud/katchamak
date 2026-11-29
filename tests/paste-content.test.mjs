@@ -8,6 +8,9 @@ assert.equal(root.querySelectorAll('p').length,3);assert.ok(root.querySelectorAl
 assert.ok(root.querySelector('b'));assert.ok(root.querySelector('i'));assert.ok(root.querySelector('li'));
 assert.equal(root.querySelector('p').style.marginBottom,'18pt');assert.equal(root.querySelector('p').style.fontFamily,'');assert.equal(root.querySelectorAll('p')[2].style.textAlign,'');assert.equal(root.querySelectorAll('p')[2].style.marginLeft,'');
 assert.ok(!/color:|background|class=/.test(root.innerHTML));
+root.innerHTML=preparePastedContent('<h1>History</h1><p><span></span></p><ul><li>Founding</li></ul><p><img src="unavailable.png"></p><p><br></p><hr>','','rich');
+assert.deepEqual([...root.firstElementChild.children].map(el=>el.tagName),['H1','UL','P','HR']);
+assert.equal(root.querySelector('p').innerHTML,'<br>');
 root.innerHTML=preparePastedContent('','First\r\n\r\n\r\nLast');assert.deepEqual([...root.children].map(p=>p.textContent),['First','','','Last']);assert.equal(root.querySelectorAll('p > br').length,2);
 root.innerHTML=preparePastedContent('','  <First>  &\tLast  ');
 assert.equal(root.textContent,'  <First>  &\tLast  ');assert.equal(root.firstChild.style.whiteSpace,'pre-wrap');
