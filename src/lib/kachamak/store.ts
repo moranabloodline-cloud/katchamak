@@ -35,7 +35,7 @@ import {type CanvasInspectorTab, changeInspectorTab, clampInspectorWidth, inspec
 import {moveWorkspaceTabOrder,workspaceTabs,isWorkspaceTabHidden,revealWorkspaceTab,visibleTabLocation,workspaceTabNameTaken} from './workspace-tabs';
 import type {WorkspaceTabKey} from './types';
 import {validDocumentTarget} from './document-target';
-import {makeDevelopmentalEditorPrompt, makeExpandPrompt, makePromptBlock, makeRephrasePrompt, makeSceneBeatPrompt, makeSceneSummaryPrompt, makeShortenPrompt, validPromptBlocks} from './prompt-composition';
+import {makeDevelopmentalEditorPrompt, makeExpandPrompt, makeGeneralChatPrompt, makePromptBlock, makeRephrasePrompt, makeSceneBeatPrompt, makeSceneSummaryPrompt, makeShortenPrompt, validPromptBlocks} from './prompt-composition';
 import {familyDeletionImpact,validFamilyMembers,validFamilyRelationships} from './family-tree';
 import {relationshipKey,validKind} from './kinship';
 import {availableProjectImage, validProjectImage, galleryImageRef, projectImageRefs, type GalleryImage} from './project-image';
@@ -176,7 +176,7 @@ interface KachamakState {
   addNode: (
     section: SectionKey,
     parentId: string | null,
-    kind?: NoteNode["kind"] | "prompt" | "prompt-component" | "scene-beat-prompt" | "scene-summary-prompt" | "expand-prompt" | "rephrase-prompt" | "shorten-prompt" | "developmental-editor-prompt" | TransactionType | { templateId: string } | {bookStyle:import("./book-style").BookStyle},
+    kind?: NoteNode["kind"] | "prompt" | "prompt-component" | "scene-beat-prompt" | "scene-summary-prompt" | "expand-prompt" | "rephrase-prompt" | "shorten-prompt" | "developmental-editor-prompt" | "general-chat-prompt" | TransactionType | { templateId: string } | {bookStyle:import("./book-style").BookStyle},
     title?: string,
     visibleRootBlocks?: DetailBlockKey[]
   ) => string | null;
@@ -877,10 +877,11 @@ export const useKachamak = create<KachamakState>()(
         const rephrase = kind === "rephrase-prompt";
         const shorten = kind === "shorten-prompt";
         const developmentalEditor = kind === "developmental-editor-prompt";
-        const prompt = kind === "prompt" || component || sceneBeat || sceneSummary || expand || rephrase || shorten || developmentalEditor;
+        const generalChat = kind === "general-chat-prompt";
+        const prompt = kind === "prompt" || component || sceneBeat || sceneSummary || expand || rephrase || shorten || developmentalEditor || generalChat;
         if (financial && section !== "finance") return null;
         if (prompt && section !== "prompts") return null;
-        const promptTitle = developmentalEditor ? "Developmental Editor" :
+        const promptTitle = generalChat ? "General Chat" : developmentalEditor ? "Developmental Editor" :
           shorten ? "Shorten" : rephrase ? "Rephrase" : expand ? "Expand" : sceneSummary ? "Default" :
           sceneBeat ? "General Purpose" : component ? "New prompt component" : "New prompt";
         const n = makeNode(typeof kind === "string" && !financial && !prompt ? kind : "doc",
@@ -894,6 +895,7 @@ export const useKachamak = create<KachamakState>()(
         else if (rephrase) n.promptBlocks = makeRephrasePrompt(novel);
         else if (shorten) n.promptBlocks = makeShortenPrompt(novel);
         else if (developmentalEditor) n.promptBlocks = makeDevelopmentalEditorPrompt(novel);
+        else if (generalChat) n.promptBlocks = makeGeneralChatPrompt(novel);
         else if (prompt) n.promptBlocks = [
           makePromptBlock('system'), makePromptBlock('preset-instructions'),
           makePromptBlock('preset-length'), makePromptBlock('context'),

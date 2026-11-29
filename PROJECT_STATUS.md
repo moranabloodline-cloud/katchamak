@@ -1,3 +1,5 @@
+> **2026-11-29 — General Chat u Workshop Chats.** System Message koristi datum pregleda i naslov otvorenog romana. User Message počinje prazan i prikazuje poruku ili kontekst dodat za taj pregled.
+>
 > **2026-11-29 — Developmental Editor u Workshop Chats.** Genre prihvata izbor ili sopstveni žanr. Feedback bira jednu od pet vrsta uredničkih beleški. User Message počinje prazan i prima poruku ili izabrani kontekst za trenutni pregled.
 >
 > **2026-11-29 — Shorten u Text Replacements.** Length traži Half, Quarter, Single paragraph ili sopstvenu dužinu. Half i Quarter računaju zaokruženu gornju granicu iz označenog odlomka. User Message počinje prazan i popunjava se odlomkom ili dodatim kontekstom.
@@ -891,6 +893,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-29 — General Chat.** Prompt povezuje Chat/DefaultContext i Chat/DefaultInstructions. Preview razrešava `{date.today}` i `{novel.title}`. Instructions popunjava System Message, a uneta poruka i ručno izabrani izvori popunjavaju User Message.
 
 - **2026-11-29 — Developmental Editor.** Prompt koristi Chat/DefaultContext i Chat/DefaultInstructions. Žanr, urednički fokus i opciona uputstva sklapaju se u System Message. Poruka i izabrani izvori sklapaju se u User Message.
 

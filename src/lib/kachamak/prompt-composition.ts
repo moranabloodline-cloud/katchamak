@@ -503,10 +503,29 @@ export function makeShortenPrompt(novel: Novel): PromptBlock[] {
   ];
 }
 
-export function makeDevelopmentalEditorPrompt(novel: Novel): PromptBlock[] {
+function makeWorkshopChatPrompt(novel: Novel, systemBlocks: PromptBlock[]): PromptBlock[] {
   const components = [...promptLibrary(novel).components.values()];
   const chatContext = includeNovelcrafterComponent(components, 'Chat/DefaultContext', 'system');
   const chatInstructions = includeNovelcrafterComponent(components, 'Chat/DefaultInstructions', 'system');
+  return [
+    ...systemBlocks,
+    ...(chatContext.length ? chatContext : [makePromptBlock('additional-instructions'), makePromptBlock('additional-context')]),
+    ...(chatInstructions.length ? chatInstructions : [message('system', 'Respond in Markdown and follow {novel.language} spelling and grammar.')]),
+    message('user', workshopMessageMarker),
+  ];
+}
+
+export function makeGeneralChatPrompt(novel: Novel): PromptBlock[] {
+  return makeWorkshopChatPrompt(novel, [
+    message('system', [
+      'You are a helpful, expert assistant to a novel author.',
+      'Answer the author’s questions about their story. Ask a clarifying question when you need more information.',
+      'For the author, today is {date.today} and they are working on their story "{novel.title}".',
+    ].join('\n\n')),
+  ]);
+}
+
+export function makeDevelopmentalEditorPrompt(novel: Novel): PromptBlock[] {
   const genre: PromptTextBlock = {
     id: uid(), kind: 'input', label: 'Genre', message: 'system', text: '', required: true,
     format: 'workshop-genre', description: 'Which genre should guide the editorial feedback?',
@@ -535,14 +554,11 @@ export function makeDevelopmentalEditorPrompt(novel: Novel): PromptBlock[] {
       ],
     },
   };
-  return [
+  return makeWorkshopChatPrompt(novel, [
     genre,
     feedback,
     message('system', 'Read the supplied material before commenting. Ground the feedback in specific moments and explain how each issue affects the reader. Prioritize the revisions with the largest effect and suggest practical ways to make them.'),
-    ...(chatContext.length ? chatContext : [makePromptBlock('additional-instructions'), makePromptBlock('additional-context')]),
-    ...(chatInstructions.length ? chatInstructions : [message('system', 'Respond in Markdown and follow {novel.language} spelling and grammar.')]),
-    message('user', workshopMessageMarker),
-  ];
+  ]);
 }
 
 export function canIncludeComponent(components: ReadonlyMap<string, PromptLibraryEntry>, ownerId: string, targetId: string) {
@@ -737,11 +753,14 @@ export function composePrompt(
   blocks: readonly PromptBlock[],
   notes: ReadonlyMap<string, ContextNote>,
   inputs: ReadonlyMap<string, PromptInput>,
-  { components, rootComponent, projectLanguage, projectSeries, sceneBeat, sceneSummary, textReplacement, workshopMessage }: {
+  { components, rootComponent, projectLanguage, projectSeries, projectTitle, today = new Date(),
+    sceneBeat, sceneSummary, textReplacement, workshopMessage }: {
     components?: ReadonlyMap<string, PromptLibraryEntry>;
     rootComponent?: string;
     projectLanguage?: string;
     projectSeries?: string;
+    projectTitle?: string;
+    today?: Date;
     sceneBeat?: PromptSceneBeat;
     sceneSummary?: PromptSceneSummary;
     textReplacement?: PromptTextReplacement;
@@ -856,6 +875,7 @@ export function composePrompt(
     }
     return { ...entry, block, input, references, glossary, summarySource, role };
   });
+  let todayLabel: string | undefined;
   const drafts = withInputs.map(({ id, block, role, inputKey, input, references, glossary, summarySource }) => {
     const choicesOnly = block.kind === 'input' && block.format === 'workshop-feedback';
     const text = choicesOnly || (block.kind === 'context' && block.context?.customText === false)
@@ -938,8 +958,14 @@ export function composePrompt(
       content.push(workshopMessage?.trim() ?? '');
     } else {
       content.push(rawText
-        ? text.replace(/\{(?:novel\.language|scene\.tense)\}/g, marker => marker === '{novel.language}'
-          ? promptLanguageLabel(projectLanguage) : sceneBeat?.tense ?? 'the narrative tense of the supplied prose')
+        ? text.replace(/\{(?:novel\.language|novel\.title|date\.today|scene\.tense)\}/g, marker => {
+          switch (marker) {
+            case '{novel.language}': return promptLanguageLabel(projectLanguage);
+            case '{novel.title}': return projectTitle?.trim() || 'Untitled';
+            case '{date.today}': return todayLabel ??= new Intl.DateTimeFormat('en-US', { dateStyle: 'full' }).format(today);
+            default: return sceneBeat?.tense ?? 'the narrative tense of the supplied prose';
+          }
+        })
         : text);
     }
     return {

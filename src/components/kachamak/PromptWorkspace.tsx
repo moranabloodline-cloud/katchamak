@@ -165,8 +165,10 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
   const library = useMemo(() => promptLibrary(novel), [novel]);
   const preview = useMemo(() => composePrompt(blocks, notes, inputs, {
     components: library.components, rootComponent: component ? node.id : undefined,
-    projectLanguage: novel.language, projectSeries: novel.series, sceneBeat, sceneSummary, textReplacement, workshopMessage,
-  }), [blocks, notes, inputs, library, component, node.id, novel.language, novel.series, sceneBeat, sceneSummary, textReplacement, workshopMessage]);
+    projectLanguage: novel.language, projectSeries: novel.series, projectTitle: novel.title,
+    sceneBeat, sceneSummary, textReplacement, workshopMessage,
+  }), [blocks, notes, inputs, library, component, node.id, novel.language, novel.series, novel.title,
+    sceneBeat, sceneSummary, textReplacement, workshopMessage]);
   const explicitPreviewInputs = !!(preview.scene || preview.replacement || preview.workshop);
   const needsBinderPicker = !!(preview.scene || preview.replacement || preview.summary);
   const binderScenes = useMemo(() => needsBinderPicker

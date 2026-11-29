@@ -918,6 +918,51 @@ await selectNote(workshopId);
 await go('Preview');
 assertEmptyWorkshop();
 
+const generalChatId = await treeMenu('New General Chat prompt', workshopFolder);
+const generalChat = findNode(current().sections.prompts, generalChatId);
+assert.equal(generalChat.title, 'General Chat');
+assert.ok(isReadableProject(current()));
+const fixedGeneralChat = composePrompt(generalChat.promptBlocks, new Map(), new Map(), {
+  components: promptLibrary(current()).components,
+  projectTitle: 'Novel titled {date.today}',
+  today: new Date(2026, 10, 29, 12),
+});
+assert.match(fixedGeneralChat.parts[0].text, /Sunday, November 29, 2026.*"Novel titled \{date\.today\}"/);
+await go('Advanced');
+assert.deepEqual([...field('Input definitions').querySelectorAll('h3')].map(heading => heading.textContent),
+  ['Instructions', 'Additional Context']);
+assert.deepEqual([...field('Included Components').querySelectorAll('li button')].map(item => item.textContent.split(' / Prompt Components / ').pop()),
+  ['Chat/DefaultContext', 'Chat/DefaultInstructions']);
+await go('Preview');
+const generalChatMessage = field('Prompt preview').querySelector('textarea[placeholder="What would you like feedback on?"]');
+const assertEmptyGeneralChat = () => {
+  assert.match(userPreview(), /No content in this message/);
+  assert.match(systemPreview(), /expert assistant to a novel author.*Respond in Markdown/s);
+  assert.ok(systemPreview().includes('today is ' + new Intl.DateTimeFormat('en-US', { dateStyle: 'full' }).format(new Date())));
+  assert.ok(systemPreview().includes('their story "' + current().title + '"'));
+  assert.doesNotMatch(systemPreview(), /<codex>|Saved wording from the component/);
+};
+assertEmptyGeneralChat();
+await change(field('Instructions value for this use'), 'Use concise paragraphs.');
+assert.match(systemPreview(), /<instructions>\s+Use concise paragraphs/);
+assert.match(userPreview(), /No content in this message/);
+const generalChatQuestion = 'What does the lighthouse tell readers about the setting?';
+await change(generalChatMessage, generalChatQuestion);
+assert.ok(userPreview().includes(generalChatQuestion));
+assert.doesNotMatch(userPreview(), /<codex>|Use concise paragraphs/);
+assert.ok(!systemPreview().includes(generalChatQuestion));
+await click(button('Reset inputs'));
+assertEmptyGeneralChat();
+await chooseContext('Additional Context', 'Codex', 'Harbor lighthouse');
+assert.match(userPreview(), /<codex>.*Harbor lighthouse/s);
+assert.ok(!userPreview().includes(generalChatQuestion));
+await change(generalChatMessage, generalChatQuestion);
+assert.ok(userPreview().includes(generalChatQuestion) && userPreview().includes('Harbor lighthouse'));
+await selectNote(workshopId);
+await selectNote(generalChatId);
+await go('Preview');
+assertEmptyGeneralChat();
+
 await selectNote(id);
 
 dom.history.pushState({}, '', '/demo');
