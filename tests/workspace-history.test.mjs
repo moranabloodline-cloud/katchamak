@@ -11,7 +11,7 @@ setHistoryOwner('writer-one');
 state().createNovel('History fixture','Tester');
 const id=state().activeNovelId,book=()=>state().novels.find(n=>n.id===id);
 const turn=()=>Promise.resolve();
-for(const section of SECTION_KEYS){
+for(const section of SECTION_KEYS.filter(section=>section!=='kanban')){
   state().setTab(section);
   const note=state().addNode(section,null,'doc','One');
   await turn();

@@ -3,6 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useKachamak } from "@/lib/kachamak/store";
 import {currentPanelZoom, registerZoomReset, subscribeZoom, zoomScope, type ZoomPanel} from "@/lib/kachamak/workspace-zoom";
+import {selectedPlanningBoard} from "@/lib/kachamak/planning-kanban";
 
 export function usePanelZoom(panel:ZoomPanel) {
   useKachamak(zoomScope);
@@ -50,7 +51,7 @@ export function CtrlZoom({
       acc = 0;
       const state = useKachamak.getState();
       // Shared Split chrome has no individual note under the pointer.
-      if (panel === 'mid' && state.view === 'split') return;
+      if (panel === 'mid' && state.view === 'split' && !selectedPlanningBoard(state)) return;
       state.setPanelZoom(panel, 1);
     });
     el.addEventListener("wheel", onWheel, { passive: false });

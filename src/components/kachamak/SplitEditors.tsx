@@ -165,7 +165,7 @@ export function SplitEditors({ section }: { section: SectionKey }) {
           }`}
         />
         <div className="flex min-h-0 flex-1 flex-col" style={{ zoom }}>
-          {hit ? (
+          {hit && !hit.node.kanban ? (
             <EditorPage key={hit.node.id} node={hit.node} section={hit.section} />
           ) : (
             <EmptyPaneBody section={section} pane={p} />

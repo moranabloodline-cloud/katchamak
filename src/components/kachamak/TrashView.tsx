@@ -33,7 +33,7 @@ const SECTION_NAMES: Record<SectionKey, string> = {
   family: "Family Tree",
   finance: "Finance",
   publish: "Publish",
-  kanban: "Kanban",
+  kanban: "Planning",
   maps: "Maps",
 };
 
@@ -44,7 +44,7 @@ export function TrashSections({novel}: {novel: Novel}) {
       <WorkspaceNavigation />
       <div style={{zoom:leftZoom}} className="min-h-0 flex-1 overflow-y-auto">
         <div className="space-y-1 px-3 pb-3 pt-3">
-          {(Object.keys(SECTION_NAMES) as SectionKey[]).map((k) => {
+          {(Object.keys(SECTION_NAMES) as SectionKey[]).filter(key=>key!=='kanban').map((k) => {
             const count = novel.trash.filter((t) => t.section === k).length;
             return (
               <div

@@ -158,6 +158,7 @@ export function RightPanel({
   workspaceInspector,
   publishTools,
   canvas,
+  board=false,
 }: {
   novel: Novel;
   node: NoteNode | null;
@@ -171,6 +172,7 @@ export function RightPanel({
   workspaceInspector?: WorkspaceInspector;
   publishTools?: {host:(host:HTMLDivElement|null)=>void;tab:"tools"|"manuscript";select:(tab:"tools"|"manuscript")=>void};
   canvas?: {page:HomePageEntry; toolsRef:(host:HTMLDivElement|null)=>void};
+  board?: boolean;
 }) {
   const updateNode = useKachamak((s) => s.updateNode);
   const {font,size,spacing}=useNoteAppearance(node);
@@ -178,13 +180,12 @@ export function RightPanel({
   const rightZoom = usePanelZoom("right");
   const infoRatio = useKachamak((s) => s.infoSynopsisRatio ?? 0.5);
   const setInfoSynopsisRatio = useKachamak((s) => s.setInfoSynopsisRatio);
-  const workspace = useKachamak(s => s.activeTab);
+  const workspace = useKachamak(s => board ? 'kanban' : s.activeTab);
   const inspectorNoteId = canvas || workspaceInspector || publishTools ? undefined : node?.id;
   const settings = useNoteInspectorSettings(novel, workspace, inspectorNoteId);
   const demo=isDemoWorkspace();
   const tabSensors=useSensors(useSensor(PointerSensor,{activationConstraint:{distance:5}}));
-  const emptyKanban=workspace==='kanban'&&!node;
-  const localSelection=!!workspaceInspector||emptyKanban;
+  const localSelection=!!workspaceInspector;
   const localOnly = !!(canvas || publishTools || localSelection);
   const layoutKey='draftopus-inspector-ribbon-v1:'+JSON.stringify([novel.id,canvas?'canvas':workspace,demo]);
   const savedLayout=useZoomSetting(layoutKey,'tabs');
@@ -210,7 +211,7 @@ export function RightPanel({
     else if(node)updateNode(section,node.id,{[field]:html},images);
   };
   const preferredTab = workspaceInspector ? layout.selected ?? workspaceInspector.tabs[0].key :
-    noteTools?.active ? 'tools' : publishTools ? publishTools.tab : canvas ? novel.inspectorByTab?.homepage?.selected ?? 'info' : emptyKanban ? layout.selected??'info' : selectedInspectorTab(settings, workspace) ?? '';
+    noteTools?.active ? 'tools' : publishTools ? publishTools.tab : canvas ? novel.inspectorByTab?.homepage?.selected ?? 'info' : selectedInspectorTab(settings, workspace) ?? '';
   const activeTab=visibleTabs.includes(preferredTab as RibbonTab)?preferredTab:visibleTabs[0]??'';
   const setInspectorTabHidden = useKachamak(s => s.setInspectorTabHidden);
   const selectInspectorTab = useKachamak(s => s.selectInspectorTab);

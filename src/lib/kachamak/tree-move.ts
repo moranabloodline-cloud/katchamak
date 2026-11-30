@@ -1,4 +1,4 @@
-import type {NoteNode} from './types';
+import type {NoteNode, SectionKey} from './types';
 import {canPlaceNotes} from './utils';
 
 export type BranchSource = {id:string; parentId:string|null};
@@ -47,7 +47,7 @@ export function noteParents(nodes:NoteNode[]) {
   return parents;
 }
 
-export function moveNoteBranches(nodes:NoteNode[], sources:BranchSource[], destination:string|null, position?:TreePosition):NoteNode[] {
+export function moveNoteBranches(nodes:NoteNode[], sources:BranchSource[], destination:string|null, position?:TreePosition, section?:SectionKey):NoteNode[] {
   const parents=noteParents(nodes);
   const moving=movingRoots(sources,parents,destination);
   if (!moving.size) return nodes;
@@ -70,7 +70,7 @@ export function moveNoteBranches(nodes:NoteNode[], sources:BranchSource[], desti
   }
   const remaining=detach(nodes);
   const branches=[...moving].map(id=>collected.get(id)!);
-  if (!canPlaceNotes(nodes,destination,branches)) throw new Error('This branch would be nested too deeply to save. Choose a higher-level parent.');
+  if (!canPlaceNotes(nodes,destination,branches,section)) throw new Error('This branch would be nested too deeply to save. Choose a higher-level parent.');
   function insert(list:NoteNode[]):NoteNode[] {
     const index=position?list.findIndex(node=>node.id===position.id)+(position.side==='after'?1:0):list.length;
     return [...list.slice(0,index),...branches,...list.slice(index)];

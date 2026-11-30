@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-11-30 — Kanban je deo Planninga.** Planning nudi foldere, beleške i Kanban table u istom stablu. Izbor table otvara postojeći Kanban prikaz, sa komandom za podtable i istorijom izmena. Izbor beleške vraća editor i njegova podešavanja.
+>
 > **2026-11-30 — Kanban počinje naslovom table.** Uklonjena je dodatna traka iznad table. Nova tabla se kreira kroz meni na desni klik u levom panelu. Na užem ekranu, dugme **Show boards** je uz komande table.
 >
 > **2026-11-30 — Grupno prihvatanje linkova na otvorenoj strani.** U Automatic link detection, dugme **Create all links on this page** čuva sve predloge koji imaju jedan Codex cilj. Predlozi sa više ciljeva ostaju za ručni izbor. Akcija važi za belešku čiji je pregled otvoren.
@@ -931,6 +933,12 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-11-30 — Objedinjeni Planning i Kanban
+
+Store v85 pri otvaranju starih projekata premešta postojeće grane pod **Kanban Boards**. ID-jevi, redosled unutar grana, veze, slike i sadržaj ostaju isti. Stari Kanban linkovi vode u Planning. Stari i novi JSON backupi se uvoze istim putem. Prelazak podržava prethodne stavke u Trash i sačuvani undo/redo na uređaju koji otvara staru reviziju.
+
+Pre izmene izvezeno je šest projekata. Provera kopije Morrigan’s Ocean potvrđuje sva tri boarda i potpunu Leviathan tablu sa 11 kolona, 53 kartice, 12 slika i 159 stavki u kontrolnim listama. U pregledniku su provereni navigacija preko starog linka, pretraga, formatirana beleška, nova tabla i podtabla, prevlačenje kartice, undo/redo, ponovno učitavanje, izvoz i uvoz.
 
 ### 2026-11-30 — Uklonjena gornja traka Kanbana
 

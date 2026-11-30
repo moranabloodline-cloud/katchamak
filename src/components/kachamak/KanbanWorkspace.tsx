@@ -1,7 +1,7 @@
 'use client';
 
 import {useState, type DragEvent} from 'react';
-import {ArrowLeft, ArrowRight, CalendarDays, CircleCheck, ListChecks, MessageSquare, Users, Columns3, Ellipsis, Flag, FolderTree, GripVertical, Layers2, Pencil, Plus, SquareKanban, Trash2} from 'lucide-react';
+import {ArrowLeft, ArrowRight, CalendarDays, CircleCheck, ListChecks, MessageSquare, Users, Columns3, Ellipsis, Flag, FolderTree, GripVertical, Layers2, PanelRight, Pencil, Plus, Trash2} from 'lucide-react';
 import {KanbanCardDetails} from './KanbanCardDetails';
 import {useAccountPreferences} from '@/lib/kachamak/account-preferences';
 import {isDemoWorkspace} from '@/lib/kachamak/demo-workspace';
@@ -11,24 +11,21 @@ import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparat
 import {useKachamak} from '@/lib/kachamak/store';
 import {findNode, uid} from '@/lib/kachamak/utils';
 import type {Novel, NoteNode} from '@/lib/kachamak/types';
-import {moveKanbanCard, moveKanbanColumn, newKanbanBoard, recordCardActivity, updateKanbanCard, type KanbanBoard, type KanbanCard, type KanbanColumn} from '@/lib/kachamak/kanban';
+import {moveKanbanCard, moveKanbanColumn, recordCardActivity, updateKanbanCard, type KanbanBoard, type KanbanCard, type KanbanColumn} from '@/lib/kachamak/kanban';
 import css from './kanban.module.css';
 
 type CardForm = {kind:'card'; columnId:string; card:KanbanCard; existing:boolean};
-type Form = CardForm | {kind:'board'; parent:string|null; title:string} |
+type Form = CardForm | {kind:'board'; title:string} |
   {kind:'column'; id:string|null; title:string} | {kind:'delete-column'|'delete-card'; id:string; title:string};
 type Placement = {column:string; before:string|null};
 const accents = ['#dfb663','#76b9c4','#95b495','#b099c6','#d49a85'];
 const cardDrag = 'application/x-kachamak-kanban-card';
 
-export function KanbanWorkspace({novel, rootId, selected, zoom, onShowTree}:{
-  novel:Novel; rootId?:string; selected:NoteNode|null; zoom:number; onShowTree:()=>void;
+export function KanbanWorkspace({novel, node, zoom, onShowTree, onShowInspector}:{
+  novel:Novel; node:NoteNode & {kanban:KanbanBoard}; zoom:number; onShowTree:()=>void; onShowInspector:()=>void;
 }) {
   const demo = isDemoWorkspace();
-  const roots = novel.sections.kanban ?? [];
-  const scope = rootId ? findNode(roots, rootId) : null;
-  const node = (selected && (!scope || findNode([scope], selected.id)) ? selected : null) ?? scope ?? roots.find(n=>!n.hidden);
-  const board = node?.kanban ?? newKanbanBoard();
+  const board = node.kanban;
   const [form,setForm] = useState<Form|null>(null);
   const [dragging,setDragging] = useState<string|null>(null);
   const [drop,setDrop] = useState<Placement|null>(null);
@@ -37,12 +34,12 @@ export function KanbanWorkspace({novel, rootId, selected, zoom, onShowTree}:{
 
   function commit(change:(current:KanbanBoard)=>KanbanBoard) {
     const state = useKachamak.getState();
-    if (!node || state.activeNovelId !== novel.id) return;
+    if (state.activeNovelId !== novel.id) return;
     const liveNovel = state.novels.find(n=>n.id === novel.id);
-    const live = findNode(liveNovel?.sections.kanban ?? [], node.id);
-    if (!live) return;
-    const current = live.kanban ?? newKanbanBoard(), next = change(current);
-    if (next !== current) state.updateNode('kanban', live.id, {kanban:next});
+    const live = findNode(liveNovel?.sections.planning ?? [], node.id);
+    if (!live?.kanban) return;
+    const next = change(live.kanban);
+    if (next !== live.kanban) state.updateNode('planning', live.id, {kanban:next});
   }
 
   function save() {
@@ -50,7 +47,7 @@ export function KanbanWorkspace({novel, rootId, selected, zoom, onShowTree}:{
     if (form.kind === 'board') {
       const state = useKachamak.getState();
       if (state.activeNovelId !== novel.id || !form.title.trim()) return;
-      if (state.addNode('kanban', form.parent, 'doc', form.title.trim())) state.setRenamingNode(null);
+      if (state.addNode('planning', node.id, 'kanban-board', form.title.trim())) state.setRenamingNode(null);
     } else if (form.kind === 'column') {
       const title = form.title.trim();
       if (!title) return;
@@ -113,34 +110,26 @@ export function KanbanWorkspace({novel, rootId, selected, zoom, onShowTree}:{
   }
   function finishDrag() {setDragging(null);setDrop(null);}
   function dropCard(event:DragEvent,column:KanbanColumn) {
-    if (!dragging || event.dataTransfer.getData(cardDrag)!==JSON.stringify([novel.id,node?.id,dragging])) return;
+    if (!dragging || event.dataTransfer.getData(cardDrag)!==JSON.stringify([novel.id,node.id,dragging])) return;
     event.preventDefault(); event.stopPropagation();
     const target = placement(event,column);
     commit(b=>moveKanbanCard(b,dragging,target.column,target.before,author));
     finishDrag();
   }
-  const creatingBoard = ()=>setForm({kind:'board',parent:rootId??null,title:''});
   const newColumn = ()=>setForm({kind:'column',id:null,title:''});
   const cardCount = board.columns.reduce((sum,col)=>sum+col.cards.length,0);
   const deleting = form?.kind==='delete-column' || form?.kind==='delete-card';
   const formTitle = !form?'':form.kind==='column'?
-    (form.id?'Rename column':'Add column'):form.kind==='board'?(form.parent?'New sub-board':'New board'):
+    (form.id?'Rename column':'Add column'):form.kind==='board'?'New sub-board':
     form.kind==='delete-column'?'Delete column?':'Delete card?';
   const titleEmpty = !form || form.kind==='card' || !form.title.trim();
-  const showBoards = <button type="button" title="Show boards" aria-label="Show boards"
-    className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground md:hidden" onClick={onShowTree}>
-    <FolderTree size={16}/>
-  </button>;
-
   return <section aria-label="Kanban workspace" className={css.workspace} style={{zoom}}>
-    {!node ? <div className={css.empty}>
-      <SquareKanban size={38} strokeWidth={1.35}/><h1>Kanban boards</h1>
-      <p>Create a board to organize your cards into columns.</p>
-      <div className={css.actions}>{showBoards}<button className={css.primary} disabled={demo} onClick={creatingBoard}><Plus size={15}/>New board</button></div>
-    </div> : <>
       <div className={css.heading}>
         <div className={css.title}><h1>{node.title}</h1><p>{board.columns.length} {board.columns.length===1?'column':'columns'}<span>·</span>{cardCount} {cardCount===1?'card':'cards'}</p></div>
-        <div className={css.actions}>{showBoards}<button className={css.smallButton} disabled={demo} onClick={()=>setForm({kind:'board',parent:node.id,title:''})}><Layers2 size={14}/>New sub-board</button>
+        <div className={css.actions}>
+          <button type="button" title="Show Planning tree" aria-label="Show Planning tree" className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground md:hidden" onClick={onShowTree}><FolderTree size={16}/></button>
+          <button type="button" title="Show board inspector" aria-label="Show board inspector" className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden" onClick={onShowInspector}><PanelRight size={16}/></button>
+          <button className={css.smallButton} disabled={demo} onClick={()=>setForm({kind:'board',title:''})}><Layers2 size={14}/>New sub-board</button>
           <button className={css.primary} disabled={demo} onClick={newColumn}><Plus size={15}/>Add column</button></div>
       </div>
       <div className={css.scroller+' kachamak-scroll'}><div className={css.lanes}>
@@ -185,7 +174,6 @@ export function KanbanWorkspace({novel, rootId, selected, zoom, onShowTree}:{
         </section>)}
         {!board.columns.length&&<button className={css.addLane} disabled={demo} onClick={newColumn}><Columns3 size={19}/>Add first column</button>}
       </div></div>
-    </>}
     {form?.kind==='card' && openedCard && openedColumn && <KanbanCardDetails key={openedCard.id} novel={novel} board={board} card={openedCard}
       columnId={openedColumn.id} existing={form.existing} author={author} change={changeCard} onCreate={createCard} onClose={()=>setForm(null)}
       onMove={id=>form.existing ? commit(b=>moveKanbanCard(b,form.card.id,id,null,author)) : setForm(current=>current?.kind==='card'&&current.card.id===form.card.id ? {...current,columnId:id} : current)}

@@ -305,8 +305,8 @@ export function iconByName(key: string | undefined): IconCmp | null {
 }
 
 /** An unset icon inherits File. Timeline items have their own contextual symbols. */
-export function noteIconKey(note: Pick<NoteNode, "icon" | "event" | "timelineKind">) {
-  return note.icon || (note.event || note.timelineKind ? undefined : DEFAULT_NOTE_ICON);
+export function noteIconKey(note: Pick<NoteNode, "icon" | "event" | "timelineKind" | "kanban">) {
+  return note.icon || (note.kanban ? 'kanban-board' : note.event || note.timelineKind ? undefined : DEFAULT_NOTE_ICON);
 }
 
 export function iconForNote(note: NoteNode): IconCmp | null {

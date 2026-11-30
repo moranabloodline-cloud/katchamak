@@ -12,7 +12,7 @@ export type SectionKey =
   | "timeline"
   | "family"
   | "finance"
-  | "kanban"
+  | "kanban" // legacy project data and saved workspace addresses
   | "publish"
   | "maps";
 
@@ -59,7 +59,6 @@ export const TABS: { key: TabKey; label: string }[] = [
   { key: "prompts", label: "Prompts" },
   { key: "timeline", label: "Timeline" },
   { key: "family", label: "Relationships" },
-  { key: "kanban", label: "Kanban" },
   { key: "maps", label: "Maps" },
   { key: "publish", label: "Publish" },
   { key: "finance", label: "Finance" },

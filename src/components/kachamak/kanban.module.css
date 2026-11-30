@@ -2,7 +2,7 @@
 .heading { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: .6rem; padding: 1.4rem clamp(.8rem, 2vw, 2rem) 1.15rem; }
 .actions, .meta, .meta > span { display: flex; align-items: center; gap: .45rem; }
 .title { min-width: 0; }
-.title h1, .empty h1 { margin: 0; font-size: clamp(1.3rem,2vw,1.85rem); line-height: 1.15; font-weight: 700; overflow-wrap: anywhere; }
+.title h1 { margin: 0; font-size: clamp(1.3rem,2vw,1.85rem); line-height: 1.15; font-weight: 700; overflow-wrap: anywhere; }
 .title p { margin-top: .3rem; font-size: .8rem; color: var(--muted-foreground); }
 .title p span { margin-inline: .45rem; }
 .actions { flex-wrap: wrap; }
@@ -12,9 +12,6 @@
 .primary:hover:not(:disabled) { background: #f2d08a; }
 .primary:disabled { opacity: .5; }
 .danger { background: #922e38; color: white; }
-.empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .85rem; flex: 1; padding: 2rem; text-align: center; }
-.empty > svg { color: #83c4bb; }
-.empty p { color: var(--muted-foreground); font-size: .9rem; }
 .scroller { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 clamp(.8rem,2vw,2rem) 1.25rem; }
 .lanes { display: flex; gap: .85rem; align-items: flex-start; width: max-content; min-width: 100%; }
 .lane { width: clamp(15rem,20vw,20rem); min-height: 10.5rem; overflow-wrap: anywhere; border: 1px solid var(--border); border-radius: .7rem; background: color-mix(in srgb,var(--foreground) 3%,var(--background)); }

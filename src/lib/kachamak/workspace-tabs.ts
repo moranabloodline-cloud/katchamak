@@ -45,7 +45,6 @@ export function visibleTabLocation(novel:Novel,key:TabKey,view:ViewMode) {
   const next=adjacent.find(tab=>!isWorkspaceTabHidden(novel,tab.key))?.key;
   // With every tab hidden the current document stays open and + remains available.
   if(!next)return null;
-  if(next==='kanban') return {activeTab:next,view:'write' as const,selectedNodeId:novel.sections.kanban?.find(n=>!n.hidden)?.id??null};
   if(next==='maps')return {activeTab:next,view:'write' as const,selectedNodeId:novel.sections.maps?.find(n=>!n.hidden)?.id??null};
   if(next==='finance' || next==='publish')return {activeTab:next,view:'write' as const,selectedNodeId:null};
   if(next==='family')return {activeTab:next,view:'family' as const,selectedNodeId:novel.sections.family?.find(n=>!n.hidden)?.id??null};

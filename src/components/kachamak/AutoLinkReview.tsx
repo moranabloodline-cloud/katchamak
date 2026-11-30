@@ -11,6 +11,7 @@ import {toast} from 'sonner';
 import {BookText,Folder,Landmark,CalendarRange,Diamond} from 'lucide-react';
 import {iconForNote} from '@/lib/kachamak/icons';
 import {eventType} from '@/lib/kachamak/story-calendar';
+import {selectedPlanningBoard} from '@/lib/kachamak/planning-kanban';
 
 export const requestLinkReview=()=>{document.dispatchEvent(new Event('katchamak-save-review'));};
 const SAVE_TOAST='kachamak-manual-save';
@@ -43,7 +44,7 @@ export function AutoLinkReview() {
       const attempt=++manualAttempt.current;
       manualContext.current={projectId,noteId};preparing.current=attempt;
       toast.loading('Saving…',{id:SAVE_TOAST});
-      const canReview=before.activeTab!=='trash'&&before.activeTab!=='gallery'&&!sessionRef.current&&!document.querySelector('[role=dialog]');
+      const canReview=before.activeTab!=='trash'&&before.activeTab!=='gallery'&&!selectedPlanningBoard(before)&&!sessionRef.current&&!document.querySelector('[role=dialog]');
       let failed=false,found=false,reviewed=false,unavailable=0;
       // Paint acknowledgement before serialization/detection. Local review then
       // runs independently of autosave, refresh and the durable network write.

@@ -1,12 +1,13 @@
-import type {TabKey,ViewMode} from './types';
+import type {Novel,TabKey,ViewMode} from './types';
 import {useSyncExternalStore} from 'react';
+import {selectedPlanningBoard} from './planning-kanban';
 
 export type ZoomPanel = 'left'|'mid'|'right'|'paneA'|'paneB';
-type Scope = {activeNovelId:string|null; activeTab:TabKey; view:ViewMode};
+type Scope = {activeNovelId:string|null; activeTab:TabKey; view:ViewMode; selectedNodeId?:string|null; novels?:Novel[]};
 type LegacyZoom = {leftZoom:number; midZoom:number; rightZoom:number; paneAZoom:number|null; paneBZoom:number|null};
 
 export function zoomScope(state:Scope) {
-  return 'kachamak-workspace-zoom-v1:'+JSON.stringify([state.activeNovelId,state.view==='homepage'?'homepage':state.activeTab]);
+  return 'kachamak-workspace-zoom-v1:'+JSON.stringify([state.activeNovelId,state.view==='homepage'?'homepage':selectedPlanningBoard(state)?'kanban':state.activeTab]);
 }
 
 // Keyboard focus may be in a different editor. Resolve the innermost hovered

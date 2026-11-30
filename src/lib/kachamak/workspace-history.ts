@@ -1,4 +1,5 @@
 import {historyDigest,readBookHistory,writeBookHistory} from './history-storage';
+import {kanbanMigrationSource, migratePlanningKanban} from './planning-kanban';
 import {toast} from 'sonner';
 import type {Novel,NoteNode,SectionKey} from './types';
 
@@ -48,15 +49,26 @@ function openJournal(book:Novel){
   if(owner&&typeof indexedDB==='undefined')warnStorage();
   if(owner&&typeof indexedDB!=='undefined'){
     const scope=owner,content=serializeBook(book);
+    const migration=kanbanMigrationSource(book);
+    const legacy=migration && structuredClone(migration.book);
     j.loading=(async()=>{
       // A reopen can race the last checkpoint from this same window.
       const pending=Promise.all([writes,leaving]);
       const digest=await historyDigest(content);await pending;
-      const saved=await readBookHistory(scope,book.id,digest);
+      let saved=await readBookHistory(scope,book.id,digest);
+      let upgraded=false;
+      if(!validHistory(saved) && legacy && migration){
+        const previous=await readBookHistory(scope,book.id,await historyDigest(serializeBook(legacy)));
+        if(validHistory(previous)){
+          saved=migrateKanbanHistory(previous,legacy,migration.folderId);
+          upgraded=true;
+        }
+      }
       if(j.discarded||!validHistory(saved))return;
       if(!j.touched)j.future=saved.future;
       j.past=[...saved.past,...j.past];
       j.past.splice(0,Math.max(0,j.past.length+j.future.length-100));
+      if(upgraded)checkpointSoon(j);
       if(current===j)notify();
     })().catch(warnStorage).finally(()=>{j.loading=undefined;});
   }
@@ -179,6 +191,25 @@ function write(root:unknown,path:Path,index:number,value:unknown):unknown{
   if(index===path.length-1&&value===undefined)delete fields[key];
   else fields[key]=write(fields[key],path,index+1,value);
   return next;
+}
+
+// Replay the old structural deltas before diffing the resulting Planning trees.
+// This also retains earlier changes that replaced an entire section or Trash.
+function migrateKanbanHistory(saved:SavedHistory, legacy:Novel, folderId:string):SavedHistory {
+  const mapStack = (entries:Entry[], undo:boolean) => {
+    let book=legacy, moved=migratePlanningKanban(legacy,folderId);
+    const mapped:Entry[]=[];
+    for(const entry of [...entries].reverse()){
+      const deltas=undo ? [...entry.changes].reverse() : entry.changes;
+      for(const delta of deltas)book=write(book,delta.path,0,undo ? delta.before : delta.after) as Novel;
+      const next=migratePlanningKanban(book,folderId),changes:Delta[]=[];
+      differences(capture(undo ? next : moved),capture(undo ? moved : next),[],changes);
+      if(changes.length)mapped.push({...entry,changes});
+      moved=next;
+    }
+    return mapped.reverse();
+  };
+  return {version:1,past:mapStack(saved.past,true),future:mapStack(saved.future,false)};
 }
 const mutatingTrees=new Set(['addNode','deleteNode','moveNode','moveNodeTo','duplicateNode','sortChildren','restoreFromTrash']);
 const tracked=new Set([...mutatingTrees,'updateNode','moveTreeNotes','renameNovel','addStatus','removeStatus','editGallery',

@@ -48,6 +48,7 @@ import { familyDeletionImpact } from "@/lib/kachamak/family-tree";
 import { WorkspaceNavigation } from "./WorkspaceNavigation";
 import { TemplatePicker } from "./TemplatePicker";
 import {workspaceTabNameTaken} from '@/lib/kachamak/workspace-tabs';
+import {containsKanbanBoard} from '@/lib/kachamak/planning-kanban';
 import { toast } from "sonner";
 import {ContextMenu,ContextMenuTrigger,ContextMenuContent,ContextMenuItem,ContextMenuSeparator} from "@/components/ui/context-menu";
 
@@ -122,6 +123,13 @@ function TreeRow({ node, section, depth, novelTitle, dnd, revealed, onDismissRev
     dnd.onActivate?.();
     if(section==="timeline" || section==="family")useKachamak.getState().setView(section);
     else if(id===node.id && node.promptBlocks)useKachamak.getState().setView('write');
+    else if (section === 'planning' && id) {
+      const state = useKachamak.getState();
+      if (state.view === 'corkboard' || state.view === 'list') {
+        const target = findNode(state.novels.find(book => book.id === state.activeNovelId)?.sections.planning ?? [], id);
+        if (target && target.kind !== 'folder' && !target.kanban) state.setView('write');
+      }
+    }
   };
 
   const [draft, setDraft] = useState(node.title);
@@ -217,6 +225,7 @@ function TreeRow({ node, section, depth, novelTitle, dnd, revealed, onDismissRev
     n.children.forEach(collectIds);
   };
   if (moveOpen) collectIds(node);
+  const boardBranch = moveOpen && containsKanbanBoard(node);
 
   const pickDestination = (destSection: SectionKey, destParentId: string | null) => {
     const label =
@@ -392,11 +401,14 @@ function TreeRow({ node, section, depth, novelTitle, dnd, revealed, onDismissRev
                  icon picker that "Change icon" just opened */
               onCloseAutoFocus={(e) => e.preventDefault()}
             >
-              {section==="maps" ? node.kind==="folder" && <><DropdownMenuItem onSelect={()=>addNode(section,node.id,"doc","New map")}>New map</DropdownMenuItem><DropdownMenuItem onSelect={()=>addNode(section,node.id,"folder","New folder")}>New folder</DropdownMenuItem></> : section==="publish" ? node.kind==="folder" && <><DropdownMenuItem onSelect={()=>addNode(section,node.id,"doc","New style")}>New style</DropdownMenuItem><DropdownMenuItem onSelect={()=>addNode(section,node.id,"folder","New folder")}>New folder</DropdownMenuItem></> : section==="kanban" ? <DropdownMenuItem onSelect={()=>addNode(section,node.id,"doc","New board")}>New sub-board</DropdownMenuItem> : section==="finance" ? !node.transaction && <>
+              {section==="maps" ? node.kind==="folder" && <><DropdownMenuItem onSelect={()=>addNode(section,node.id,"doc","New map")}>New map</DropdownMenuItem><DropdownMenuItem onSelect={()=>addNode(section,node.id,"folder","New folder")}>New folder</DropdownMenuItem></> : section==="publish" ? node.kind==="folder" && <><DropdownMenuItem onSelect={()=>addNode(section,node.id,"doc","New style")}>New style</DropdownMenuItem><DropdownMenuItem onSelect={()=>addNode(section,node.id,"folder","New folder")}>New folder</DropdownMenuItem></> : section==="finance" ? !node.transaction && <>
                 <DropdownMenuItem onSelect={()=>addFinanceNote(node.id,'folder')}>New folder</DropdownMenuItem>
                 <DropdownMenuItem onSelect={()=>addFinanceNote(node.id,'income')}>+ Income</DropdownMenuItem>
                 <DropdownMenuItem onSelect={()=>addFinanceNote(node.id,'expense')}>+ Expense</DropdownMenuItem>
-              </> : <>{section==="prompts" && <>
+              </> : <>{section==="planning" && <>
+                <DropdownMenuItem onSelect={()=>addNode(section,node.id,"folder","New folder")}>New folder</DropdownMenuItem>
+                <DropdownMenuItem onSelect={()=>addNode(section,node.id,"kanban-board")}>{node.kanban?"New sub-board":"New Kanban board"}</DropdownMenuItem>
+              </>}{section==="prompts" && <>
                 <DropdownMenuItem onSelect={() => addNode(section, node.id, "prompt")}>New prompt</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => addNode(section, node.id, "scene-beat-prompt")}>New scene beat prompt</DropdownMenuItem>
                 {node.title === 'Scene Summarizations' && <DropdownMenuItem
@@ -540,7 +552,7 @@ function TreeRow({ node, section, depth, novelTitle, dnd, revealed, onDismissRev
             Pick a destination — the note goes to the end of the chosen spot.
           </p>
           <div className="max-h-72 overflow-y-auto kachamak-scroll rounded-lg border border-white/10 bg-black/20 p-1.5">
-            {SECTION_LABELS.filter(t=>(section==="maps")===(t.key==="maps") && (section==="publish")===(t.key==="publish") && (section==="kanban") === (t.key==="kanban")).map((t) => {
+            {SECTION_LABELS.filter(t=>(section==="maps")===(t.key==="maps") && (section==="publish")===(t.key==="publish") && (t.key==='planning'||!boardBranch)).map((t) => {
               const sec = t.key as SectionKey;
               const roots = novel?.sections[sec] ?? [];
               return (
@@ -707,18 +719,21 @@ export function NoteTree({ section, rootId, reveal, onDismissReveal, onActivate 
         ))}
         {visibleRoots.length === 0 && (
           <p className="px-2 py-4 text-xs text-muted-foreground">
-            {section==='maps'?'Right-click to add a map or folder.':section==='publish'?'Right-click to add a style or folder.':section==='kanban'?'Right-click to create a board.':'Empty. Right-click here to create your first note.'}
+            {section==='maps'?'Right-click to add a map or folder.':section==='publish'?'Right-click to add a style or folder.':section==='planning'?'Right-click to add a note, folder or Kanban board.':'Empty. Right-click here to create your first note.'}
           </p>
         )}
       </div>
       </ContextMenuTrigger>
       <ContextMenuContent aria-label="Tree actions" className="w-56 border-white/10 bg-[#1b1b1b] font-serif">
         {section==="timeline"&&<><ContextMenuItem onSelect={()=>addTimelineNote(section,rootId??null,"event")}><Zap className="mr-2 h-4 w-4"/>Add Event</ContextMenuItem><ContextMenuItem onSelect={()=>addTimelineNote(section,rootId??null,"period")}><Hourglass className="mr-2 h-4 w-4"/>Add Time Period</ContextMenuItem></>}
-              {section==="maps" ? <><ContextMenuItem onSelect={()=>addNode(section,rootId??null,"doc","New map")}>New map</ContextMenuItem><ContextMenuItem onSelect={()=>addNode(section,rootId??null,"folder","New folder")}>New folder</ContextMenuItem></> : section==="publish" ? <><ContextMenuItem onSelect={()=>addNode(section,rootId??null,"doc","New style")}>New style</ContextMenuItem><ContextMenuItem onSelect={()=>addNode(section,rootId??null,"folder","New folder")}>New folder</ContextMenuItem></> : section==="kanban" ? <ContextMenuItem onSelect={()=>addNode(section,rootId??null,"doc","New board")}>{rootId?"New sub-board":"New board"}</ContextMenuItem> : section==="finance" ? <>
+              {section==="maps" ? <><ContextMenuItem onSelect={()=>addNode(section,rootId??null,"doc","New map")}>New map</ContextMenuItem><ContextMenuItem onSelect={()=>addNode(section,rootId??null,"folder","New folder")}>New folder</ContextMenuItem></> : section==="publish" ? <><ContextMenuItem onSelect={()=>addNode(section,rootId??null,"doc","New style")}>New style</ContextMenuItem><ContextMenuItem onSelect={()=>addNode(section,rootId??null,"folder","New folder")}>New folder</ContextMenuItem></> : section==="finance" ? <>
                 <ContextMenuItem onSelect={()=>addFinanceNote(rootId??null,'folder')}>New folder</ContextMenuItem>
                 <ContextMenuItem onSelect={()=>addFinanceNote(rootId??null,'income')}>+ Income</ContextMenuItem>
                 <ContextMenuItem onSelect={()=>addFinanceNote(rootId??null,'expense')}>+ Expense</ContextMenuItem>
-              </> : <>{section==="prompts" && <>
+              </> : <>{section==="planning" && <>
+                <ContextMenuItem onSelect={()=>addNode(section,rootId??null,"folder","New folder")}>New folder</ContextMenuItem>
+                <ContextMenuItem onSelect={()=>addNode(section,rootId??null,"kanban-board")}>{scopedRoot?.kanban?"New sub-board":"New Kanban board"}</ContextMenuItem>
+              </>}{section==="prompts" && <>
                 <ContextMenuItem onSelect={() => addNode(section,rootId??null,'prompt')}>New prompt</ContextMenuItem>
                 <ContextMenuItem onSelect={() => addNode(section,rootId??null,'scene-beat-prompt')}>New scene beat prompt</ContextMenuItem>
                 <ContextMenuItem onSelect={() => addNode(section,rootId??null,'prompt-component')}>New prompt component</ContextMenuItem>

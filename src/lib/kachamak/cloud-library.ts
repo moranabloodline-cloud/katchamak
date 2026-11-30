@@ -9,6 +9,8 @@ import { validCloudLibrary } from './cloud-write-validation.mjs';
 import { createLibraryNotePatch, type LibraryNotePatch } from './cloud-note-patch.mjs';
 import { useCollections, type Collection } from './collections-store';
 import { findNode, findNodeInNovel } from './utils';
+import { legacyKanbanSelection, migratePlanningKanban } from './planning-kanban';
+import { revealWorkspaceTab } from './workspace-tabs';
 import { useLibraryPreferences } from './library-preferences';
 import { newNovel } from './seed';
 import type { Novel, ViewMode, TabKey, WorkspaceTabKey } from './types';
@@ -332,7 +334,8 @@ function apply(data: LibraryResponse,keepAppearance=false) {
   data.snapshot.novels.forEach(normalizeNovelSections);
   const active = useKachamak.getState().activeNovelId;
   const route = !useWebLibrary.getState().ready ? readWorkspaceRoute() : null;
-  const preferredView = route?.view ?? data.snapshot.view;
+  const legacyKanban = (route?.navigation ?? data.snapshot.navigation)?.activeTab === 'kanban';
+  const preferredView = legacyKanban ? 'write' : route?.view ?? data.snapshot.view;
   const restoredView = !useWebLibrary.getState().ready && ['write','split','corkboard','list','continuous','timeline','family','homepage'].includes(preferredView ?? '') ? { view: preferredView! } : {};
   if(data.snapshot.editorAppearance!==undefined&&!validEditorAppearance(data.snapshot.editorAppearance))throw new Error('The saved page format could not be read.');
   const appearance=data.snapshot.editorAppearance??DEFAULT_EDITOR_APPEARANCE;
@@ -352,6 +355,13 @@ function apply(data: LibraryResponse,keepAppearance=false) {
     if(preferredView==='timeline'&&(!navigation.selectedNodeId||novel&&findNodeInNovel(novel,navigation.selectedNodeId)?.section==='timeline')&&navigation.activeTab!=='trash')navigation.activeTab='timeline';
     navigation.paneAId = note(saved.paneAId); navigation.paneBId = note(saved.paneBId);
     navigation.activePane = saved.activePane === 'b' ? 'b' : 'a';
+    if (legacyKanban) {
+      navigation.activeTab = 'planning';
+      navigation.selectedNodeId = legacyKanbanSelection(novel, navigation.selectedNodeId);
+      if (navigation.activePane === 'a') navigation.paneAId = navigation.selectedNodeId;
+      else navigation.paneBId = navigation.selectedNodeId;
+      if (novel) data.snapshot.novels = data.snapshot.novels.map(n => n === novel ? revealWorkspaceTab(n, 'planning') : n);
+    }
   }
   const location = !useWebLibrary.getState().ready && (rememberedLibraryLocation() ?? data.snapshot.location);
   if (location) {
@@ -588,7 +598,8 @@ async function reconcileRevision(){
   if(remote.snapshot.editorAppearance!==undefined&&!validEditorAppearance(remote.snapshot.editorAppearance))throw new Error('The saved page format could not be read.');
   const keepAppearance=JSON.stringify(local.editorAppearance??DEFAULT_EDITOR_APPEARANCE)!==JSON.stringify(base.editorAppearance??DEFAULT_EDITOR_APPEARANCE);
   const content=(value:Snapshot)=>JSON.stringify([value.novels,value.collections]);
-  const localContent=content(local),remoteContent=content(remote.snapshot),baseContent=content(base);
+  const upgradedRemote = {...remote.snapshot, novels: (remote.snapshot.novels as Novel[]).map(novel => migratePlanningKanban(novel))};
+  const localContent=content(local),remoteContent=content(upgradedRemote),baseContent=content(base);
   const migrationOnly = () => {
     const novels = migrateLibraryArtwork(base.novels);
     return novels !== base.novels && content({ ...base, novels }) === localContent;
@@ -616,12 +627,12 @@ async function reconcileRevision(){
         local.novels.length === base.novels.length && local.novels.every((n,i) => n.id === base.novels[i].id)) {
       const edits = local.novels.filter((n,i) => JSON.stringify(n) !== JSON.stringify(base.novels[i]));
       if (edits.length === 1) {
-        const latest = remote.snapshot.novels.find((n: Novel) => n.id === edits[0].id);
+        const latest = upgradedRemote.novels.find(n => n.id === edits[0].id);
         if (latest) merged = withExistingTexts(latest, edits[0], base.novels.find(n => n.id === latest.id)!);
       }
     }
     if (merged) {
-      const next = merged;
+      const next = migratePlanningKanban(merged);
       apply(remote, keepAppearance);
       useKachamak.setState(s => ({novels:s.novels.map(n => n.id === next.id ? next : n)}));
       if (clone) void checkpointLocalDraft({key:clone.key, base:remote.snapshot.novels.find((n: Novel) => n.id === next.id)!});
@@ -630,8 +641,8 @@ async function reconcileRevision(){
     useWebLibrary.setState({conflict:true});
     throw new LibraryConflictError('Another window changed project content too. Your unsaved edits are kept in this window. Export backups before reloading.');
   }
-  revision=remote.revision;saved=serializeLibrary(remote.snapshot);
-  exactServerBaseline=true;
+  revision=remote.revision;saved=serializeLibrary(upgradedRemote);
+  exactServerBaseline=saved===serializeLibrary(remote.snapshot);
   if(!keepAppearance){const appearance=remote.snapshot.editorAppearance??DEFAULT_EDITOR_APPEARANCE;applying=true;try{useKachamak.setState({editorFont:appearance.font,editorSize:appearance.size,editorSpacing:appearance.spacing,pageFormat:{...appearance.page},editorSpellCheck:appearance.spellCheck??true});}finally{applying=false;}snapshotDirty=true;}
   useWebLibrary.setState({conflict:false,error:null});
 }

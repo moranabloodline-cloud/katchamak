@@ -170,17 +170,20 @@ export function ancestorIds(roots: NoteNode[], id: string): string[] {
 }
 
 // Cloud storage checks the final empty children array as well as the notes.
+// The Planning migration adds one folder above previously valid Kanban branches.
 export const CLOUD_NOTE_LEVELS = 99;
+export const cloudNoteLevels = (section?: SectionKey) => CLOUD_NOTE_LEVELS + (section === 'planning' ? 1 : 0);
 
-export function canPlaceNote(roots: NoteNode[], parentId: string | null, branch: NoteNode): boolean {
-  return canPlaceNotes(roots,parentId,[branch]);
+export function canPlaceNote(roots: NoteNode[], parentId: string | null, branch: NoteNode, section?: SectionKey): boolean {
+  return canPlaceNotes(roots,parentId,[branch],section);
 }
 
-export function canPlaceNotes(roots: NoteNode[], parentId: string | null, branches: NoteNode[]): boolean {
+export function canPlaceNotes(roots: NoteNode[], parentId: string | null, branches: NoteNode[], section?: SectionKey): boolean {
   if (process.env.NEXT_PUBLIC_KATCHAMAK_DESKTOP === '1') return true;
   const level = parentId ? ancestorIds(roots, parentId).length + 2 : 1;
+  const limit = cloudNoteLevels(section);
   const fits = (node: NoteNode, at: number): boolean =>
-    at <= CLOUD_NOTE_LEVELS && node.children.every(child => fits(child, at + 1));
+    at <= limit && node.children.every(child => fits(child, at + 1));
   return branches.every(branch=>fits(branch,level));
 }
 

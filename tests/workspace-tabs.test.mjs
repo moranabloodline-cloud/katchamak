@@ -12,7 +12,7 @@ const actions=useKachamak.getState();actions.createNovel('Tabs QA','Tester');
 const projectId=useKachamak.getState().activeNovelId;
 const folder=actions.addNode('binder',null,'doc','World');actions.updateNode('binder',folder,{content:'<p>Keep this manuscript.</p>'});actions.openNoteTab(folder);actions.select(folder);
 const novel=()=>useKachamak.getState().novels.find(n=>n.id===projectId),keys=()=>workspaceTabs(novel()).map(tab=>tab.key);
-assert.deepEqual(keys(),['binder','codex','planning','research','templates','prompts','kanban',`note:${folder}`,'timeline','family','gallery']);
+assert.deepEqual(keys(),['binder','codex','planning','research','templates','prompts',`note:${folder}`,'timeline','family','gallery']);
 const sections=novel().sections,selection=useKachamak.getState().selectedNodeId,active=useKachamak.getState().activeTab;
 actions.moveWorkspaceTab(projectId,'timeline','binder');assert.equal(keys()[0],'timeline');
 actions.moveWorkspaceTab(projectId,`note:${folder}`,'codex');assert.deepEqual(keys().slice(0,4),['timeline','binder',`note:${folder}`,'codex']);
@@ -144,10 +144,10 @@ specialization.sections.family=[typed('Relations',{familyMembers:['Ada','Ben']})
 specialization.familyRelationships=[{from:'Ada',to:'Ben',kind:'custom',label:'Ally'}];
 specialization.sections.maps=[typed('Atlas',{image:'gallery:raster',mapAtlas:{features:[]}})];
 specialization.sections.finance=[typed('Sale',{transaction:{type:'income',amountMinor:275,date:'2026-11-29',description:''}})];
-specialization.sections.kanban=[typed('Board',{kanban:{columns:[{id:'first',title:'To do',cards:[{id:'card',title:'Card',description:'',priority:'Normal',due:'',cover:'gallery:raster'}]}]}})];
+specialization.sections.planning=[typed('Board',{kanban:{columns:[{id:'first',title:'To do',cards:[{id:'card',title:'Card',description:'',priority:'Normal',due:'',cover:'gallery:raster'}]}]}})];
 const {baseStyle}=await import('../src/lib/kachamak/book-style.ts');
 specialization.sections.publish=[typed('Style',{bookStyle:{...baseStyle,chapterImage:'gallery:raster'}})];
-for(const key of ['family','maps','publish','finance','kanban']){
+for(const key of ['family','maps','publish','finance','planning']){
   const book=cloneWorkspaceTab(specialization,key,target,key,true).novel;
   assert.ok(validCloudLibrary({novels:[book],collections:[]}),key);
   const newNote=book.sections[key][0].children[0];
@@ -155,8 +155,9 @@ for(const key of ['family','maps','publish','finance','kanban']){
   if(key==='family')assert.deepEqual(newNote.familyMembers,book.sections.codex.map(note=>note.id));
   if(key==='finance')assert.equal(book.financeCurrency,'RSD');
   if(key==='publish')assert.equal(newNote.bookStyle.chapterImage,'gallery:'+book.gallery[0].id);
-  if(key==='kanban')assert.equal(newNote.kanban.columns[0].cards[0].cover,'gallery:'+book.gallery[0].id);
+  if(key==='planning')assert.equal(newNote.kanban.columns[0].cards[0].cover,'gallery:'+book.gallery[0].id);
 }
+assert.throws(()=>cloneWorkspaceTab(specialization,'planning',target,'binder'),/no longer available/);
 assert.throws(()=>cloneWorkspaceTab(source,'timeline',target,'binder'),/no longer available/);
 assert.throws(()=>cloneWorkspaceTab(source,'binder',target,'timeline'),/no longer available/);
 assert.throws(()=>cloneWorkspaceTab(source,'binder',source,'codex'),/different/);

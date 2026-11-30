@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Map as MapIcon, BookOpenCheck, SquareKanban, Wallet, Images, Workflow, Plus, FolderOpen, BookOpen, LibraryBig, CalendarRange, Network, PanelsTopLeft, NotebookPen, Telescope, MessageSquareQuote } from 'lucide-react';
+import { Map as MapIcon, BookOpenCheck, Wallet, Images, Workflow, Plus, FolderOpen, BookOpen, LibraryBig, CalendarRange, Network, PanelsTopLeft, NotebookPen, Telescope, MessageSquareQuote } from 'lucide-react';
 import { useKachamak } from '@/lib/kachamak/store';
 import { type Novel, type TabKey, type WorkspaceTabKey } from '@/lib/kachamak/types';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
@@ -18,7 +18,6 @@ import {isDemoWorkspace} from '@/lib/kachamak/demo-workspace';
 const tabStyles = {
   maps: { icon: MapIcon, color: "#82bba7" },
   publish: { icon: BookOpenCheck, color: "#d6b58e" },
-  kanban: { icon: SquareKanban, color: '#83c4bb' },
   finance: { icon: Wallet, color: "#a3c69a" },
   gallery: { icon: Images, color: '#79c6b5' },
   binder: { icon: BookOpen, color: '#ecb66b' },
@@ -53,14 +52,18 @@ function SortableWorkspaceTab({tab,active,onOpen,onHide,onDelete,onClone}:{tab:{
 export function useOpenWorkspaceTab(novel: Novel | undefined) {
   const setTab=useKachamak(s=>s.setTab);
   const view=useKachamak(s=>s.view), setView=useKachamak(s=>s.setView);
-  const inGallery=useKachamak(s=>s.activeTab==='gallery'||s.activeTab==='finance'||s.activeTab==='kanban'||s.activeTab==='publish'||s.activeTab==='maps');
+  const inGallery=useKachamak(s=>s.activeTab==='gallery'||s.activeTab==='finance'||s.activeTab==='publish'||s.activeTab==='maps');
   const specialView=inGallery||view==='timeline'||view==='family'||view==='homepage';
   const lastNoteView=useRef(specialView?'write':view);
   useEffect(()=>{if(!specialView)lastNoteView.current=view;},[view,specialView]);
   return (key:TabKey)=>{
     if(!novel)return;
-    if (key === 'kanban' || key === 'maps') {
-      if(key==='maps')clearMapVisit(novel.id);
+    if (key === 'kanban' || (key.startsWith('note:') && findNode(novel.sections.planning, key.slice(5))?.kanban)) {
+      setTab(key);
+      return;
+    }
+    if (key === 'maps') {
+      clearMapVisit(novel.id);
       const state = useKachamak.getState(), roots = novel.sections[key] ?? [];
       const current = state.selectedNodeId ? findNode(roots, state.selectedNodeId) : null;
       setTab(key); setView('write'); state.select(current?.id ?? roots.find(n => !n.hidden)?.id ?? null);

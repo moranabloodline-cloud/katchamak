@@ -1,4 +1,5 @@
 import { INSPECTOR_TABS, SECTION_KEYS, type InspectorTabKey, type Novel, type SectionKey, type TabKey, type ViewMode } from './types';
+import {selectedPlanningBoard} from './planning-kanban';
 
 export type InspectorTabAction = 'hide' | 'show' | 'select';
 export type InspectorSettings = {hidden: InspectorTabKey[]; selected?: InspectorTabKey; width?: number; open?: boolean};
@@ -11,7 +12,7 @@ export function inspectorSettings(book: InspectorBook, workspace: TabKey): Inspe
 }
 
 type PanelState = {
-  activeNovelId: string | null; activeTab: TabKey; view: ViewMode; novels: Novel[];
+  activeNovelId: string | null; activeTab: TabKey; selectedNodeId?: string | null; view: ViewMode; novels: Novel[];
   rightPanelWidth: number; rightPanelOpen: boolean;
 };
 
@@ -23,7 +24,7 @@ export function clampInspectorWidth(px: number) {
 
 function currentSettings(state: PanelState) {
   const book = state.novels.find(book => book.id === state.activeNovelId);
-  return book?.inspectorByTab?.[state.view === 'homepage' ? 'homepage' : state.activeTab];
+  return book?.inspectorByTab?.[state.view === 'homepage' ? 'homepage' : selectedPlanningBoard(state) ? 'kanban' : state.activeTab];
 }
 
 export function inspectorWidth(state: PanelState) {
@@ -41,7 +42,7 @@ export function withInspectorLayout(book: Novel, state: PanelState, layout: {wid
   if (state.view === 'homepage') {
     return {...book, inspectorByTab: {...book.inspectorByTab, homepage: {...book.inspectorByTab?.homepage, ...layout}}};
   }
-  const tab = state.activeTab;
+  const tab = selectedPlanningBoard(state) ? 'kanban' : state.activeTab;
   const settings = {...inspectorSettings(book, tab), ...layout};
   return {...book, inspectorByTab: {...book.inspectorByTab, [tab]: settings}};
 }

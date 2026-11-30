@@ -5,18 +5,25 @@ import {useKachamak} from '../src/lib/kachamak/store.ts';
 import {branchSources,noteParents,moveNoteBranches} from '../src/lib/kachamak/tree-move.ts';
 
 const book=newNovel('Multi-select','Test'), other=newNovel('Other','Test');
-const node=(id,children=[])=>({id,title:id,kind:'doc',children,content:id,notes:'',synopsis:'',status:'Draft',label:''});
+const node=(id,children=[])=>({id,title:id,kind:'folder',children,content:id,notes:'',synopsis:'',status:'Draft',label:''});
 const forest=[node('a',[node('child',[node('leaf')])]),node('b'),node('c'),node('d',[node('last')])];
 const parents=noteParents(forest);
 const chosen=branchSources(['a','child','c'],parents);
-for (const section of SECTION_KEYS) {
+for (const section of SECTION_KEYS.filter(section=>section!=='kanban')) {
   book.sections[section]=forest;
   useKachamak.setState({novels:[book,other],activeNovelId:book.id});
   const {moveTreeNotes}=useKachamak.getState();
   const moved=()=>useKachamak.getState().novels[0].sections[section];
-  for (const target of ['leaf','a','child','missing']) assert.throws(()=>moveTreeNotes(book.id,section,chosen,target));
+  for (const target of ['leaf','a','child']) assert.throws(()=>moveTreeNotes(book.id,section,chosen,target));
+  if (section==='maps' || section==='publish') {
+    moveTreeNotes(book.id,section,chosen,'missing');
+    moveTreeNotes(other.id,section,chosen,'d');
+    assert.deepEqual(other.sections[section],[]);
+  } else {
+    assert.throws(()=>moveTreeNotes(book.id,section,chosen,'missing'));
+    assert.throws(()=>moveTreeNotes(other.id,section,chosen,'d'));
+  }
   assert.equal(moved(),forest);
-  assert.throws(()=>moveTreeNotes(other.id,section,chosen,'d'));
   moveTreeNotes(book.id,section,chosen,'d',{id:'last',side:'before'});
   assert.deepEqual(moved().map(n=>n.id),['b','d']);
   assert.deepEqual(moved()[1].children,[forest[0],forest[2],forest[3].children[0]]);

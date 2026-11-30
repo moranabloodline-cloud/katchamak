@@ -2,8 +2,9 @@ import {findProjectMap} from './project-maps';
 import {galleryImage, galleryImageRef, mapEditorImageRefs} from './project-image';
 import { v5 as namedUuid } from 'uuid';
 import { TABS, type NoteNode, type Novel, type SectionKey, type WorkspaceTabKey } from './types';
-import { ancestorIds, CLOUD_NOTE_LEVELS, findNodeInNovel, forEachNode, uid } from './utils';
+import { ancestorIds, cloudNoteLevels, findNodeInNovel, forEachNode, uid } from './utils';
 import { isWorkspaceTabHidden, workspaceTabs } from './workspace-tabs';
+import {containsKanbanBoard} from './planning-kanban';
 import { removeUnavailableNoteLinks } from './link-review';
 import { noteLinkInstructions, noteLinkTitle } from './note-links';
 import { HOME_ROOT, homepageEntry, type HomePageEntry, type HomeTarget } from './homepage';
@@ -33,6 +34,11 @@ export function cloneableWorkspaceTabs(novel: Novel) {
 export function cloneDestinationTabs(source:Novel, sourceTab:WorkspaceTabKey, destination:Novel): {key:WorkspaceTabKey;label:string;color?:string}[] {
   const kind=tabKind(source,sourceTab);
   if(kind==='canvas'||kind==='gallery')return [{key:kind,label:kind==='canvas'?'Canvas':'Gallery'}];
+  const location=noteLocation(source,sourceTab);
+  if (location && (location.node ? [location.node] : source.sections[location.section] ?? []).some(containsKanbanBoard)) {
+    const planning = workspaceTabs(destination).filter(tab => noteLocation(destination, tab.key)?.section === 'planning');
+    return planning.some(tab => tab.key === 'planning') ? planning : [{key:'planning',label:'Planning'}, ...planning];
+  }
   const compatible=cloneableWorkspaceTabs(destination).filter(tab=>tabKind(destination,tab.key)===kind);
   if(kind&&kind!=='notes'&&!compatible.some(tab=>tab.key===kind)){
     const systemTab=TABS.find(tab=>tab.key===kind);
@@ -223,7 +229,7 @@ export function cloneWorkspaceTab(source: Novel, sourceTab: WorkspaceTabKey, des
   if(from.section==='finance'&&destination.sections.finance?.length&&financeCurrency!==(destination.financeCurrency??'EUR'))
     throw new Error('The destination Finance tab uses a different currency.');
   const copy = (original: NoteNode, depth: number): NoteNode => {
-    if (depth >= CLOUD_NOTE_LEVELS) throw new Error('The copied notes would be nested too deeply. Choose a higher-level destination tab.');
+    if (depth >= cloudNoteLevels(to.section)) throw new Error('The copied notes would be nested too deeply. Choose a higher-level destination tab.');
     const node = structuredClone({ ...original, children: [] });
     if(node.noteMap?.kind==='map'){
       const id=mapping.get(node.noteMap.mapId)?.id??copyMap(node.noteMap.mapId)?.id;

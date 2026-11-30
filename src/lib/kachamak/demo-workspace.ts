@@ -1,4 +1,4 @@
-import { useKachamak } from './store';
+import { normalizeNovelSections, useKachamak } from './store';
 import type { NoteNode, Novel } from './types';
 
 export const isDemoWorkspace = () => typeof window !== 'undefined' && window.location.pathname === '/demo';
@@ -114,6 +114,7 @@ export function openDemoWorkspace(project: Novel) {
     ...(project.homepage ? {homepage:{...project.homepage, locked:true}} : {}),
     homePages: project.homePages?.map(page => ({...page, locked:true})),
   };
+  normalizeNovelSections(novel);
   useKachamak.setState({...actions, novels:[novel], activeNovelId:novel.id, activeTab:'binder', view:'homepage',
     selectedNodeId:null, paneAId:null, paneBId:null, renamingNodeId:null});
 }

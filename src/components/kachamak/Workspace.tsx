@@ -13,6 +13,7 @@ import { activeWritingEditor } from "./WorkspaceNavigation";
 import { PageFormatMenu } from "./PageFormatMenu";
 import { useOpenWorkspaceTab, WorkspaceTabs } from "./WorkspaceTabs";
 import { findNodeInNovel } from "@/lib/kachamak/utils";
+import { selectedPlanningBoard } from "@/lib/kachamak/planning-kanban";
 import { NoteLinkDialog } from "./NoteLinkDialog";
 import { NotesSection } from "./NotesSection";
 
@@ -77,6 +78,7 @@ export function Workspace() {
 
   const novel = novels.find((n) => n.id === activeNovelId);
   const pageView = useKachamak(s=>s.view);
+  const boardOpen = useKachamak(s => !!selectedPlanningBoard(s));
   const galleryOpen = activeTab==='gallery' && pageView!=='homepage';
   const trashOpen = activeTab==='trash' && pageView!=='homepage';
 
@@ -119,9 +121,9 @@ export function Workspace() {
             <EyeOff aria-hidden="true"/>
           </button>
           {demo ? <span className="col-span-3 flex items-center gap-1.5 whitespace-nowrap px-2 text-xs text-amber-200"><LockKeyhole aria-hidden="true" className="h-3.5 w-3.5 shrink-0"/>Read-only demo</span> : <>
-          <PageFormatMenu key={novel.id+':'+formatTab} projectId={novel.id} tab={formatTab==='trash'||formatTab==='gallery'||formatTab==='maps'||folder?.section==='maps'||formatTab==='publish'||folder?.section==='publish'||formatTab==='kanban'||folder?.section==='kanban'?null:formatTab} label={formatLabel}/>
+          {!boardOpen && <PageFormatMenu key={novel.id+':'+formatTab} projectId={novel.id} tab={formatTab==='trash'||formatTab==='gallery'||formatTab==='maps'||folder?.section==='maps'||formatTab==='publish'||folder?.section==='publish'?null:formatTab} label={formatLabel}/>}
           <button type="button" aria-label="Trash" title="Trash" aria-current={trashOpen?'page':undefined}
-            onClick={()=>openTab('trash')} className="workspace-action text-rose-300">
+            onClick={()=>openTab('trash')} className="workspace-action col-start-3 text-rose-300">
             <Trash2 aria-hidden="true"/>
           </button>
           <AccountMenu workspace/>
