@@ -146,6 +146,29 @@ for(const html of [selectedReport,'<div><div>'+copiedReport+'</div><div></div></
 }
 root.innerHTML=preparePastedContent(copiedReport.replaceAll(emptySegments,''),'','rich');
 assert.equal(segmentWidths().length,0,'A label and a score alone do not become a segmented chart');
+const conflictRow='<div><div><p><strong>Author vs. editor</strong></p><div></div>'+
+  '<h2><span><strong>98</strong></span><span><strong>%</strong></span></h2></div>'+
+  '<div>'+emptySegments+'</div><p><strong>Conflict:</strong> The characters disagree.</p>'+
+  '<p style="margin-bottom: 13px"><strong>Evidence:</strong> Chapter four.</p></div>';
+for(const html of [conflictRow,'<div><h2>External conflicts</h2><div>'+conflictRow+
+  conflictRow.replace('Author vs. editor','Editor vs. publisher').replace('98','85')+'</div></div>']) {
+  root.innerHTML=html;
+  const copiedText=root.textContent;
+  root.innerHTML=preparePastedContent(html,'','rich');
+  assert.equal(root.textContent,copiedText,'Restoring the chart keeps the surrounding analysis');
+  assert.deepEqual(segmentWidths()[0],[...Array(9).fill('100%'),'80%']);
+  const entry=root.querySelector('[data-draftopus-layout="segmented-entry"]');
+  const labels=entry.firstElementChild;
+  assert.deepEqual([...labels.children].map(el=>el.textContent),['Author vs. editor','98%']);
+  assert.equal(labels.lastElementChild.tagName,'SPAN');
+  assert.deepEqual([...entry.querySelectorAll(':scope > p')].map(el=>el.textContent),
+    ['Conflict: The characters disagree.','Evidence: Chapter four.']);
+  assert.equal(entry.lastElementChild.style.marginBottom,'13px');
+  root.innerHTML=preparePastedContent(root.innerHTML,'','rich');
+  assert.equal(root.querySelectorAll('[data-draftopus-layout="segmented-entry"]').length,html===conflictRow?1:2);
+}
+root.innerHTML=preparePastedContent(conflictRow.replaceAll(emptySegments,''),'','rich');
+assert.equal(segmentWidths().length,0,'Explanatory text does not prove that a chart was copied');
 const styledTrack='<div aria-hidden="true" style="display:flex;gap:4px">'+
   '<div style="height:11px;width:50%;background-color:#744acb"></div>'+
   '<div style="height:11px;width:50%;background-color:#119977"></div></div>';

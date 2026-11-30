@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-11-30 — Segmentirane trake u izveštajima.** Uvoz prepoznaje trake sa pratećim pasusima u istom bloku, kao i pojedinačne kopirane stavke. Procenat ostaje u redu sa nazivom. Broj segmenata dolazi iz prenetog HTML-a, a popunjenost iz vrednosti koja stiže uz traku.
+>
 > **2026-11-30 — Lepljenje sa izvornim formatom.** Vidljiv tekst ostaje u kopiji i kada je označen sa `aria-hidden`. Kada se HTML i običan tekst clipboarda mogu uskladiti, editor umeće cele izostavljene redove između odgovarajućih pasusa ili na rubovima iste celine. Nalepljeni HTML blokovi imaju sopstveni prored, font, poravnanje i razdelnike. Browser provera pokriva Ctrl+V, promenu formata taba i ponovno učitavanje.
 >
 > **2026-11-30 — Čišćenje pred objavu.** Uklonjeni su šablonski Prisma/SQLite primer, probni odgovor na `/api`, skripte starog preview okruženja i jednokratni generatori banera. Uputstva sada opisuju izdvojeni Sites build, GitHub CI i aktuelne naloge sa Lifetime i Cloud ponudama.

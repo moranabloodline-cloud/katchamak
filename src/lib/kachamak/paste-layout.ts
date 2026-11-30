@@ -5,7 +5,7 @@ import {sourceThemeAttribute} from './paste-source-hints';
 export const layoutAttribute = 'data-draftopus-layout';
 const columnsAttribute = 'data-draftopus-columns';
 const layouts = ['grid', 'card', 'callout', 'caption', 'table', 'bar', 'metric', 'chart', 'chart-row', 'chart-label', 'bar-track', 'photo-row', 'citation', 'shape',
-  'segmented-report', 'segmented-chart', 'segmented-label', 'segmented-strip', 'segmented-track', 'segmented-fill'];
+  'segmented-report', 'segmented-chart', 'segmented-entry', 'segmented-label', 'segmented-strip', 'segmented-track', 'segmented-fill'];
 export const pastedDocumentAttribute = 'data-draftopus-paste';
 
 export const pastedImageFormatAttribute = 'data-draftopus-image-format';
@@ -139,16 +139,20 @@ const metricValue = /^(?:[€$£¥]\s*)?[+-]?\d(?:[\d.,\s]*\d)?(?:\s*[%€$£¥]
 const markLayout = (element: Element, layout: string) => element.setAttribute(layoutAttribute, layout);
 
 function exportedSegmentedRow(row: Element) {
-  if (!row.matches('div') || row.childElementCount !== 2 ||
-    row.matches('[style],['+layoutAttribute+']') || row.querySelector('[style],['+layoutAttribute+']')) return;
-  const [header,strip] = Array.from(row.children);
-  if (!header.matches('div') || !strip.matches('div') || header.childElementCount !== 3 ||
+  if (!row.matches('div') || row.hasAttribute(layoutAttribute)) return;
+  const [header,strip,...details] = Array.from(row.children);
+  if (!header?.matches('div') || !strip?.matches('div') ||
+    details.some(detail=>!detail.matches('p,hr,blockquote')) ||
+    strip.matches('[style],['+layoutAttribute+']') || strip.querySelector('[style],['+layoutAttribute+']') ||
     strip.childElementCount < 2 || strip.childElementCount > 24 || textOf(strip)) return;
-  const [label,spacer,score] = Array.from(header.children);
+  const [label,...suffix] = Array.from(header.children);
+  const score = suffix.pop();
+  if (!label?.matches('p') || !score?.matches(blockHeadings) ||
+    suffix.length>1 || suffix.some(spacer=>!spacer.matches('div:empty'))) return;
   const emphasis = label.querySelector('strong,b');
   const percentage = /^(\d{1,3}(?:\.\d+)?)\s*%$/.exec(textOf(score));
-  if (!label.matches('p') || !emphasis || !textOf(label) || textOf(label) !== textOf(emphasis) ||
-    !spacer.matches('div:empty') || !score.matches(blockHeadings) || !percentage || Number(percentage[1]) > 100) return;
+  if (!emphasis || !textOf(label) || textOf(label) !== textOf(emphasis) ||
+    !percentage || Number(percentage[1]) > 100) return;
 
   // This export keeps the original three nested divs of every segment,
   // including the empty end cells, even when all presentation is stripped.
@@ -160,13 +164,13 @@ function exportedSegmentedRow(row: Element) {
       !track?.matches('div') || track.childElementCount !== 1 || !fill?.matches('div:empty')) return;
     tracks.push({track,fill:fill as HTMLElement});
   }
-  return {header,strip,score,tracks,value:Number(percentage[1])};
+  return {row,header,strip,score,tracks,spacer:suffix[0],hasDetails:details.length>0,value:Number(percentage[1])};
 }
 
 /** Restyle an exported chart before cleanup discards its unstyled segments.
  * A prose list of labels and percentages alone has no segment structure. */
 export function restorePastedSegmentedReports(root: HTMLElement) {
-  for (const group of root.querySelectorAll('div:not(['+layoutAttribute+'])')) {
+  for (const group of [root,...root.querySelectorAll('div:not(['+layoutAttribute+'])')]) {
     const children = Array.from(group.children);
     const caption = children.at(-1);
     if (caption?.matches('p,span') && !caption.querySelector(blockHeadings+',div,table')) children.pop();
@@ -174,20 +178,22 @@ export function restorePastedSegmentedReports(root: HTMLElement) {
     const rows = children.map(exportedSegmentedRow);
     if (!rows.every((row): row is NonNullable<typeof row> => !!row)) continue;
     const count = rows[0].tracks.length;
-    if (!rows.every(row=>row.tracks.length===count) ||
-      rows.length===1 && !group.previousElementSibling?.matches(blockHeadings)) continue;
+    if (!rows.every(row=>row.tracks.length===count)) continue;
 
     markLayout(group,'segmented-chart');
     const report = group.parentElement;
     if (report && !report.hasAttribute(layoutAttribute) && Array.from(report.children).some(el=>el.matches(blockHeadings))) {
       markLayout(report,'segmented-report');
     }
-    for (const {header,strip,score,tracks,value} of rows) {
+    for (const {row,header,strip,score,tracks,spacer,hasDetails,value} of rows) {
+      if (hasDetails) markLayout(row,'segmented-entry');
       markLayout(header,'segmented-label');
       markLayout(strip,'segmented-strip');
       const number = score.ownerDocument.createElement('span');
+      for (const attr of score.attributes) number.setAttribute(attr.name,attr.value);
       number.append(...score.childNodes);
       score.replaceWith(number);
+      spacer?.remove();
       tracks.forEach(({track,fill},index)=>{
         markLayout(track,'segmented-track');
         markLayout(fill,'segmented-fill');

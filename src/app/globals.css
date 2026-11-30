@@ -667,7 +667,12 @@ html[data-theme="light"] .kachamak-editor { --editor-web-link: #1d4ed8; }
   text-indent: 0;
 }
 .kachamak-editor [data-draftopus-layout="segmented-label"] > p { margin: 0 !important; text-indent: 0; }
-.kachamak-editor [data-draftopus-layout="segmented-label"] > span { font-variant-numeric: tabular-nums; }
+.kachamak-editor [data-draftopus-layout="segmented-label"] > span { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kachamak-editor [data-draftopus-layout="segmented-entry"] > :is(p,blockquote):not([data-editor-line-height]) {
+  --page-leading: 1.65;
+  line-height: var(--page-leading);
+}
+.kachamak-editor [data-draftopus-layout="segmented-entry"] > p { margin-block: .4em 0; }
 .kachamak-editor [data-draftopus-layout="segmented-strip"] {
   display: flex;
   gap: 4px;
