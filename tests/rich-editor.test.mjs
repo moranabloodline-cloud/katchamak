@@ -76,5 +76,18 @@ for(const key of ['paste-open','paste-reopen']){
 }
 assert.equal(spacingWrites,1,'Only the edit is saved');
 assert.match(currentPaste,/<h1>History<\/h1><ul><li><span>Founding revised<\/span><\/li><\/ul>/);
+const nestedPaste='<div data-draftopus-paste><div><h2>Overview</h2><p></p><ul><li>Detail</li></ul><p><br></p><p style="margin-top: 1em"></p></div></div>';
+let nestedHtml=nestedPaste;
+for(const key of ['nested-open','nested-reopen']){
+ await React.act(async()=>root.render(React.createElement(RichEditor,{key,html:nestedHtml,onChange:value=>{nestedHtml=value;}})));
+ const blocks=box.querySelector('[data-draftopus-paste] > div');
+ assert.deepEqual([...blocks.children].map(el=>el.tagName),key==='nested-open'?['H2','UL','P','P']:['H2','UL','P']);
+ assert.equal(blocks.lastElementChild.style.marginTop,'1em');
+ if(key==='nested-open'){
+   blocks.querySelector('p > br').parentElement.replaceChildren();
+   await React.act(async()=>blocks.dispatchEvent(new dom.InputEvent('input',{bubbles:true,inputType:'deleteContentBackward'})));
+   assert.deepEqual([...blocks.children].map(el=>el.tagName),['H2','UL','P']);
+ }
+}
 await React.act(async()=>root.unmount());
 console.log('RichEditor passed: safe HTML, internal navigation, paste, typed list dividers, Enter fallback and Undo in every note tab.');

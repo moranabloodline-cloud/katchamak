@@ -12,7 +12,7 @@ type PrepareMedia = (element: Element, declarations: string) => Node | null;
 /** Empty clipboard wrappers can leave a paragraph with no caret line. An
  * explicit blank line has a break, while source spacers carry attributes. */
 export function removeEmptyPastedParagraphs(container: Element) {
-  for (const paragraph of container.querySelectorAll(':scope > p:empty')) {
+  for (const paragraph of container.querySelectorAll('p:empty')) {
     if (!paragraph.hasAttributes()) paragraph.remove();
   }
 }

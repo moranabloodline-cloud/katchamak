@@ -1,3 +1,5 @@
+> **2026-11-30 — Sačuvani razmaci u zajedničkom editoru.** Ugnježđeni prazni HTML paragrafi uklanjaju se iz nalepljenog sadržaja pri prikazu i brisanju. Namerni prelomi i stilizovani razmaci ostaju. Beleška pri izmeni pamti i nasleđeni prored, zajedno sa ostalim podešavanjima stranice.
+>
 > **2026-11-30 — Izdvojena Paddle Live provera.** Testni nalog dobija privatni popust od 100% za Lifetime i Cloud, uključujući svaku Cloud obnovu. Lokalni test prošao je od potpisane Paddle potvrde do aktivne licence i aktivnog Clouda. Završna provera čeka da vlasnik potvrdi kupovine od 0 € u Live obrascu.
 
 > **2026-11-30 — Format pri lepljenju.** Editor čuva prored i razmake između pasusa preuzetih iz HTML-a. Kada se u kopiji sačuvaju segmenti grafikona, prikazuje trake i procente u istom redu. Prikaz se čuva uz sadržaj beleške.

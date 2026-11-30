@@ -148,6 +148,9 @@ export function RichEditor({
   const handleInput = (event?: {nativeEvent?: Event}) => {
     if (!ref.current) return;
     const input=event?.nativeEvent as InputEvent|undefined;
+    if(input?.inputType?.startsWith('delete')){
+      for(const pasted of ref.current.querySelectorAll('['+pastedDocumentAttribute+']'))removeEmptyPastedParagraphs(pasted);
+    }
     if(!pasting.current&&!input?.isComposing&&input?.inputType&&['insertText','insertParagraph','insertLineBreak','insertCompositionText'].includes(input.inputType))wrapRootParagraphs(ref.current);
     if(pasting.current){
       repairListWrappers(ref.current);

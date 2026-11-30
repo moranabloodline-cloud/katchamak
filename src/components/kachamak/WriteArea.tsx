@@ -369,13 +369,14 @@ export function EditorPage({ node, section, continuous=false }: { node: NoteNode
               noteId={node.id}
               html={node.content}
               onChange={(html, images) => {
-                const keepAppearance = html !== node.content && !node.pageSettings?.page && !isNormalizingEditorContent();
+                const pageSettings = node.pageSettings;
+                const keepAppearance = html !== node.content && (!pageSettings?.page || !pageSettings.spacing) && !isNormalizingEditorContent();
                 updateNode(section, node.id, {
                   content: html,
                   ...(keepAppearance && {
                     pageSettings: {
                       font: appearance.font,
-                      ...(appearance.explicitSpacing && {spacing: appearance.explicitSpacing}),
+                      spacing: appearance.spacing,
                       page: appearance.page,
                     },
                     bodyFontSize: appearance.size,
