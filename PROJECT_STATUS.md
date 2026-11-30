@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-11-30 — Provera lepljenja na praznoj belešci.** Kopija čuva CSS slojeve grafikona, prikazne dimenzije i boje SVG-a, prozirnost PNG-a i raspored složenih tabela. Nalepljeni HTML zadržava sopstveni font, prored i prazne redove. U sačuvanom Conflict Analysis izveštaju nedostaju trake, pa prikaz obnavlja njihovih deset segmenata iz sačuvanih procenata. Redosled i tekst analize ostaju isti.
+>
 > **2026-11-30 — Segmentirane trake u izveštajima.** Uvoz prepoznaje trake sa pratećim pasusima u istom bloku, kao i pojedinačne kopirane stavke. Procenat ostaje u redu sa nazivom. Broj segmenata dolazi iz prenetog HTML-a, a popunjenost iz vrednosti koja stiže uz traku.
 >
 > **2026-11-30 — Lepljenje sa izvornim formatom.** Vidljiv tekst ostaje u kopiji i kada je označen sa `aria-hidden`. Kada se HTML i običan tekst clipboarda mogu uskladiti, editor umeće cele izostavljene redove između odgovarajućih pasusa ili na rubovima iste celine. Nalepljeni HTML blokovi imaju sopstveni prored, font, poravnanje i razdelnike. Browser provera pokriva Ctrl+V, promenu formata taba i ponovno učitavanje.
@@ -925,6 +927,12 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-11-30 — PNG, JPG, grafikoni i tabele u clipboardu
+
+U pregledniku je upoređen isti uzorak pre i posle lepljenja u praznu Planning belešku. Veličine slika, razmak i spajanje ćelija, prelom reda, prazan red i segmenti CSS grafikona su provereni pri lepljenju i posle ponovnog otvaranja. Sa podešavanjima taba Courier New 18 pt i dvostrukim proredom, nalepljeni uzorak zadržava Georgia 16 px, prored 26 px i razmak posle pasusa 18 px.
+
+Regresije za lepljenje, zajednički editor, tabele, liste i podešavanja projekta prolaze. Širi test formata na Windowsu prijavljuje isti nedostajući Note inspector i na prethodnom commitu.
 
 ### 2026-11-30 — Prva runda čišćenja pred objavu
 

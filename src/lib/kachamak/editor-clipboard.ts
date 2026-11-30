@@ -2,6 +2,7 @@ import type {GalleryEntry} from './gallery';
 import {galleryImage, galleryImageRef, editorImageAttribute, type GalleryImage} from './project-image';
 import {pasteMediaAttribute, preparePastedContent, type PasteMode} from './paste-content';
 import {pastedImageFormatAttribute, pastedImageSize} from './paste-layout';
+import {colorLiteral, sourceLength} from './paste-source-layout';
 import {directImageLink, formatEditorMedia, formatEditorMediaHtml} from './editor-media';
 
 type ClipboardContent = {html: string; text: string; markdown: string; files: Blob[]};
@@ -93,24 +94,40 @@ const svgGeometry = 'path,rect,circle,ellipse,line,polyline,polygon,text';
 const svgTags = ['svg','g','path','rect','circle','ellipse','line','polyline','polygon','text','tspan','title','desc','defs','lineargradient','radialgradient','stop','clippath'];
 const svgAttributes = ['xmlns','viewBox','preserveAspectRatio','id','d','points','x','y','x1','x2','y1','y2','cx','cy','r','rx','ry','dx','dy','width','height',
   'fill','fill-rule','fill-opacity','stroke','stroke-width','stroke-opacity','stroke-linecap','stroke-linejoin','stroke-dasharray','opacity','transform',
-  'font-size','font-weight','text-anchor','dominant-baseline','clip-path','offset','stop-color','stop-opacity','gradientUnits','gradientTransform','fx','fy'];
+  'font-size','font-weight','text-anchor','dominant-baseline','clip-path','offset','color','stop-color','stop-opacity','gradientUnits','gradientTransform','fx','fy'];
+const svgLocalReference = /^url\(\s*#[\w:.-]+\s*\)$/i;
+const svgPaint = ['fill','stroke','color','stop-color'];
+const svgPresentation = ['fill-rule','fill-opacity','stroke-width','stroke-opacity','stroke-linecap','stroke-linejoin',
+  'stroke-dasharray','opacity','font-size','font-weight','text-anchor','dominant-baseline','stop-opacity'];
 
 async function svgBitmap(source: string) {
   const {default:DOMPurify} = await import('dompurify');
   const template = document.createElement('template');
   template.innerHTML = DOMPurify.sanitize(source,{
-    ALLOWED_TAGS:svgTags,ALLOWED_ATTR:svgAttributes,ALLOW_DATA_ATTR:false,ALLOW_ARIA_ATTR:false,FORBID_TAGS:['script','style','foreignobject','image','use'],
+    ALLOWED_TAGS:svgTags,ALLOWED_ATTR:[...svgAttributes,'style'],ALLOW_DATA_ATTR:false,ALLOW_ARIA_ATTR:false,FORBID_TAGS:['script','style','foreignobject','image','use'],
   });
   const svg = template.content.querySelector('svg');
   if (!svg?.querySelector(svgGeometry)) throw new Error('No static SVG shapes were copied.');
+  const size = pastedImageSize(svg,svg.getAttribute('style') ?? '');
   for (const node of [svg,...svg.querySelectorAll('*')]) {
     for (const attribute of Array.from(node.attributes)) {
-      if (/url\s*\(/i.test(attribute.value) && !/^url\(\s*#[\w:.-]+\s*\)$/i.test(attribute.value))node.removeAttribute(attribute.name);
+      if (/url\s*\(/i.test(attribute.value) && !svgLocalReference.test(attribute.value) && attribute.name!=='style') node.removeAttribute(attribute.name);
     }
+    const style = (node as SVGElement).style;
+    for (const property of svgPaint) {
+      const paint = style.getPropertyValue(property).trim();
+      if (colorLiteral(paint) || svgLocalReference.test(paint)) node.setAttribute(property,paint);
+    }
+    for (const property of svgPresentation) {
+      const value = style.getPropertyValue(property).trim();
+      if (value && value.length <= 100 && /^[\d\w.% ,+-]+$/.test(value)) node.setAttribute(property,value);
+    }
+    node.removeAttribute('style');
   }
   const viewBox = svg.getAttribute('viewBox')?.split(/[\s,]+/).map(Number);
-  const width = viewBox?.[2] || Number(svg.getAttribute('width')) || 320;
-  const height = viewBox?.[3] || Number(svg.getAttribute('height')) || 240;
+  const pixelLength = (value: string) => value.endsWith('px') ? parseFloat(sourceLength(value,8192)) : 0;
+  const width = pixelLength(size.cssWidth) || size.width || viewBox?.[2] || 320;
+  const height = pixelLength(size.cssHeight) || size.height || viewBox?.[3] || 240;
   if (!(width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height)))throw new Error('Invalid SVG dimensions.');
   const scale = Math.min(1280 / width, 960 / height, 2);
   svg.setAttribute('xmlns','http://www.w3.org/2000/svg');
@@ -209,7 +226,7 @@ export async function prepareEditorClipboard(
     const key = existing?.id || (chartSnapshot && url ? 'chart:'+url : url);
     const img = makeImage(doc,{title,url,reference:imageReference(src),existing,blob,chartSnapshot,
       svg:svg && source.outerHTML.length <= 1024*1024 ? source.outerHTML : undefined}, key);
-    if (mode === 'rich' && !svg) {
+    if (mode === 'rich') {
       const size = pastedImageSize(source,declarations);
       if (size.width)img.width = size.width;
       if (size.height)img.height = size.height;
@@ -220,7 +237,7 @@ export async function prepareEditorClipboard(
       if (size.objectFit)img.style.objectFit = size.objectFit;
       if (size.objectPosition)img.style.objectPosition = size.objectPosition;
       if (size.borderRadius)img.style.borderRadius = size.borderRadius;
-      if (size.aspectRatio || size.objectPosition || size.borderRadius)img.setAttribute(pastedImageFormatAttribute,'');
+      img.setAttribute(pastedImageFormatAttribute,'');
       if (size.alignment==='left' || size.alignment==='right')img.style.float=size.alignment;
       if (size.alignment==='center'){img.style.display='block';img.style.marginInline='auto';}
     }

@@ -82,7 +82,7 @@ function flowOf(element: HTMLElement, source: CSSStyleDeclaration) {
   if (component === 'col' || direction === 'col' && element.childElementCount > 1) return 'column';
 }
 
-function colorLiteral(value: string) {
+export function colorLiteral(value: string) {
   return /^(?:#[\da-f]{3,8}|[a-z]{1,24}|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([\da-z.,%+ /-]+\))$/i.test(value) ? value : '';
 }
 
@@ -107,7 +107,7 @@ function fontFamily(value: string) {
 function boxStyle(source: CSSStyleDeclaration, style: CSSStyleDeclaration) {
   style.width = sourceLength(source.width, 1600, 100);
   style.maxWidth = sourceLength(source.maxWidth, 1600, 100);
-  style.height = sourceLength(source.height, 1200);
+  style.height = sourceLength(source.height, 1200, 100);
   style.minHeight = sourceLength(source.minHeight, 320);
   style.aspectRatio = sourceAspectRatio(source.aspectRatio);
   style.borderRadius = sourceRadius(source.borderRadius);
@@ -117,7 +117,10 @@ function boxStyle(source: CSSStyleDeclaration, style: CSSStyleDeclaration) {
   for (const property of ['marginLeft','marginRight','marginInlineStart','marginInlineEnd'] as const) {
     style[property] = source[property]==='auto' ? 'auto' : signedLength(source[property],96,30);
   }
-  if (style.aspectRatio && source.overflow==='hidden') style.overflow='hidden';
+  if ((style.height || style.aspectRatio) && /^(hidden|clip)$/.test(source.overflow)) {
+    style.overflow = source.overflow;
+    if (source.position === 'relative') style.position = 'relative';
+  }
   if (['solid','dashed','dotted','double'].includes(source.borderStyle) && sourceLength(source.borderWidth, 8)) {
     style.borderStyle = source.borderStyle;
     style.borderWidth = source.borderWidth;
@@ -153,9 +156,17 @@ export function pastedSourceStyle(element: HTMLElement, source: CSSStyleDeclarat
       style.flexDirection = source.flexDirection;
     }
   }
-  if (element.matches(blockTags+',p,span,h1,h2,h3,h4,h5,h6,blockquote,figcaption,table,td,th,pre,li,hr') ||
+  if (element.matches(blockTags+',p,span,h1,h2,h3,h4,h5,h6,blockquote,figcaption,table,tr,td,th,col,colgroup,pre,li,hr') ||
     element.matches('[role="separator"],[data-d-component="divider"]')) {
     boxStyle(source, style);
+  }
+  // The parent has already been sanitized. Only position artwork inside a clipped box.
+  const parent = element.parentElement?.style;
+  if (source.position === 'absolute' && parent?.position === 'relative' &&
+    /^(hidden|clip)$/.test(parent.overflow) && element.matches('div,span') &&
+    !element.textContent?.trim() && !element.querySelector('img,a,table')) {
+    style.position = 'absolute';
+    for (const edge of ['top','right','bottom','left'] as const) style[edge] = signedLength(source[edge], 1200, 100);
   }
   // Preserve item sizing and placement as well as the container's layout.
   for (const key of ['flexGrow','flexShrink'] as const) {

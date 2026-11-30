@@ -62,7 +62,7 @@ assert.equal(root.querySelector('[data-draftopus-layout="card"] h2').textContent
 assert.equal(root.querySelector('figcaption').textContent,'Coastline');
 assert.equal(root.querySelector('p').style.lineHeight,'1.6');
 assert.equal(root.querySelector('p').style.textAlign,'center');
-assert.equal(root.querySelector('th').style.width,'40%');
+assert.equal(root.querySelector('col').style.width,'40%');
 assert.equal(root.querySelector('th').style.padding,'6px');
 assert.equal(root.querySelector('td').colSpan,2);
 assert.equal(root.querySelector('[data-draftopus-layout="bar"]').style.width,'25%');
@@ -169,6 +169,56 @@ for(const html of [conflictRow,'<div><h2>External conflicts</h2><div>'+conflictR
 }
 root.innerHTML=preparePastedContent(conflictRow.replaceAll(emptySegments,''),'','rich');
 assert.equal(segmentWidths().length,0,'Explanatory text does not prove that a chart was copied');
+const flattenedEntry = (label,score) => '<div><div><p><span><span><strong>'+label+
+  '</strong></span></span></p><h2><span><strong>'+score+'</strong></span><span><strong>%</strong></span></h2></div>'+
+  '<p><span><strong>Conflict:</strong> An editor disagrees with the author.</span></p>'+
+  '<p><span><strong>Evidence:</strong> Chapter four.</span></p></div>';
+const omittedStrips = '<div><div><h2>1. External Conflicts</h2><div>'+
+  flattenedEntry('Author vs. editor',98)+flattenedEntry('Author vs. publisher',95)+'</div>'+
+  '<h2>2. Internal Conflicts</h2><div>'+flattenedEntry('Duty vs. attachment',100)+flattenedEntry('Pride vs. fear',0)+
+  '<p>Editorial estimates.</p></div></div></div>';
+const flattenedWidths = [98,95,100,0].map(value=>Array.from({length:10},(_,index)=>
+  Math.max(0,Math.min(100,value*10-index*100))+'%'));
+for (const saved of [false,true]) {
+  root.innerHTML = omittedStrips;
+  const original = root.textContent;
+  if (saved) {
+    root.innerHTML = '<div data-draftopus-paste="source">'+omittedStrips+'</div>';
+    formatPastedReports(root);
+  } else root.innerHTML = preparePastedContent(omittedStrips,'','rich');
+  assert.deepEqual(segmentWidths(),flattenedWidths);
+  assert.equal(root.textContent,original);
+  assert.deepEqual([...root.querySelectorAll('[data-draftopus-layout="segmented-label"] > span')].map(el=>el.textContent),
+    ['98%','95%','100%','0%']);
+  const formatted = root.innerHTML;
+  formatPastedReports(root);
+  assert.equal(root.innerHTML,formatted,'Restoration does not add a second set of bars');
+}
+root.innerHTML = preparePastedContent(omittedStrips.replace(/(External|Internal) Conflicts/g,'Ordinary rankings'),'','rich');
+assert.equal(segmentWidths().length,0);
+const paintedBars = '<div style="display:flex;gap:4px"><div style="flex:1 1 0%;height:12px;position:relative;overflow:hidden;background:#37373b">'+
+  '<div style="position:absolute;inset:0 auto auto 0;width:75%;height:100%;background:#6cbd9a"></div></div>'+
+  '<div style="height:8px"></div></div>';
+root.innerHTML = preparePastedContent(paintedBars,'','rich');
+const box = root.querySelector('[data-draftopus-flow="row"]');
+const [track,spacer] = [...box.children];
+assert.equal(track.style.overflow,'hidden');
+assert.equal(track.style.height,'12px');
+assert.equal(track.firstElementChild.style.height,'100%');
+assert.equal(track.firstElementChild.style.width,'75%');
+assert.equal(track.firstElementChild.style.position,'absolute');
+assert.equal(spacer.style.height,'8px','Explicit empty spacing is part of the copy');
+root.innerHTML = preparePastedContent(
+  '<table style="border-collapse:separate;border-spacing:3px 5px;table-layout:fixed"><caption style="caption-side:bottom">Data</caption>'+
+  '<colgroup><col style="width:40%"><col style="width:60%"></colgroup><tr><th colspan="2">Heading</th></tr>'+
+  '<tr><th rowspan="2">Book</th><td>Opening</td></tr><tr><td>Ending</td></tr></table>','','rich');
+const copiedTable = root.querySelector('table');
+assert.equal(copiedTable.style.borderCollapse,'separate');
+assert.equal(copiedTable.style.borderSpacing,'3px 5px');
+assert.equal(copiedTable.caption.style.captionSide,'bottom');
+assert.deepEqual([...copiedTable.querySelectorAll('col')].map(col=>col.style.width),['40%','60%']);
+assert.equal(copiedTable.rows[0].cells[0].colSpan,2);
+assert.equal(copiedTable.rows[1].cells[0].rowSpan,2);
 const styledTrack='<div aria-hidden="true" style="display:flex;gap:4px">'+
   '<div style="height:11px;width:50%;background-color:#744acb"></div>'+
   '<div style="height:11px;width:50%;background-color:#119977"></div></div>';

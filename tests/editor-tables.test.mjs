@@ -53,6 +53,18 @@ const values = table => [...table.rows].map(row => [...row.cells].map(cell => ce
   assert.equal(fitted.rows[1].style.height,'55px');
 }
 
+{
+  const note = editor(preparePastedContent(
+    '<table><colgroup><col style="width:40%"><col style="width:60%"></colgroup>'+
+    '<tr><th colspan="2">Heading</th></tr><tr><td>Scene</td><td>Act</td></tr></table>','','rich'));
+  const aligned = edit(note,1,0,{type:'align',horizontal:'right'});
+  assert.deepEqual([...aligned.querySelectorAll('col')].map(col=>col.style.width),['40%','60%']);
+  const expanded = edit(note,1,0,{type:'insertColumn',edge:'after'});
+  assert.equal(expanded.querySelector('colgroup'),null);
+  assert.equal(expanded.rows[0].cells[0].colSpan,3);
+  assert.deepEqual([...expanded.rows[1].cells].map(cell=>cell.textContent),['Scene','','Act']);
+}
+
 // Insertion at a selection keeps the manuscript on both sides and records one edit.
 {
   const other = editor('<p>Other pane</p>');

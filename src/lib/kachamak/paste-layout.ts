@@ -10,7 +10,7 @@ export const pastedDocumentAttribute = 'data-draftopus-paste';
 
 export const pastedImageFormatAttribute = 'data-draftopus-image-format';
 export const pastedLayoutAttributes = [layoutAttribute, columnsAttribute, sourceFlowAttribute, sourceSizeAttribute,
-  sourceThemeAttribute, pastedImageFormatAttribute, 'data-editor-line-height', 'width', 'height', 'scope', 'alt'];
+  sourceThemeAttribute, pastedImageFormatAttribute, 'data-editor-line-height', 'width', 'height', 'scope', 'alt', 'span'];
 
 export function pastedImageSize(element: Element, declarations: string) {
   const style=element.ownerDocument.createElement('span').style;
@@ -20,8 +20,8 @@ export function pastedImageSize(element: Element, declarations: string) {
   return {
     width: width > 0 && width <= 8192 ? Math.round(width) : undefined,
     height: height > 0 && height <= 8192 ? Math.round(height) : undefined,
-    cssWidth: sourceLength(style?.width || '', 2400, 100),
-    cssHeight: sourceLength(style?.height || '', 2400, 100),
+    cssWidth: sourceLength(style.width || element.getAttribute('width') || '', 2400, 100),
+    cssHeight: sourceLength(style.height || element.getAttribute('height') || '', 2400, 100),
     cssMaxWidth: sourceLength(style?.maxWidth || '', 2400, 100),
     aspectRatio: sourceAspectRatio(style.aspectRatio),
     objectFit: ['contain','cover','fill','scale-down','none'].includes(style?.objectFit) ? style.objectFit : '',
@@ -54,8 +54,11 @@ function layoutOf(element: HTMLElement, source: CSSStyleDeclaration, style: CSSS
   if (grid) {
     return { kind: 'grid', columns: gridColumns(source, Math.max(2, children.length)) };
   }
-  if (element.matches('div,span') && !children.length && !element.textContent?.trim() && style.backgroundColor && style.height) {
-    if (sourceLength(source.height, 32) && /^\d+(?:\.\d+)?%$/.test(style.width)) return {kind:'bar'};
+  if (element.matches('div,span') && !element.textContent?.trim() &&
+    children.every(child=>child.matches('div,span')) &&
+    (style.height || style.minHeight || style.aspectRatio && style.width)) {
+    if (!children.length && style.backgroundColor && sourceLength(source.height, 32) &&
+      /^\d+(?:\.\d+)?%$/.test(style.width)) return {kind:'bar'};
     return {kind:'shape'};
   }
 }
@@ -72,9 +75,21 @@ export function pastedEditorialFormat(element: HTMLElement, declarations: string
     if (layout.columns) attributes[columnsAttribute] = String(layout.columns);
   }
   if (['left', 'center', 'right', 'justify', 'start', 'end'].includes(source.textAlign)) style.textAlign = source.textAlign;
-  if (element.matches('table,td,th') || layout?.kind === 'bar') {
+  if (element.matches('table,td,th,col,colgroup') || layout?.kind === 'bar') {
     style.width = sourceLength(source.width || element.getAttribute('width')?.replace(/^\d+$/, '$&px') || '', 2400, 100);
   }
+  if (element.matches('table')) {
+    if (['collapse','separate'].includes(source.borderCollapse)) style.borderCollapse = source.borderCollapse;
+    const spacing = source.borderSpacing || element.getAttribute('cellspacing')?.replace(/^\d+$/, '$&px') || '';
+    const lengths = spacing.trim().split(/\s+/).map(length => sourceLength(length, 32));
+    if (lengths.length <= 2 && lengths.every(Boolean)) style.borderSpacing = lengths.join(' ');
+    if (['auto','fixed'].includes(source.tableLayout)) style.tableLayout = source.tableLayout;
+  }
+  if (element.matches('col,colgroup')) {
+    const span = Number(element.getAttribute('span'));
+    if (Number.isInteger(span) && span > 1 && span <= 1000) attributes.span = String(span);
+  }
+  if (element.matches('caption') && ['top','bottom'].includes(source.captionSide)) style.captionSide = source.captionSide;
   if (element.matches('td,th')) {
     for (const side of ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'] as const) {
       style[side] = sourceLength(source[side], 24);
@@ -102,27 +117,6 @@ export function pastedProgress(source: Element) {
   return container;
 }
 
-// The table editor owns column mutations. Carry width hints into cells so a
-// pasted colgroup cannot become misaligned after inserting or deleting a column.
-export function transferPastedColumnWidths(root: ParentNode) {
-  for (const table of root.querySelectorAll('table')) {
-    const columns = Array.from(table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col'));
-    const firstRow = table.rows[0];
-    if (!columns.length || !firstRow) continue;
-    let index = 0, remaining = columns[0].span;
-    for (const cell of Array.from(firstRow.cells)) {
-      const column = columns[index];
-      if (!column) break;
-      if (cell.colSpan === 1 && !cell.style.width && !cell.hasAttribute('width')) {
-        const width = column.style.width || column.getAttribute('width')?.replace(/^\d+$/, '$&px') || '';
-        cell.style.width = sourceLength(width, 2400, 100);
-      }
-      remaining -= cell.colSpan;
-      while (remaining <= 0 && ++index < columns.length) remaining += columns[index].span;
-    }
-  }
-}
-
 export function finishPastedEditorialLayout(root: ParentNode) {
   for (const table of root.querySelectorAll('table')) {
     if (table.parentElement?.getAttribute(layoutAttribute) === 'table' || table.closest('td,th')) continue;
@@ -138,13 +132,8 @@ const blockHeadings = 'h1,h2,h3,h4,h5,h6';
 const metricValue = /^(?:[€$£¥]\s*)?[+-]?\d(?:[\d.,\s]*\d)?(?:\s*[%€$£¥]|\s+[\p{L}²³]+(?:\s+[\p{L}²³]+)?)?$/u;
 const markLayout = (element: Element, layout: string) => element.setAttribute(layoutAttribute, layout);
 
-function exportedSegmentedRow(row: Element) {
-  if (!row.matches('div') || row.hasAttribute(layoutAttribute)) return;
-  const [header,strip,...details] = Array.from(row.children);
-  if (!header?.matches('div') || !strip?.matches('div') ||
-    details.some(detail=>!detail.matches('p,hr,blockquote')) ||
-    strip.matches('[style],['+layoutAttribute+']') || strip.querySelector('[style],['+layoutAttribute+']') ||
-    strip.childElementCount < 2 || strip.childElementCount > 24 || textOf(strip)) return;
+function segmentedHeading(header: Element | undefined) {
+  if (!header?.matches('div')) return;
   const [label,...suffix] = Array.from(header.children);
   const score = suffix.pop();
   if (!label?.matches('p') || !score?.matches(blockHeadings) ||
@@ -153,10 +142,22 @@ function exportedSegmentedRow(row: Element) {
   const percentage = /^(\d{1,3}(?:\.\d+)?)\s*%$/.exec(textOf(score));
   if (!emphasis || !textOf(label) || textOf(label) !== textOf(emphasis) ||
     !percentage || Number(percentage[1]) > 100) return;
+  return {header,score,spacer:suffix[0],value:Number(percentage[1])};
+}
+
+type SegmentedTrack = {track: Element; fill: HTMLElement};
+
+function exportedSegmentedRow(row: Element) {
+  if (!row.matches('div') || row.hasAttribute(layoutAttribute)) return;
+  const [header,strip,...details] = Array.from(row.children);
+  const heading = segmentedHeading(header);
+  if (!heading || !strip?.matches('div') || details.some(detail=>!detail.matches('p,hr,blockquote')) ||
+    strip.matches('[style],['+layoutAttribute+']') || strip.querySelector('[style],['+layoutAttribute+']') ||
+    strip.childElementCount < 2 || strip.childElementCount > 24 || textOf(strip)) return;
 
   // This export keeps the original three nested divs of every segment,
   // including the empty end cells, even when all presentation is stripped.
-  const tracks: { track: Element; fill: HTMLElement }[] = [];
+  const tracks: SegmentedTrack[] = [];
   for (const cell of strip.children) {
     const track = cell.firstElementChild;
     const fill = track?.firstElementChild;
@@ -164,7 +165,30 @@ function exportedSegmentedRow(row: Element) {
       !track?.matches('div') || track.childElementCount !== 1 || !fill?.matches('div:empty')) return;
     tracks.push({track,fill:fill as HTMLElement});
   }
-  return {row,header,strip,score,tracks,spacer:suffix[0],hasDetails:details.length>0,value:Number(percentage[1])};
+  return {...heading,row,strip,tracks,hasDetails:details.length>0};
+}
+
+function applySegmentedChart(group: Element, rows: NonNullable<ReturnType<typeof exportedSegmentedRow>>[]) {
+  markLayout(group,'segmented-chart');
+  const report = group.parentElement;
+  if (report && !report.hasAttribute(layoutAttribute) && Array.from(report.children).some(el=>el.matches(blockHeadings))) {
+    markLayout(report,'segmented-report');
+  }
+  for (const {row,header,strip,score,tracks,spacer,hasDetails,value} of rows) {
+    if (hasDetails) markLayout(row,'segmented-entry');
+    markLayout(header,'segmented-label');
+    markLayout(strip,'segmented-strip');
+    const number = score.ownerDocument.createElement('span');
+    for (const attr of score.attributes) number.setAttribute(attr.name,attr.value);
+    number.append(...score.childNodes);
+    score.replaceWith(number);
+    spacer?.remove();
+    tracks.forEach(({track,fill},index)=>{
+      markLayout(track,'segmented-track');
+      markLayout(fill,'segmented-fill');
+      fill.style.width = Number(Math.max(0,Math.min(100,value*tracks.length-index*100)).toFixed(4))+'%';
+    });
+  }
 }
 
 /** Restyle an exported chart before cleanup discards its unstyled segments.
@@ -180,27 +204,44 @@ export function restorePastedSegmentedReports(root: HTMLElement) {
     const count = rows[0].tracks.length;
     if (!rows.every(row=>row.tracks.length===count)) continue;
 
-    markLayout(group,'segmented-chart');
-    const report = group.parentElement;
-    if (report && !report.hasAttribute(layoutAttribute) && Array.from(report.children).some(el=>el.matches(blockHeadings))) {
-      markLayout(report,'segmented-report');
-    }
-    for (const {row,header,strip,score,tracks,spacer,hasDetails,value} of rows) {
-      if (hasDetails) markLayout(row,'segmented-entry');
-      markLayout(header,'segmented-label');
-      markLayout(strip,'segmented-strip');
-      const number = score.ownerDocument.createElement('span');
-      for (const attr of score.attributes) number.setAttribute(attr.name,attr.value);
-      number.append(...score.childNodes);
-      score.replaceWith(number);
-      spacer?.remove();
-      tracks.forEach(({track,fill},index)=>{
-        markLayout(track,'segmented-track');
-        markLayout(fill,'segmented-fill');
-        fill.style.width = Number(Math.max(0,Math.min(100,value*count-index*100)).toFixed(4))+'%';
-      });
-    }
+    applySegmentedChart(group,rows);
   }
+}
+
+function flattenedConflictRow(row: Element) {
+  if (!row.matches('div') || row.hasAttribute(layoutAttribute)) return;
+  const [header,conflict,evidence] = Array.from(row.children);
+  const heading = segmentedHeading(header);
+  if (!heading || row.childElementCount !== 3 || !conflict?.matches('p') || !evidence?.matches('p') ||
+    !/^Conflict:\s*\S/i.test(textOf(conflict)) || !/^Evidence:\s*\S/i.test(textOf(evidence))) return;
+  return {...heading,row,conflict};
+}
+
+function restoreFlattenedConflictChart(group: Element, children: Element[]) {
+  const title = group.previousElementSibling;
+  if (!title?.matches(blockHeadings) || !/^(?:\d+[.)]\s*)?(?:external|internal) conflicts$/i.test(textOf(title))) return false;
+  const caption = children.at(-1);
+  const entries = caption?.matches('p,span') ? children.slice(0,-1) : children;
+  if (entries.length < 2 || entries.length > 32) return false;
+  const rows = entries.map(flattenedConflictRow);
+  if (!rows.every((row): row is NonNullable<typeof row> => !!row)) return false;
+
+  // The Conflict Analysis export can omit the entire strip. Its two sections
+  // have repeated label/score, Conflict and Evidence blocks and ten score segments.
+  const doc = group.ownerDocument;
+  applySegmentedChart(group,rows.map(({conflict,...entry})=>{
+    const strip = doc.createElement('div');
+    const tracks = Array.from({length:10},()=>{
+      const cell = doc.createElement('div'), track = doc.createElement('div'), fill = doc.createElement('div');
+      track.append(fill);
+      cell.append(track);
+      strip.append(cell);
+      return {track,fill};
+    });
+    conflict.before(strip);
+    return {...entry,strip,tracks,hasDetails:true};
+  }));
+  return true;
 }
 
 function metricCard(card: Element) {
@@ -297,6 +338,7 @@ export function formatPastedReports(root: ParentNode) {
     if (group.childElementCount < 2 || group.hasAttribute(sourceFlowAttribute) ||
       (current && current!=='grid') || group.closest('pre,code,table')) continue;
     const children = Array.from(group.children);
+    if (restoreFlattenedConflictChart(group,children)) continue;
     if (children.length <= 6 && children.every(metricCard)) {
       markLayout(group,'grid');
       group.setAttribute(columnsAttribute,String(children.length));

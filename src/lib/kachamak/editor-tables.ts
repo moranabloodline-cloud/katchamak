@@ -203,6 +203,7 @@ function resizeTable(table: HTMLTableElement, copy: HTMLTableElement, cell: HTML
   if (!Math.round(adjustment)) return true;
   copy.style.width = 'auto';
   copy.style.tableLayout = 'auto';
+  copy.querySelectorAll(':scope > colgroup').forEach(group => group.remove());
   for (const rect of widths) {
     const width = rect.width + (rect.column <= column && rect.column + rect.columns > column ? adjustment : 0);
     copy.rows[rect.row].cells[rect.element.cellIndex].style.width = Math.round(Math.min(2400,width)) + 'px';
@@ -345,6 +346,7 @@ export function editEditorTable(target: TableCellTarget, action: TableAction) {
     if (!Number.isFinite(width) || width < 1 || width > 100) return false;
     setTableProperties(copy, properties);
     if (properties.fit === 'contents' && (action.type === 'fit' || previous.fit !== 'contents')) {
+      copy.querySelectorAll(':scope > colgroup').forEach(group => group.remove());
       for (const row of Array.from(copy.rows)) for (const cell of Array.from(row.cells)) cell.style.removeProperty('width');
     }
   } else if (action.type === 'resize') {
@@ -353,6 +355,7 @@ export function editEditorTable(target: TableCellTarget, action: TableAction) {
     const grid = readGrid(copy);
     const item = grid?.cells.find(rect => rect.element === nextCell);
     if (!grid || !item) return false;
+    const initialColumns = grid.columns;
     let row = item.row, column = item.column;
     switch (action.type) {
       case 'insertRow':
@@ -382,6 +385,7 @@ export function editEditorTable(target: TableCellTarget, action: TableAction) {
         break;
     }
     if (!remove) {
+      if (grid.columns !== initialColumns) copy.querySelectorAll(':scope > colgroup').forEach(group => group.remove());
       const slots = renderGrid(grid);
       if (!slots) return false;
       nextCell = slots[Math.min(row,grid.rows.length - 1)][Math.min(column,grid.columns - 1)]!.element;

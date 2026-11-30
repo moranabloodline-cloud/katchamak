@@ -2,7 +2,7 @@
 import DOMPurify from 'dompurify';
 import {repairListWrappers} from './editor-lists';
 import {tableFormatting} from './editor-table-format';
-import {finishPastedEditorialLayout, formatPastedReports, layoutAttribute, pastedDocumentAttribute, pastedEditorialFormat, pastedLayoutAttributes, pastedProgress, restorePastedSegmentedReports, transferPastedColumnWidths} from './paste-layout';
+import {finishPastedEditorialLayout, formatPastedReports, layoutAttribute, pastedDocumentAttribute, pastedEditorialFormat, pastedLayoutAttributes, pastedProgress, restorePastedSegmentedReports} from './paste-layout';
 import {sourceFlowAttribute} from './paste-source-layout';
 
 export type PasteMode = 'rich' | 'match' | 'plain';
@@ -199,7 +199,6 @@ export function preparePastedContent(html: string, text: string, mode: PasteMode
   }
   // aria-hidden controls accessibility, so it must not remove visible text or artwork.
   root.querySelectorAll('script,style,link,meta,base,iframe,object,embed,input,textarea,select,noscript,[hidden]').forEach(el=>el.remove());
-  if(mode === 'rich')transferPastedColumnWidths(root);
   for(const el of root.querySelectorAll('*')) {
     if(!root.contains(el))continue;
     const declarations = (inherited.get(el)||'')+';'+(el.getAttribute('style')||'');
@@ -247,7 +246,7 @@ export function preparePastedContent(html: string, text: string, mode: PasteMode
     if(target.matches(mode==='rich'?'p':'p,div')&&!target.children.length&&(target.textContent===''||target.textContent==='\u00a0')&&
       editorial?.attributes['data-draftopus-layout']!=='bar')target.replaceChildren(doc.createElement('br'));
   }
-  DOMPurify.sanitize(root,{IN_PLACE:true,ALLOWED_TAGS:[...allowedTags,'img'],ALLOWED_ATTR:[
+  DOMPurify.sanitize(root,{IN_PLACE:true,ALLOWED_TAGS:[...allowedTags,'img',...(mode==='rich'?['colgroup','col']:[])],ALLOWED_ATTR:[
     ...allowedAttributes,...pastedLayoutAttributes,'style',pasteMediaAttribute,
   ],ALLOW_DATA_ATTR:false});
   repairListWrappers(root);

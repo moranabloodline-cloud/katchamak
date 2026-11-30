@@ -69,11 +69,12 @@ export function encodeHomepageCutout(bitmap:ImageBitmap):string {
 }
 
 export function encodePastedImage(bitmap: ImageBitmap, mime: string, chartSnapshot = false): string {
-  return encodeProjectBitmap(bitmap, mime === 'image/jpeg' ? mime : 'image/webp', {width:1280,height:960},true,
-    chartSnapshot && mime.toLowerCase().split(';',1)[0]==='image/png');
+  const type = mime.toLowerCase().split(';',1)[0];
+  const output = type==='image/jpeg' ? type : type==='image/png' || type==='image/svg+xml' ? 'image/png' : 'image/webp';
+  return encodeProjectBitmap(bitmap,output,{width:1280,height:960},true, chartSnapshot && type==='image/png',.95);
 }
 
-function encodeProjectBitmap(bitmap:ImageBitmap,mime:string,bounds:{width:number;height:number},homepage:boolean,chartMatte=false):string {
+function encodeProjectBitmap(bitmap:ImageBitmap,mime:string,bounds:{width:number;height:number},homepage:boolean,chartMatte=false,quality=.88):string {
   try{
     if(!bitmap.width||!bitmap.height)throw new Error('This image could not be read.');
     const canvas=document.createElement('canvas');
@@ -99,8 +100,8 @@ function encodeProjectBitmap(bitmap:ImageBitmap,mime:string,bounds:{width:number
         const png=canvas.toDataURL('image/png');
         if(validCoverImage(png))return png;
       }
-      for(const quality of [.88,.76,.6,.45]){
-        const image=canvas.toDataURL(keepAlpha?'image/webp':'image/jpeg',quality);
+      for(const compression of [quality,.76,.6,.45]){
+        const image=canvas.toDataURL(keepAlpha?'image/webp':'image/jpeg',compression);
         if(validCoverImage(image))return image;
       }
       scale*=0.75;
