@@ -2,7 +2,7 @@
 import DOMPurify from 'dompurify';
 import {repairListWrappers} from './editor-lists';
 import {tableFormatting} from './editor-table-format';
-import {finishPastedEditorialLayout, formatPastedReports, pastedDocumentAttribute, pastedEditorialFormat, pastedLayoutAttributes, pastedProgress, transferPastedColumnWidths} from './paste-layout';
+import {finishPastedEditorialLayout, formatPastedReports, layoutAttribute, pastedDocumentAttribute, pastedEditorialFormat, pastedLayoutAttributes, pastedProgress, restorePastedSegmentedReports, transferPastedColumnWidths} from './paste-layout';
 import {sourceFlowAttribute} from './paste-source-layout';
 
 export type PasteMode = 'rich' | 'match' | 'plain';
@@ -32,8 +32,7 @@ function formatting(el:Element,css:string) {
   if(['sub','super'].includes(style.verticalAlign))clean.verticalAlign=style.verticalAlign;
   if(['pre','pre-wrap','break-spaces'].includes(style.whiteSpace))clean.whiteSpace='pre-wrap';
   if(style.whiteSpace==='pre-line')clean.whiteSpace='pre-line';
-  // Original paragraph spacing can display an explicit source gap. The
-  // existing page-spacing rule takes precedence for any chosen note gap.
+  // Carry explicit source margins with the pasted paragraph.
   if(el.matches('p,div')&&!el.querySelector('p,div,h1,h2,h3,h4,h5,h6,ul,ol,table,blockquote,hr,pre')){
     for(const edge of ['marginTop','marginBottom'] as const){
       if(/^(?:\d+(?:\.\d+)?|\.\d+)(?:px|pt|em|rem|mm|cm|%)?$/.test(style[edge]) &&
@@ -147,7 +146,21 @@ export function preparePastedContent(html: string, text: string, mode: PasteMode
       try { for(const el of root.querySelectorAll(rule[1].trim())) inherited.set(el,(inherited.get(el)||'')+';'+rule[2]); } catch { /* Unsupported source selector. */ }
     }
   }
-  root.querySelectorAll('script,style,link,meta,base,iframe,object,embed,button,input,textarea,select,noscript,[hidden],[aria-hidden="true"]').forEach(el=>el.remove());
+  root.querySelectorAll('script,style,link,meta,base,iframe,object,embed,button,input,textarea,select,noscript,[hidden]').forEach(el=>el.remove());
+  for (const el of root.querySelectorAll('[aria-hidden="true"]')) {
+    // A chart may expose its numbers as text and mark the painted track as
+    // decorative for assistive technology. Keep that visible geometry.
+    const visual = mode==='rich' && !el.textContent?.trim() &&
+      [el,...el.querySelectorAll('div,span,svg[viewBox],img[alt][src]')].some(shape=>{
+        if (shape.matches('svg[viewBox],img[alt][src]')) return true;
+        if (!inherited.has(shape) && !shape.hasAttribute('style')) return false;
+        const style = (inherited.get(shape)||'')+';'+(shape.getAttribute('style')||'');
+        const layout = pastedEditorialFormat(shape as HTMLElement,style).attributes[layoutAttribute];
+        return layout==='shape' || layout==='bar';
+      });
+    if (!visual) el.remove();
+    else el.removeAttribute('aria-hidden');
+  }
   if(mode === 'rich')transferPastedColumnWidths(root);
   for(const el of root.querySelectorAll('*')) {
     if(!root.contains(el))continue;
@@ -200,6 +213,7 @@ export function preparePastedContent(html: string, text: string, mode: PasteMode
   ],ALLOW_DATA_ATTR:false});
   repairListWrappers(root);
   if(mode === 'rich') {
+    restorePastedSegmentedReports(root);
     // Discard empty wrappers left behind by removed buttons, favicons and
     // loading indicators. Keep blank paragraphs and meaningful layout blocks.
     for(const el of Array.from(root.querySelectorAll('div,span')).reverse()){
@@ -211,6 +225,8 @@ export function preparePastedContent(html: string, text: string, mode: PasteMode
       root.querySelectorAll('p').length > 1) {
       const container = doc.createElement('div');
       container.setAttribute(pastedDocumentAttribute,'');
+      const layout=root.getAttribute(layoutAttribute);
+      if(layout)container.setAttribute(layoutAttribute,layout);
       container.append(...root.childNodes);
       removeEmptyPastedParagraphs(container);
       root.append(container);

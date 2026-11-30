@@ -291,7 +291,9 @@ html[data-theme="light"] [class*="hover:bg-white/"]:hover { background-color: #0
 
 /* Editorial content follows the width of its own pane. */
 .kachamak-editor [data-draftopus-paste] {
+  --page-leading: 1.55;
   container-type: inline-size;
+  line-height: var(--page-leading);
   min-width: 0;
   margin-block: .8em;
   text-indent: 0;
@@ -605,7 +607,7 @@ html[data-theme="light"] .kachamak-editor { --editor-web-link: #1d4ed8; }
 .kachamak-editor span[data-editor-spacing-flow] { display: block; line-height: 1 !important; }
 .kachamak-editor span[data-editor-spacing-run=""] { line-height: var(--editor-natural-leading, var(--page-leading, 1.5)) !important; }
 [data-document-page] .kachamak-editor :is(p,div) { text-indent: var(--page-indent,0em); }
-[data-document-page][data-page-spacing="custom"] .kachamak-editor :is(p,div):not(li *, :has(> p, > div, > ul, > ol)) { margin-block: 0 var(--page-gap,0em); }
+[data-document-page][data-page-spacing="custom"] .kachamak-editor :is(p,div):not(li *, [data-draftopus-paste] *, :has(> p, > div, > ul, > ol)) { margin-block: 0 var(--page-gap,0em); }
 [data-document-page] .kachamak-editor li, [data-document-page] .kachamak-editor li :is(p,div) { margin-block: 0 !important; text-indent: 0; }
 [data-document-page][data-page-chicago="true"] .kachamak-editor > :is(p,div):first-child,
 [data-document-page][data-page-chicago="true"] .kachamak-editor > :is(h1,h2,h3,h4,h5,h6,hr,blockquote,ul,ol) + :is(p,div) { text-indent: 0; }
@@ -614,6 +616,70 @@ html[data-theme="light"] .kachamak-editor { --editor-web-link: #1d4ed8; }
 [data-document-page][data-scene-divider="dots"] .kachamak-editor hr::after { content: '\2022 \2022 \2022'; letter-spacing: .35em; }
 [data-document-page][data-scene-divider="asterisks"] .kachamak-editor hr::after { content: '* * *'; letter-spacing: .35em; }
 [data-document-page][data-scene-divider="space"] .kachamak-editor hr { border: 0; height: 1.5em; }
+
+/* Clipboard reports that retain their section and segmented-chart structure. */
+.kachamak-editor [data-draftopus-layout="segmented-report"] { --page-leading: 1.65; }
+.kachamak-editor div[data-draftopus-layout="segmented-report"]:not([data-draftopus-size],[data-editor-typography]) {
+  font-family: system-ui, sans-serif !important;
+  font-size: 15px !important;
+  text-align: left;
+}
+.kachamak-editor [data-draftopus-layout="segmented-report"] > :is(h1,h2,h3,h4,h5,h6):not([data-draftopus-size]) {
+  --page-leading: 1.4;
+  color: inherit;
+  font-size: 1.1em !important;
+  font-weight: 650 !important;
+  margin: 1.35em 0 .5em !important;
+}
+.kachamak-editor [data-draftopus-layout="segmented-report"] > :is(h1,h2,h3,h4,h5,h6):first-child {
+  margin-top: 0 !important;
+}
+.kachamak-editor [data-draftopus-layout="segmented-report"] > p {
+  margin-block: 0 .75em;
+  text-indent: 0;
+}
+.kachamak-editor [data-draftopus-layout="segmented-chart"] {
+  --page-leading: 1.25;
+  display: grid;
+  gap: .65em;
+  margin-block: .8em 1em;
+}
+.kachamak-editor [data-draftopus-layout="segmented-chart"] > :is(p,span:last-child):not([data-draftopus-size]) {
+  --page-leading: 1.45;
+  font-size: .875em !important;
+  line-height: var(--page-leading);
+  margin: 0 !important;
+  text-indent: 0;
+}
+.kachamak-editor [data-draftopus-layout="segmented-label"] {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .5em;
+  text-indent: 0;
+}
+.kachamak-editor [data-draftopus-layout="segmented-label"] > p { margin: 0 !important; text-indent: 0; }
+.kachamak-editor [data-draftopus-layout="segmented-label"] > span { font-variant-numeric: tabular-nums; }
+.kachamak-editor [data-draftopus-layout="segmented-strip"] {
+  display: flex;
+  gap: 4px;
+  margin: 4px 0 0 !important;
+}
+.kachamak-editor [data-draftopus-layout="segmented-strip"] > div { flex: 1 1 0; min-width: 0; }
+.kachamak-editor [data-draftopus-layout="segmented-track"] {
+  height: 11px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #212121;
+  margin: 0 !important;
+}
+html[data-theme="light"] .kachamak-editor [data-draftopus-layout="segmented-track"] { background: #e8e8e8; }
+.kachamak-editor [data-draftopus-layout="segmented-fill"] {
+  height: 100%;
+  border-radius: inherit;
+  background: #527fbb;
+  margin: 0 !important;
+}
 [aria-label="Page format"] select { color-scheme: dark; }
 [aria-label="Page format"] option { background: var(--popover); color: var(--popover-foreground); }
 html[data-theme="light"] [aria-label="Page format"] select { color-scheme: light; }

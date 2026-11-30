@@ -1,3 +1,5 @@
+> **2026-11-30 — Format pri lepljenju.** Editor čuva prored i razmake između pasusa preuzetih iz HTML-a. Kada se u kopiji sačuvaju segmenti grafikona, prikazuje trake i procente u istom redu. Prikaz se čuva uz sadržaj beleške.
+
 > **2026-11-30 — Povezani događaji u panelu Details.** U Binderu i Codexu povezani događaji se prikazuju odmah iznad kartice Created / Updated, ispod blokova sa slikom i ostalim detaljima.
 
 > **2026-11-29 — Razmaci u nalepljenim šablonima.** Editor pri lepljenju i otvaranju uklanja prazne pasuse koje ostave prazni elementi iz clipboarda. Namerno dodati prelomi reda i eksplicitno formatirani razmaci se čuvaju.
@@ -907,6 +909,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-30 — Editor:** Običan Ctrl+V iz izvornog izveštaja čuva pet redova grafikona sa po deset segmenata, razmake među pasusima i visinu reda. Lokalna provera potvrdila je isti izgled posle čuvanja i ponovnog otvaranja. U drugom HTML primeru preneti su prored i razmak koje je zadao izvor.
 
 - **2026-11-30 — Details:** Povezani Timeline događaji premešteni neposredno iznad datuma beleške.
 

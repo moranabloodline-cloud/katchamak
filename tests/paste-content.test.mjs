@@ -114,6 +114,48 @@ assert.match(pastedAddress.html,/data-draftopus-media="linked"/);
 const plainAddress=await prepareEditorClipboard({html:'',text:imageLink,markdown:'',files:[]},'plain',[],plain);
 assert.equal(plainAddress.html,imageLink);
 const {formatPastedReports}=await import('../src/lib/kachamak/paste-layout.ts');
+// Both Copy and Ctrl+C from a rendered report sent nested, unstyled cells.
+const segmentRows=[['First',95],['Second',90],['Third',85],['Fourth',85],['Fifth',75]];
+const emptySegments='<div><div><div></div></div></div>'.repeat(10);
+const copiedSegmentedChart='<div>'+segmentRows.map(([label,score])=>
+  '<div><div><p><span><span><strong>'+label+'</strong></span></span></p><div></div>'+
+  '<h3><span><strong>'+score+'</strong></span><span><strong>%</strong></span></h3></div>'+
+  '<div>'+emptySegments+'</div></div>').join('')+'<p>Editorial estimates.</p></div>';
+const copiedReport='<h2><span><strong>Genre</strong></span></h2><p><span>Source paragraph.</span></p>'+
+  copiedSegmentedChart+'<h2>Discussion</h2><p><strong>Finding</strong></p><p>Its own paragraph.</p>';
+const segmentWidths=()=>[...root.querySelectorAll('[data-draftopus-layout="segmented-strip"]')].map(strip=>
+  [...strip.querySelectorAll('[data-draftopus-layout="segmented-fill"]')].map(fill=>fill.style.width));
+const expectedWidths=segmentRows.map(([,score])=>Array.from({length:10},(_,index)=>
+  Math.max(0,Math.min(100,score*10-index*100))+'%'));
+const selectedReport=copiedReport.replace('<p>Editorial estimates.</p>','<span><span>Editorial estimates.</span></span>');
+for(const html of [selectedReport,'<div><div>'+copiedReport+'</div><div></div></div>']){
+  root.innerHTML=html;
+  const originalText=root.textContent;
+  root.innerHTML=(await prepareEditorClipboard({html,text:'',markdown:'',files:[]},'rich',[],plain)).html;
+  assert.equal(root.textContent,originalText,'Use the copied report text and cells');
+  assert.deepEqual(segmentWidths(),expectedWidths);
+  const report=root.querySelector('[data-draftopus-layout="segmented-report"]');
+  assert.ok(report && report.querySelector(':scope > p + p'));
+  assert.equal(report.querySelector('h3'),null,'Percentages no longer become document headings');
+  assert.equal(report.querySelector('[data-draftopus-layout="segmented-label"] > span').textContent,'95%');
+  const saved=root.innerHTML;
+  formatPastedReports(root);
+  assert.equal(root.innerHTML,saved);
+  root.innerHTML=preparePastedContent(saved,'','rich');
+  assert.deepEqual(segmentWidths(),expectedWidths,'A subsequent formatted copy preserves each segment');
+}
+root.innerHTML=preparePastedContent(copiedReport.replaceAll(emptySegments,''),'','rich');
+assert.equal(segmentWidths().length,0,'A label and a score alone do not become a segmented chart');
+const styledTrack='<div aria-hidden="true" style="display:flex;gap:4px">'+
+  '<div style="height:11px;width:50%;background-color:#744acb"></div>'+
+  '<div style="height:11px;width:50%;background-color:#119977"></div></div>';
+root.innerHTML=preparePastedContent('<p>Visibility</p>'+styledTrack+
+  '<span aria-hidden="true">Decorative text</span><div hidden style="height:11px;background:#c00"></div>','','rich');
+assert.deepEqual([...root.querySelectorAll('[data-draftopus-layout="bar"]')].map(el=>el.style.backgroundColor),
+  ['rgb(116, 74, 203)','rgb(17, 153, 119)'],'Visible graphics retain the supplied colors');
+assert.doesNotMatch(root.textContent,/Decorative text/);
+root.innerHTML=preparePastedContent('<p>Visibility</p>'+styledTrack,'','match');
+assert.equal(root.querySelector('[data-draftopus-layout="bar"]'),null);
 const sampleMetrics='<div><div><span>Market average</span><h1><strong>€2,239</strong></h1></div>'+
   '<div><span>Available homes</span><h1><strong>2,795</strong></h1><span>Reported this month</span></div></div>';
 const rentRows=[['North','€2,563','94.9259%'],['East','€2,343','86.7778%'],['South','€2,268','84%']];
