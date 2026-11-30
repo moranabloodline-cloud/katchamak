@@ -221,7 +221,11 @@ const timelineRoot=writer.addNode('timeline',null,'doc','Timeline root'),timelin
 const eraCalendar={...calendarPreset('uniform'),eras:[{id:'third-age',name:'Third Age',abbreviation:'TA',startYear:101,color:'#f0883e'}]};
 const timelineLayout={detailBlockOrder:['codex','timeline','image','aliases'],hiddenDetailBlocks:['timeline'],collapsedDetailBlocks:['aliases','timeline']};
 writer.updateNode('timeline',timelineChild,timelineLayout);
-writer.openNoteTab('note-1');writer.setView('timeline');writer.setTimeline({detail:'titles',compact:true,display:'calendar',calendar:eraCalendar,groups:[{id:'history',name:'History',color:'#123456'}]});writer.updateNode('binder','note-1',{event:{start:-1440,end:2880,precision:'day',groupId:'history',banner:'data:image/png;base64,aGVsbG8='}});writer.closeTab('research');
+writer.openNoteTab('note-1');
+writer.setView('timeline');
+writer.setTimeline({detail:'titles',compact:true,display:'calendar',calendar:eraCalendar,groups:[{id:'history',name:'History',color:'#123456'}]});
+writer.updateNode('binder','note-1',{event:{start:-1440,end:2880,precision:'day',groupId:'history',banner:'data:image/png;base64,aGVsbG8='}});
+writer.hideTab(novel.id,'research');
 await cloud.saveWebLibrary();
 cloud.useWebLibrary.setState({ready:false});
 useKachamak.setState({novels:[],activeNovelId:null,activeTab:'binder',view:'write'});
@@ -251,7 +255,7 @@ assert.equal(useKachamak.getState().novels[0].sections.codex[0].aliases[0],'Cern
 assert.deepEqual(useKachamak.getState().novels[0].familyRelationships,[familyRelation,customKin,godchild]);
 assert.deepEqual(useKachamak.getState().novels[0].sections.family[0].familyMembers,[target,familyMember]);
 assert.equal(useKachamak.getState().novels[0].sections.binder[0].linkChoices[0].targetId,target);assert.equal(useKachamak.getState().novels[0].sections.binder[0].linkChoices[1].targetId,otherTarget);assert.equal(useKachamak.getState().novels[0].sections.binder[0].linkChoices[2].targetId,null);
-assert.ok(useKachamak.getState().novels[0].hiddenSections.includes('research'));
+assert.ok(restoredBook.hiddenTabs?.includes('research'),'A hidden system tab stays hidden after cloud save/reload');
 const collection=await cloud.createWebCollection('From Preview',null);
 const project=await cloud.createWebProject('Same account project','Tester',collection);
 {

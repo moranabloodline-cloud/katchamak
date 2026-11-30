@@ -926,6 +926,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
 
 Početni Next.js šablon više ne instalira Prisma klijent i ne pokreće generisanje modela. Izbrisana SQLite datoteka sadržala je samo prazne tabele `User` i `Post`. Stari preview bootstrap, testovi tog bootstrapa i generatori već izrađenih banera uklonjeni su iz izvora. Aktuelni razvoj i objava dokumentovani su u README-u.
 
+Cloud test koristi današnju akciju Hide za sistemski tab i proverava da li se njegova vidljivost sačuvala nakon ponovnog učitavanja.
+
 - **2026-11-30 — Paddle Live:** Zasebno evidentiranje potvrđenih testnih transakcija od 0 € povezuje Lifetime i Cloud sa verifikovanim nalogom. Lokalna regresija proverava iznos, trajanje popusta za Cloud i izolaciju drugih naloga.
 
 - **2026-11-30 — Editor:** Običan Ctrl+V iz izvornog izveštaja čuva pet redova grafikona sa po deset segmenata, razmake među pasusima i visinu reda. Lokalna provera potvrdila je isti izgled posle čuvanja i ponovnog otvaranja. U drugom HTML primeru preneti su prored i razmak koje je zadao izvor.
