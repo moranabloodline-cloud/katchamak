@@ -1,3 +1,9 @@
+# Draftopus — status projekta
+
+[README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
+
+> **2026-11-30 — Čišćenje pred objavu.** Uklonjeni su šablonski Prisma/SQLite primer, probni odgovor na `/api`, skripte starog preview okruženja i jednokratni generatori banera. Uputstva sada opisuju izdvojeni Sites build, GitHub CI i aktuelne naloge sa Lifetime i Cloud ponudama.
+>
 > **2026-11-30 — Sačuvani razmaci u zajedničkom editoru.** Ugnježđeni prazni HTML paragrafi uklanjaju se iz nalepljenog sadržaja pri prikazu i brisanju. Namerni prelomi i stilizovani razmaci ostaju. Beleška pri izmeni pamti i nasleđeni prored, zajedno sa ostalim podešavanjima stranice.
 >
 > **2026-11-30 — Izdvojena Paddle Live provera.** Testni nalog dobija privatni popust od 100% za Lifetime i Cloud, uključujući svaku Cloud obnovu. Lokalni test prošao je od potpisane Paddle potvrde do aktivne licence i aktivnog Clouda. Završna provera čeka da vlasnik potvrdi kupovine od 0 € u Live obrascu.
@@ -750,7 +756,9 @@
 
 > **2026-11-13 — AKTUELNO: isključivo Sites cloud čuvanje (izričita promena korisničkog zahteva).** Lokalni root/folder picker i memorijski Preview režim uklonjeni su iz aktivne aplikacije. D1 `cloud_libraries` čuva privatni indeks i revision po autentifikovanom nalogu, R2 privatne nepromenljive snimke biblioteke i priloge. Dashboard, kolekcije, svih šest sekcija i Save koriste isti API u Preview-u i browseru. Automatsko čuvanje i osvežavanje; konflikt drugog prozora zaustavlja upis bez gubitka otvorenih izmena. Account obuhvata Profile, Appearance, Membership, Security, Notifications, Storage, About i Admin za vlasnika. Postojeći fajlovi na računaru nisu brisani niti automatski uvezeni. Za lokalne projekte kasnije se pravi poseban razvojni zadatak. Raniji zapisi o root folderima ispod su istorija, ne važeća arhitektura. GitHub ostaje backup izvornog koda, bez korisničkih projekata. Provere: TypeScript; cloud API i klijent, izolacija naloga, CSRF, Unicode tekst, prilozi, čitanje novijih izmena, konflikti i oporavak posle neuspešnog upisa; migracije postojećih šema i Sites produkcijski build. Automatske provere sada koriste cloud build; Windows installer samo na ručno pokrenutom CI workflow-u.
 
-# PROJECT_STATUS — Kachamak
+## Istorijski pregled razvoja Kachamaka
+
+Odluke, otvorena pitanja i naredni koraci u ovom delu pripadaju prvobitnim fazama razvoja.
 
 > **2026-11-13 — Neuspešan izbor root-a u Preview-u, potvrđeno ograničenje:** native showDirectoryPicker ostaje bez odgovora i u minimalnoj top-level test stranici ovog hosta. Lokalni HTTP i iframe konektor nisu dobili potreban pristup iz javnog Preview-a i nisu zadržani kao rešenje. Choose library root sada prikazuje čekanje, nakon 5s jasno kaže da root NIJE izabran ili sačuvan, nudi Cancel i ostavlja postojeći root netaknut. Cancel ignoriše kasni rezultat i zatvara pomoćni permission prozor. Stvarno čuvanje writable root-a u ovom Preview hostu NIJE potvrđeno; obični Chrome/Edge tok i per-account IndexedDB ostaju neizmenjeni. Ispravljen i CRLF packaging problem uz node --check generisanog Worker-a.
 
@@ -913,6 +921,10 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-11-30 — Prva runda čišćenja pred objavu
+
+Početni Next.js šablon više ne instalira Prisma klijent i ne pokreće generisanje modela. Izbrisana SQLite datoteka sadržala je samo prazne tabele `User` i `Post`. Stari preview bootstrap, testovi tog bootstrapa i generatori već izrađenih banera uklonjeni su iz izvora. Aktuelni razvoj i objava dokumentovani su u README-u.
 
 - **2026-11-30 — Paddle Live:** Zasebno evidentiranje potvrđenih testnih transakcija od 0 € povezuje Lifetime i Cloud sa verifikovanim nalogom. Lokalna regresija proverava iznos, trajanje popusta za Cloud i izolaciju drugih naloga.
 

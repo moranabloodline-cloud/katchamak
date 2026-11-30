@@ -25,8 +25,7 @@ cd C:\Katchamak
 ```
 
 Na drugom računaru instalirati Bun, Rust sa MSVC toolchainom i C++ Build Tools,
-pa koristiti `bun` umesto `.\.tools\bun.exe`. `postinstall` generiše postojeći
-Prisma klijent za proveru tipova; aplikacija ne koristi bazu za rukopise.
+pa koristiti `bun` umesto `.\.tools\bun.exe`.
 
 `bun run dev` pokreće lokalni web pregled na `127.0.0.1:3000` i automatiku.
 `bun run build` pravi samostalne statične fajlove u `out` sa lokalnim fontovima.
@@ -86,12 +85,11 @@ Za višefajlni agentski zadatak koristiti `bun run sync:pause`, po završetku
 watcher. Gotova aplikacija ne pokreće Git i ne šalje korisničke podatke.
 GitHub prijava na Windowsu čuva se u Git Credential Manager-u, izvan projekta.
 
-## Prethodni Sites projekat
+## Web izdanje
 
-Hosting manifest, server adapter i istorija ostaju sačuvani radi povratka.
-`bun run build:sites` eksplicitno pravi stari Sites paket; `dev:sites` je stari
-razvojni tok. Desktop build ih ne izvršava. GitHub CI proverava desktop kod;
-push više ne pokreće automatsku objavu na Sites. Postojeća objava ostaje dostupna.
+Aktivna web aplikacija koristi isti izvor i [zaseban Sites paket](README.md#objava-web-izdanja).
+`bun run build:sites` gradi web izdanje. GitHub CI proverava kod i paket. Objava
+web izdanja pokreće se kroz Sites.
 
 Tehnička osnova: [Tauri sa Next.js](https://v2.tauri.app/start/frontend/nextjs/)
 i [Windows preduslovi](https://v2.tauri.app/start/prerequisites/).

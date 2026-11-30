@@ -1,3 +1,7 @@
+# Draftopus — kontekst za nastavak rada
+
+Za aktuelni kod koristi GitHub `main`. [README.md](README.md) opisuje web objavu, [DESKTOP.md](DESKTOP.md) Windows izdanje, a [PROJECT_STATUS.md](PROJECT_STATUS.md) poslednje izmene. Datirane beleške i prvobitni plan u nastavku beleže istoriju projekta.
+
 > **2026-11-18 — Bezbednost teksta:** Reload library odbija zakasneli snapshot ako se u međuvremenu kucalo ili je revizija napredovala; discard važi samo za stanje pri kliku. Ponovna autentikacija istog naloga čuva pending rukopis kroz postojeći CAS umesto učitavanja preko njega. Drugi nalog i stvarni sukob dva prozora ne prepisuju nijednu verziju. Regresije, app tsc, Sites build i browser delayed-reload/Save/reopen QA prolaze. Bez promene izgleda, kontrola ili šeme. Nesnimljen tekst je zaštićen u otvorenom prozoru, ali prisilno gašenje pre potvrđenog save-a nije trajni backup.
 
 > **2026-11-18 — Stabilnije cloud čuvanje i manje zahteva:** revision-only refresh bez punog snapshot-a kada nema izmene; sveža autorizacija jednim JOIN-om; poslednja aktivnost ima minutnu preciznost. N+1 pozivnica uklonjen set-based upsert-om uz očuvan suspension status, accounts_email_idx pokriva lookup. Save ima prioritet nad refresh-om, čuvanje se potvrđuje tek validnom revizijom; 30 s timeout (60 s demo/prilozi) obuhvata odgovor/telo i čuva pending izmene pri grešci. Request-ID/Server-Timing i redigovani DB/R2 trace dostupni za dijagnostiku. Testovi/browser potvrđuju recovery i CAS; nema izmene korisničkih podataka ni store migracije. Detaljna evidencija u PROJECT_STATUS.
@@ -246,49 +250,13 @@
 
 > **Važeća odluka 13.11.2026:** razvojna aplikacija koristi isključivo Sites cloud storage po ChatGPT nalogu. Preview i browser dele biblioteku. Ne vraćati root pickere, lokalni Save ili installer dok korisnik ponovo ne zatraži lokalnu fazu. D1 indeks + R2 privatni sadržaj, optimistička revizija za zaštitu od konflikata. Postojeći lokalni fajlovi ostaju netaknuti. Istorijske lokalne upute ispod nisu trenutni zahtev.
 
-# PROJEKT-KONTEKST — Kachamak (pročitaj ovo prvo!)
+## 0. Preuzimanje koda u novoj sesiji
 
-> **Aktuelni razvoj: Windows desktop, `C:\Katchamak`.** Koristiti postojeći GitHub main i [DESKTOP.md](DESKTOP.md). Korisnik je 11.11.2026. odobrio lokalni razvoj, Tauri, offline rad i automatski commit/push tek posle provera. Istorijske Sites/GLM instrukcije ispod ne određuju novi razvojni tok. Rukopisi ostaju u odvojenom lokalnom profilu, izvan Git backupa.
+Otvori postojeću radnu kopiju i proveri najnoviji `main` u GitHub repozitorijumu `moranabloodline-cloud/katchamak`. Ako radna kopija nedostaje, kloniraj repozitorijum sa odobrenim pristupom i prati korake iz [README.md](README.md). Starije lokalne arhive mogu poslužiti za oporavak konkretne stare verzije.
 
-> **Ovaj fajl je uputstvo za novu sesiju.** Ako je korisnik (Nikola) poslao ovde,
-> znači da nastavlja rad na projektu iz prethodnih sesija. Sve što treba da
-> znaš je u ovom fajlu + u `KACHAMAK-ARHITEKTURA.md` (u korenu projekta).
-> **Obavezan redosled čitanja:** `AGENTS.md` (pravila) → ovaj fajl →
-> `PROJECT_STATUS.md` (aktuelni status) → `KACHAMAK-ARHITEKTURA.md` (spec).
-> Ne menjaj ništa bez da pitaš. Radi tačno ono što Nikola kaže, redom.
+## Prvobitni plan iz novembra 2026.
 
----
-
-## 0. RESTORE U NOVOJ SESIJI — uradi ovo prvo ako ti projekat fascikla ne sadrži kod
-
-Svaka sesija ima svoju kopiju okruženja — kod NE dolazi automatski. Backup
-uvek postoji na dva mesta:
-
-1. **Cloud link (probaj prvo)** — aplikacija je javno dostupna i backup je
-   njen statički fajl:
-   ```
-   https://preview-dev-4f587c10a7748191b994b7e55b02828c.space-z.ai/kachamak-aplikacija.zip
-   ```
-   ```bash
-   cd /home/z/my-project
-   curl -o backup.zip "https://preview-dev-4f587c10a7748191b994b7e55b02828c.space-z.ai/kachamak-aplikacija.zip"
-   unzip -o backup.zip -d .        # kod + oba dokumenta (PROJEKT-KONTEKST.md, KACHAMAK-ARHITEKTURA.md)
-   bun install && bun run build    # node_modules/.next nisu u zipu
-   ```
-   Dokumenti direktno: `.../PROJEKT-KONTEKST.md` i `.../KACHAMAK-ARHITEKTURA.md`
-   (isti prefiks URL-a). Ako curl radi — nastavi iz tačke 3 dole.
-   Napomena: ovaj URL je zabeležen iz konfiguracije; ako ne radi, otvori
-   **preview link aplikacije koji platforma prikazuje Nikoli** (njegov UI zna
-   tačan URL) i dodaj `/kachamak-aplikacija.zip` — fajlovi su verifikovano
-   servisirani od strane aplikacije (localhost 200 proveren).
-2. **Nikola otpremi zip** (ako link ne radi): `download/kachamak-aplikacija.zip`
-   je uvek najnoviji; Nikola ga skine iz prethodne sesije i otpremi ovde;
-   `unzip -o` u koren projekta.
-
-Posle restora: pročitaj ostatak ovog fajla (§3 status, §4 šta je sledeće,
-§5 otvorena pitanja) i **nastavi od tačke koja je prva nerealizovana**.
-
----
+Odeljci ispod opisuju ranu verziju radnog prostora. Aktuelne odluke su u [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md).
 
 ## 1. Šta je ovo projekat
 

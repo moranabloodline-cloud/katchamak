@@ -1,5 +1,5 @@
 {
-  "name": "nextjs_tailwind_shadcn_ts",
+  "name": "draftopus",
   "version": "0.3.4",
   "private": true,
   "scripts": {
@@ -14,25 +14,19 @@
     "check:release": "node scripts/check-sites-build.mjs",
     "start": "node scripts/serve-desktop.mjs",
     "lint": "eslint .",
-    "db:push": "prisma db push --accept-data-loss",
-    "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate dev",
-    "db:reset": "prisma migrate reset",
     "dev:sites": "node scripts/dev-sync.mjs",
     "build:sites": "node scripts/run-target.mjs sites scripts/build-project.mjs",
     "desktop:dev": "node scripts/desktop-dev.mjs tauri",
     "desktop:build": "node scripts/tauri.mjs build",
     "tauri": "node scripts/tauri.mjs",
     "verify": "node scripts/verify-desktop.mjs",
-    "save:verified": "node scripts/desktop-sync.mjs once",
-    "postinstall": "prisma generate"
+    "save:verified": "node scripts/desktop-sync.mjs once"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@hookform/resolvers": "^5.1.1",
-    "@prisma/client": "^6.11.1",
     "@radix-ui/react-accordion": "^1.2.11",
     "@radix-ui/react-alert-dialog": "^1.1.14",
     "@radix-ui/react-aspect-ratio": "^1.1.7",
@@ -81,7 +75,6 @@
     "next": "^16.1.1",
     "next-themes": "^0.4.6",
     "pagedjs": "^0.4.3",
-    "prisma": "^6.11.1",
     "react": "^19.0.0",
     "react-day-picker": "^9.8.0",
     "react-dom": "^19.0.0",
@@ -98,7 +91,6 @@
     "turndown": "^7.2.5",
     "uuid": "^11.1.0",
     "vaul": "^1.1.2",
-    "z-ai-web-dev-sdk": "^0.0.18",
     "zod": "^4.0.2",
     "zustand": "^5.0.6"
   },

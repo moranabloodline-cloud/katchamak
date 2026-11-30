@@ -281,7 +281,7 @@ export default {
     const encoded = ASSETS[file];
     if (encoded === undefined) return new Response("Not found", { status: 404 });
     const bytes = request.method === "HEAD" ? null : Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
-    const type = file === "/api" ? "application/json" : MIME[file.split(".").at(-1)] || "application/octet-stream";
+    const type = MIME[file.split(".").at(-1)] || "application/octet-stream";
     return withSession(new Response(bytes, { headers: { "Content-Type": type, "Cache-Control": file.startsWith("/_next/static/") ? "public, max-age=31536000, immutable" : config ? "private, no-store" : "no-cache", "X-Content-Type-Options": "nosniff" } }));
   },
 };

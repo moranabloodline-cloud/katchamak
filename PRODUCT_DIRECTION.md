@@ -1,12 +1,16 @@
-# Katchamak — aktuelni proizvodni smer
+# Draftopus — proizvodni smer
 
-Datum: 14.11.2026. Ovo je tehnički zapis odluka za postojeći projekat, ne nova aplikacija.
+Aktuelne odluke su ažurirane 30.11.2026. Datirane nadogradnje ispod beleže razvoj proizvoda.
 
 ## Osnova
 
 Piscu treba jedan miran prostor u kome piše, organizuje rukopis, vodi Codex i istraživanja, povezuje podatke i izvozi rad. Svaka stavka ostaje Note sa sopstvenim tekstom, metapodacima i decom. Nazive, ikone, boje i smisao određuje autor. Linkovi koriste identitete nota, ne njihove promenljive naslove.
 
-Najnovija instrukcija korisnika isključuje ugrađeni AI. Ranije diskusije o chatbotovima, providerima, prompt marketu i model routingu nisu aktivni zahtev. Trenutna razvojna verzija koristi account cloud storage; lokalni folderi i installer se ne vraćaju ovom nadogradnjom.
+- Prompts sastavlja uputstva i kontekst za kopiranje u AI alat koji pisac izabere.
+- Web izdanje nudi samostalan Draftopus nalog, demo za čitanje, Lifetime licencu za uređivanje i opcionu Cloud sinhronizaciju. Windows izdanje ima zaseban lokalni tok.
+- Publish priprema PDF, EPUB, DOCX i HTML iz izabranih delova rukopisa. Timeline datume menja kroz formu događaja ili perioda.
+
+Postupak objave je u [README.md](README.md), a stanje rada u [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ## Pregledani izvori
 
@@ -34,10 +38,6 @@ Pregledani su dostupni projektni razgovori i dokumentacija u repozitorijumu. Kat
 9. **Tabovi foldera:** Binder, Codex i Trash ostaju stalni. Folder može da se otvori kao zaseban tab bez kopiranja podataka; zatvaranje taba ne briše note. Postojeće sekcije mogu da se sakriju i ponovo prikažu.
 10. **Outline (raniji Timeline):** sekvencijalni pregled nota i sinopsisa prati trenutnu sekciju ili otvoreni folder, sa statusima, promenom redosleda i dodavanjem podnota.
 
-## Granice
-
-Napredni PDF/EPUB/DOCX compile i tipizirane relacije ostaju budući rad. Ova verzija unapređuje postojeći proizvod bez ugrađenog AI i bez menjanja privatnih rukopisa radi testiranja.
-
 ## Provera
 
 - TypeScript i produkcijski Sites build.
@@ -58,10 +58,10 @@ Napredni PDF/EPUB/DOCX compile i tipizirane relacije ostaju budući rad. Ova ver
 
 - Najnoviji zahtev: Timeline po uzoru na LegendKeeper, sa opcijama kalendara. Jedna aktivna knjiga, tri prikaza istih događaja: vremenska osa, mesečni kalendar i hronološka lista. Dosadašnji pregled redosleda rukopisa ostaje kao Outline.
 - Svaki događaj je obična Note, sa opcionim početkom, krajem, preciznošću dan/vreme i grupom. Postojeća nota može da dobije datum bez kopiranja. Open note i povratak koriste postojeću navigaciju. Uklanjanje datuma čuva notu; uklanjanje grupe čuva događaje.
-- Osa prikazuje trajanja i preklapanja, ima obojene grupe, filtere, zum, pomeranje, Fit events i Go to date. Prevlačenje pomera datum, desna ivica menja kraj; redosled Binder-a se time ne menja. Kalendar prikazuje i događaje koji traju više dana.
+- Osa prikazuje trajanja i preklapanja, ima obojene grupe, filtere, zum, pomeranje, Fit events i Go to date. Za promenu datuma koristi se forma događaja. Kalendar prikazuje i događaje koji traju više dana.
 - Calendar settings: gregorijanski ili prilagođeni predložak, broj/nazivi/dužine meseci, dani nedelje, početni dan nedelje, sati u danu, minuti u satu, nazivi era pre/posle početka kalendara i periodično pravilo prestupnih dana sa izuzecima. Događaji čuvaju apsolutne minute; promena kalendara preračunava datume, ne menja njihovu vremensku poziciju.
 - Store v9 dodaje isključivo opcione podatke. Starim notama se ne izmišljaju datumi. Metapodaci prolaze JSON/cloud save, ponovno učitavanje i Trash/Restore; kalendar ne uvodi drugo skladište sadržaja.
-- Provere: kalendarska aritmetika (Gregorijanske granice, BCE/CE, prilagođeni sati, nedelja i prestupni ciklusi, 4.048 povratnih konverzija), rasponi, grupisanje, obuhvat nota, nepromenjen redosled rukopisa, neispravan uvoz, migracija v8 i cloud roundtrip. Browser QA na sintetičkom projektu potvrđuje kreiranje, datum postojeće Codex note, Open note/povratak, uklanjanje datuma i grupe bez brisanja, podešavanje kalendara i prevlačenje datuma/trajanja.
+- Provere: kalendarska aritmetika (Gregorijanske granice, BCE/CE, prilagođeni sati, nedelja i prestupni ciklusi, 4.048 povratnih konverzija), rasponi, grupisanje, obuhvat nota, nepromenjen redosled rukopisa, neispravan uvoz, migracija v8 i cloud roundtrip.
 - Ova nadogradnja ne uvodi mesečeve faze, ponavljajuće događaje niti više paralelnih kalendara u jednoj knjizi.
 
 ## Podešavanja romana 0.3.4

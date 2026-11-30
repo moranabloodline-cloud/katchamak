@@ -86,7 +86,7 @@ Change icon
 
 ## 7. Central workspace — view modes
 
-- **Split | Write | Corkboard | List** (Corkboard replaced the old Grid).
+- **Split | Write | Grid | List** (`corkboard` is the internal key for Grid).
 - Mode buttons live at the right edge of the **left panel's bottom bar**.
 
 ## 8. Write mode & toolbar
@@ -98,7 +98,7 @@ Change icon
 - Additions: **Text Style dropdown** (default "Normal") before the font
   controls, plus **Copy, Delete, Link** buttons.
 
-## 9. Corkboard (classic Scrivener)
+## 9. Grid
 
 - Index cards: each card shows **icon + title + Synopsis**.
 - Shows **one hierarchy level at a time** (children of the selected container).
@@ -181,15 +181,9 @@ icon-picker popup on note icon, exact three-dot menu with Move dialog;
 Trash with restore; Tree Scope dropdown; left-panel bottom bar with ⓘ +
 Split/Write/Grid/List; Label+Status+colour row in the right panel.
 
-## 21. Remaining roadmap (in order — "ajmo redom")
+## 21. Current product direction
 
-1. Corkboard replaces Grid (§9) + rename button.
-2. Inspector reorganisation (§11).
-3. Toolbar additions (§8): Text Style dropdown + Copy, Delete, Link.
-4. Tab rules + custom tabs (§4).
-5. Top bar "Current Note" dropdown (§3).
-6. Vault + Master Backup + export formats (§14–15).
-7. Dashboard (§18).
+The original implementation plan is recorded in the Git history. See [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) for current product decisions and [PROJECT_STATUS.md](PROJECT_STATUS.md) for dated implementation details.
 
 ## Dopuna — Timeline hijerarhija (Nikola, 18.11.2026)
 
