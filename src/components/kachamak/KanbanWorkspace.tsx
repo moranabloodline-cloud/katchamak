@@ -1,6 +1,6 @@
 'use client';
 
-import {useState, type DragEvent} from 'react';
+import {useRef, useState, type DragEvent, type PointerEvent} from 'react';
 import {ArrowLeft, ArrowRight, CalendarDays, CircleCheck, ListChecks, MessageSquare, Users, Columns3, Ellipsis, Flag, FolderTree, GripVertical, Layers2, PanelRight, Pencil, Plus, Trash2} from 'lucide-react';
 import {KanbanCardDetails} from './KanbanCardDetails';
 import {useAccountPreferences} from '@/lib/kachamak/account-preferences';
@@ -29,6 +29,8 @@ export function KanbanWorkspace({novel, node, zoom, onShowTree, onShowInspector}
   const [form,setForm] = useState<Form|null>(null);
   const [dragging,setDragging] = useState<string|null>(null);
   const [drop,setDrop] = useState<Placement|null>(null);
+  const pan = useRef<{id:number; x:number; y:number; scale:number}|null>(null);
+  const [panning,setPanning] = useState(false);
 
   const author = useAccountPreferences(s=>s.displayName.trim()) || 'Workspace user';
 
@@ -116,6 +118,34 @@ export function KanbanWorkspace({novel, node, zoom, onShowTree, onShowInspector}
     commit(b=>moveKanbanCard(b,dragging,target.column,target.before,author));
     finishDrag();
   }
+
+  function startPan(event: PointerEvent<HTMLDivElement>) {
+    const scroller = event.currentTarget;
+    if (event.pointerType !== 'mouse' || event.button !== 0 ||
+        (event.target !== scroller && event.target !== scroller.firstElementChild)) return;
+    const scale = scroller.getBoundingClientRect().width / scroller.offsetWidth;
+    pan.current = {id:event.pointerId, x:event.clientX, y:event.clientY, scale};
+    scroller.setPointerCapture(event.pointerId);
+    event.preventDefault();
+    setPanning(true);
+  }
+
+  function movePan(event: PointerEvent<HTMLDivElement>) {
+    const gesture = pan.current;
+    if (!gesture || gesture.id !== event.pointerId || !(event.buttons & 1)) return;
+    const scroller = event.currentTarget;
+    scroller.scrollLeft += (gesture.x - event.clientX) / gesture.scale;
+    scroller.scrollTop += (gesture.y - event.clientY) / gesture.scale;
+    gesture.x = event.clientX;
+    gesture.y = event.clientY;
+  }
+
+  function stopPan(event: PointerEvent<HTMLDivElement>) {
+    if (pan.current?.id !== event.pointerId) return;
+    pan.current = null;
+    setPanning(false);
+  }
+
   const newColumn = ()=>setForm({kind:'column',id:null,title:''});
   const cardCount = board.columns.reduce((sum,col)=>sum+col.cards.length,0);
   const deleting = form?.kind==='delete-column' || form?.kind==='delete-card';
@@ -132,7 +162,9 @@ export function KanbanWorkspace({novel, node, zoom, onShowTree, onShowInspector}
           <button className={css.smallButton} disabled={demo} onClick={()=>setForm({kind:'board',title:''})}><Layers2 size={14}/>New sub-board</button>
           <button className={css.primary} disabled={demo} onClick={newColumn}><Plus size={15}/>Add column</button></div>
       </div>
-      <div className={css.scroller+' kachamak-scroll'}><div className={css.lanes}>
+      <div className={css.scroller+' kachamak-scroll'} data-panning={panning || undefined}
+        onPointerDown={startPan} onPointerMove={movePan} onPointerUp={stopPan}
+        onPointerCancel={stopPan} onLostPointerCapture={stopPan}><div className={css.lanes}>
         {board.columns.map((col,index)=><section key={col.id} aria-label={col.title+' column'} className={css.lane}
           style={{'--stage-color':accents[index%accents.length]} as React.CSSProperties}
           onDragEnter={e=>previewDrop(e,col)} onDragOver={e=>previewDrop(e,col)}

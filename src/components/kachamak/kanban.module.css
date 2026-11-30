@@ -12,9 +12,10 @@
 .primary:hover:not(:disabled) { background: #f2d08a; }
 .primary:disabled { opacity: .5; }
 .danger { background: #922e38; color: white; }
-.scroller { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 clamp(.8rem,2vw,2rem) 1.25rem; }
+.scroller { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 clamp(.8rem,2vw,2rem) 1.25rem; cursor: grab; }
+.scroller[data-panning], .scroller[data-panning] * { cursor: grabbing; }
 .lanes { display: flex; gap: .85rem; align-items: flex-start; width: max-content; min-width: 100%; }
-.lane { width: clamp(15rem,20vw,20rem); min-height: 10.5rem; overflow-wrap: anywhere; border: 1px solid var(--border); border-radius: .7rem; background: color-mix(in srgb,var(--foreground) 3%,var(--background)); }
+.lane { width: clamp(15rem,20vw,20rem); min-height: 10.5rem; overflow-wrap: anywhere; border: 1px solid var(--border); border-radius: .7rem; background: color-mix(in srgb,var(--foreground) 3%,var(--background)); cursor: auto; }
 .laneHead { display: flex; align-items: center; gap: .46rem; padding: .75rem .65rem .6rem .85rem; }
 .laneHead i { flex: none; width: .42rem; height: .85rem; border-radius: 3px; background: var(--stage-color); }
 .laneHead h2 { font-weight: 650; line-height: 1.2; font-size: 1rem; }
@@ -36,7 +37,7 @@
 .addCard, .addLane { display: flex; align-items: center; justify-content: center; gap: .4rem; border: 1px dashed var(--border); border-radius: .4rem; padding: .55rem; color: var(--muted-foreground); font-size: .82rem; }
 .addCard { position: relative; }
 .addCard:hover, .addLane:hover { color: var(--foreground); border-color: var(--stage-color, #d8b370); }
-.addLane { width: 16rem; min-height: 5rem; }
+.addLane { width: 16rem; min-height: 5rem; cursor: pointer; }
 .dragging { opacity: .5; }
 .insert::before { content: ''; position: absolute; inset: -.27rem 0 auto; height: 2px; background: #e3bf74; pointer-events: none; }
 .form { display: grid; gap: .9rem; }

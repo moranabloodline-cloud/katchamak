@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-11-30 — Povlačenje Kanban prikaza.** Levi klik i povlačenje prazne površine pomeraju prikaz table. Kursor pokazuje kada je površina spremna za povlačenje.
+>
 > **2026-11-30 — Kanban je deo Planninga.** Planning nudi foldere, beleške i Kanban table u istom stablu. Izbor table otvara postojeći Kanban prikaz, sa komandom za podtable i istorijom izmena. Izbor beleške vraća editor i njegova podešavanja.
 >
 > **2026-11-30 — Kanban počinje naslovom table.** Uklonjena je dodatna traka iznad table. Nova tabla se kreira kroz meni na desni klik u levom panelu. Na užem ekranu, dugme **Show boards** je uz komande table.
@@ -933,6 +935,10 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-11-30 — Povlačenje Kanban prikaza
+
+Prazna površina ispod i između kolona prihvata povlačenje levim tasterom u smerovima u kojima se tabla skroluje. U pregledaču je provereno pomeranje u oba horizontalna smera, prevlačenje kartice u drugu kolonu i vraćanje kartice komandom Undo.
 
 ### 2026-11-30 — Objedinjeni Planning i Kanban
 
