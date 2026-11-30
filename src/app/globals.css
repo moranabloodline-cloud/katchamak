@@ -299,6 +299,12 @@ html[data-theme="light"] [class*="hover:bg-white/"]:hover { background-color: #0
   text-indent: 0;
   overflow-wrap: anywhere;
 }
+.kachamak-editor [data-draftopus-paste="source"] {
+  --note-step: calc(16px / 9);
+  font-family: system-ui, sans-serif;
+  font-size: 16px;
+  text-align: start;
+}
 .kachamak-editor {
   --draftopus-source-text: var(--foreground);
   --draftopus-source-secondary: var(--muted-foreground);
@@ -552,6 +558,8 @@ html[data-theme="light"] .kachamak-editor { --editor-web-link: #1d4ed8; }
   color: #f0883e; text-transform: none;
 }
 .kachamak-editor :is(h1,h2,h3,h4,h5,h6):not([data-editor-line-height]) { line-height: var(--page-leading, 1.3) !important; }
+.kachamak-editor [data-draftopus-paste="source"] :is(h1,h2,h3,h4,h5,h6) { color: inherit; }
+.kachamak-editor [data-draftopus-paste="source"] :is(h1,h2,h3,h4,h5,h6):not([data-editor-line-height]) { line-height: inherit !important; }
 .note-prose {
   /* At a 9pt body these steps read as 22, 18, 16, 14, 12, 11 and 10pt. */
   --note-step: calc(var(--note-body-size) / 9);
@@ -565,7 +573,7 @@ html[data-theme="light"] .kachamak-editor { --editor-web-link: #1d4ed8; }
 .note-prose .kachamak-editor h5:not([data-draftopus-size]) { font-size: calc(var(--note-step) * 11) !important; }
 .note-prose .kachamak-editor h6:not([data-draftopus-size]) { font-size: calc(var(--note-step) * 10) !important; font-weight: 600 !important; }
 /* Local text inherits typography. Authored and pasted preferences stay explicit. */
-.note-prose .kachamak-editor :is(p,div,ul,ol,li,table,tr,td,th,blockquote,span,font,a,strong,b,em,i,u,s):not([data-editor-typography],[data-draftopus-size]) {
+.note-prose .kachamak-editor :is(p,div,ul,ol,li,table,tr,td,th,blockquote,span,font,a,strong,b,em,i,u,s):not([data-editor-typography],[data-draftopus-size],:where([data-draftopus-paste="source"],[data-draftopus-paste="source"] *)) {
   font-family: inherit !important;
   font-size: inherit !important;
 }
@@ -573,7 +581,7 @@ html[data-theme="light"] .kachamak-editor { --editor-web-link: #1d4ed8; }
   text-decoration: underline dotted var(--note-link-line) 1px !important;
   text-underline-offset: .13em;
 }
-.kachamak-editor :is(h1,h2,h3,h4,h5,h6) :is(span,font,a,strong,b,em,i,u,s):not([data-editor-typography],[data-editor-spacing-flow],[data-editor-spacing-run],[data-draftopus-size]) {
+.kachamak-editor :is(h1,h2,h3,h4,h5,h6) :is(span,font,a,strong,b,em,i,u,s):not([data-editor-typography],[data-editor-line-height],[data-editor-spacing-flow],[data-editor-spacing-run],[data-draftopus-size]) {
   font-size: inherit !important; font-family: inherit !important;
   line-height: inherit !important;
 }
@@ -599,23 +607,23 @@ html[data-theme="light"] .kachamak-editor { --editor-web-link: #1d4ed8; }
 [data-document-page] .kachamak-editor { text-align: var(--page-align, left); }
 [data-document-page][data-colorize-annotations="false"] .kachamak-editor a[href^="#note/"],
 [data-document-page][data-colorize-annotations="false"] .kachamak-editor a[href^="#note/"] * { color: inherit !important; -webkit-text-fill-color: inherit !important; text-decoration-color: currentColor !important; }
-[data-document-page][data-page-leading] .kachamak-editor :is(p,div,h1,h2,h3,h4,h5,h6,blockquote,li,td,th,pre):not([data-editor-line-height]) { line-height: var(--page-leading) !important; }
+[data-document-page][data-page-leading] .kachamak-editor :is(p,div,h1,h2,h3,h4,h5,h6,blockquote,li,td,th,pre):not([data-editor-line-height],:where([data-draftopus-paste="source"],[data-draftopus-paste="source"] *)) { line-height: var(--page-leading) !important; }
 .kachamak-editor li[data-editor-line-height] > :is(ul,ol) { line-height: var(--page-leading); }
-[data-document-page][data-page-leading] .kachamak-editor :is(span,font,a,b,i,strong,em,u,s):not([data-editor-typography],[data-editor-spacing-flow],[data-editor-spacing-run]) { line-height: inherit !important; }
+[data-document-page][data-page-leading] .kachamak-editor :is(span,font,a,b,i,strong,em,u,s):not([data-editor-typography],[data-editor-line-height],[data-editor-spacing-flow],[data-editor-spacing-run],:where([data-draftopus-paste="source"] *)) { line-height: inherit !important; }
 /* The surrounding text keeps the original leading. Each rendered line takes
    the tallest run on that line, including across a soft wrap. */
 .kachamak-editor span[data-editor-spacing-flow] { display: block; line-height: 1 !important; }
 .kachamak-editor span[data-editor-spacing-run=""] { line-height: var(--editor-natural-leading, var(--page-leading, 1.5)) !important; }
-[data-document-page] .kachamak-editor :is(p,div) { text-indent: var(--page-indent,0em); }
-[data-document-page][data-page-spacing="custom"] .kachamak-editor :is(p,div):not(li *, [data-draftopus-paste] *, :has(> p, > div, > ul, > ol)) { margin-block: 0 var(--page-gap,0em); }
-[data-document-page] .kachamak-editor li, [data-document-page] .kachamak-editor li :is(p,div) { margin-block: 0 !important; text-indent: 0; }
+[data-document-page] .kachamak-editor :is(p,div):not(:where([data-draftopus-paste="source"],[data-draftopus-paste="source"] *)) { text-indent: var(--page-indent,0em); }
+[data-document-page][data-page-spacing="custom"] .kachamak-editor :is(p,div):not(li *, [data-draftopus-paste], [data-draftopus-paste] *, :has(> p, > div, > ul, > ol)) { margin-block: 0 var(--page-gap,0em); }
+[data-document-page] .kachamak-editor :is(li, li :is(p,div)):not(:where([data-draftopus-paste="source"] *)) { margin-block: 0 !important; text-indent: 0; }
 [data-document-page][data-page-chicago="true"] .kachamak-editor > :is(p,div):first-child,
 [data-document-page][data-page-chicago="true"] .kachamak-editor > :is(h1,h2,h3,h4,h5,h6,hr,blockquote,ul,ol) + :is(p,div) { text-indent: 0; }
-[data-document-page][data-scene-divider="dots"] .kachamak-editor hr,
-[data-document-page][data-scene-divider="asterisks"] .kachamak-editor hr { border: 0; height: 1.5em; text-align: center; overflow: visible; }
-[data-document-page][data-scene-divider="dots"] .kachamak-editor hr::after { content: '\2022 \2022 \2022'; letter-spacing: .35em; }
-[data-document-page][data-scene-divider="asterisks"] .kachamak-editor hr::after { content: '* * *'; letter-spacing: .35em; }
-[data-document-page][data-scene-divider="space"] .kachamak-editor hr { border: 0; height: 1.5em; }
+[data-document-page][data-scene-divider="dots"] .kachamak-editor hr:not(:where([data-draftopus-paste="source"] *)),
+[data-document-page][data-scene-divider="asterisks"] .kachamak-editor hr:not(:where([data-draftopus-paste="source"] *)) { border: 0; height: 1.5em; text-align: center; overflow: visible; }
+[data-document-page][data-scene-divider="dots"] .kachamak-editor hr:not(:where([data-draftopus-paste="source"] *))::after { content: '\2022 \2022 \2022'; letter-spacing: .35em; }
+[data-document-page][data-scene-divider="asterisks"] .kachamak-editor hr:not(:where([data-draftopus-paste="source"] *))::after { content: '* * *'; letter-spacing: .35em; }
+[data-document-page][data-scene-divider="space"] .kachamak-editor hr:not(:where([data-draftopus-paste="source"] *)) { border: 0; height: 1.5em; }
 
 /* Clipboard reports that retain their section and segmented-chart structure. */
 .kachamak-editor [data-draftopus-layout="segmented-report"] { --page-leading: 1.65; }

@@ -153,7 +153,24 @@ root.innerHTML=preparePastedContent('<p>Visibility</p>'+styledTrack+
   '<span aria-hidden="true">Decorative text</span><div hidden style="height:11px;background:#c00"></div>','','rich');
 assert.deepEqual([...root.querySelectorAll('[data-draftopus-layout="bar"]')].map(el=>el.style.backgroundColor),
   ['rgb(116, 74, 203)','rgb(17, 153, 119)'],'Visible graphics retain the supplied colors');
-assert.doesNotMatch(root.textContent,/Decorative text/);
+assert.match(root.textContent,/Decorative text/,'ARIA visibility never removes visible text');
+assert.equal(root.querySelector('[aria-hidden]'),null);
+assert.equal(root.querySelector('[hidden]'),null);
+root.innerHTML=preparePastedContent(
+  '<section style="font-family: Georgia; line-height: 1.75; text-align: left">'+
+  '<button role="heading" aria-level="2" onclick="alert(1)">An action heading</button>'+
+  '<p aria-hidden="true">Visible line</p><div>Before the gap</div><div>After the gap</div>'+
+  '<div role="separator">Label on a divider</div><p hidden>Hidden line</p></section>',
+  'Missing opening line\nAn action heading\nVisible line\nBefore the gap\nA complete missing line\nAfter the gap\nLabel on a divider\nMissing closing line',
+  'rich');
+const pastedSection=root.querySelector('[data-draftopus-paste="source"] section');
+assert.deepEqual([...pastedSection.children].map(el=>el.textContent),[
+  'Missing opening line','An action heading','Visible line','Before the gap','A complete missing line','After the gap','Label on a divider','Missing closing line',
+]);
+assert.equal(pastedSection.children[1].tagName,'H2');
+assert.equal(pastedSection.style.fontFamily,'Georgia');
+assert.equal(pastedSection.style.lineHeight,'1.75');
+assert.doesNotMatch(pastedSection.innerHTML,/onclick|<button/);
 root.innerHTML=preparePastedContent('<p>Visibility</p>'+styledTrack,'','match');
 assert.equal(root.querySelector('[data-draftopus-layout="bar"]'),null);
 const sampleMetrics='<div><div><span>Market average</span><h1><strong>€2,239</strong></h1></div>'+

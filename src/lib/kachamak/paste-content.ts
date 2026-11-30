@@ -123,12 +123,63 @@ function insertBlocks(editor:HTMLElement,html:string):boolean {
 
 const allowedAttributes = ['data-katchamak-note','data-editor-table-borderless','title','href','colspan','rowspan','start','reversed','type','value','open','dir','lang'];
 const allowedTags = ['div','p','span','br','b','strong','i','em','u','s','strike','sub','sup','h1','h2','h3','h4','h5','h6','blockquote','pre','code','ul','ol','li','table','caption','thead','tbody','tfoot','tr','th','td','a','font','hr','figure','figcaption','section','aside','article','mark','dl','dt','dd','details','summary','small','kbd','abbr','cite','address'];
+const paragraphBlocks = 'p,h1,h2,h3,h4,h5,h6';
+const fragmentBlocks = paragraphBlocks+',div,ul,ol,table,blockquote,pre,hr,figure,aside,article,section,dl,details';
+const lineBlocks = paragraphBlocks+',li,div:not(:has('+fragmentBlocks+'))';
+
+/** A clipboard export can supply two versions of a passage. Recover complete
+ * text lines between matching siblings without flattening their rich HTML. */
+function recoverClipboardLines(root: HTMLElement, text: string) {
+  const normalize = (value: string) => value.replace(/\s+/g,' ').trim();
+  const lines = text.split(/\r\n?|\n/).filter(line=>line.trim());
+  if (lines.length < 3) return;
+  const indexes = new Map<string, number>();
+  for (const [index, line] of lines.entries()) {
+    const value = normalize(line);
+    indexes.set(value, indexes.has(value) ? -1 : index);
+  }
+  const rendered = normalize(root.textContent ?? '');
+  const textOf = (block: Element) => normalize(block.textContent ?? '');
+  const indexOf = (block: Element) => indexes.get(textOf(block)) ?? -1;
+  const eligible = (block: Element) => !block.closest('table,pre,[data-draftopus-flow="row"],[data-draftopus-flow="grid"]');
+  const insertMissing = (anchor: Element, start: number, end: number, side: 'before'|'after') => {
+    const missing = lines.slice(start,end);
+    if (!missing.length || missing.some(line=>rendered.includes(normalize(line)))) return;
+    const fragment = root.ownerDocument.createDocumentFragment();
+    for (const line of missing) {
+      const restored = root.ownerDocument.createElement(anchor.matches('li')?'li':'p');
+      restored.textContent=line;
+      fragment.append(restored);
+    }
+    anchor[side](fragment);
+  };
+  const blocks = Array.from(root.querySelectorAll(lineBlocks)).filter(block=>eligible(block) && textOf(block));
+  for (const before of blocks) {
+    const after = before.nextElementSibling;
+    if (!after?.matches(lineBlocks) || before.matches('li') !== after.matches('li')) continue;
+    let between = before.nextSibling;
+    while (between && between!==after && !between.textContent?.trim()) between=between.nextSibling;
+    if (between!==after) continue;
+    const first = indexOf(before), last = indexOf(after);
+    if (first>=0 && last>first+1) insertMissing(after,first+1,last,'before');
+  }
+  // Use both ends of the same prose container to confirm a truncated export.
+  const first = blocks[0], last = blocks.at(-1);
+  if (first && last && first.parentElement===last.parentElement && !first.matches('li') && !last.matches('li') &&
+    rendered.startsWith(textOf(first)) && rendered.endsWith(textOf(last))) {
+    const from = indexOf(first), through = indexOf(last);
+    if (from>=0 && through>from) {
+      insertMissing(first,0,from,'before');
+      insertMissing(last,through+1,lines.length,'after');
+    }
+  }
+}
 
 function pasteLink(value: string) {
   return /^(?:https?:\/\/|mailto:|#)/i.test(value) ? value : value.startsWith('//') ? 'https:' + value : '';
 }
 
-export function preparePastedContent(html: string, text: string, mode: PasteMode = 'match', prepareMedia?: PrepareMedia): string {
+export function preparePastedContent(html: string, text: string, mode: PasteMode = 'match', prepareMedia?: PrepareMedia, sourceHtml = true): string {
   if (!html || mode === 'plain') return plainTextContent(text);
   // A template does not request resources from pasted img, iframe or link tags.
   const template = document.createElement('template');
@@ -146,21 +197,8 @@ export function preparePastedContent(html: string, text: string, mode: PasteMode
       try { for(const el of root.querySelectorAll(rule[1].trim())) inherited.set(el,(inherited.get(el)||'')+';'+rule[2]); } catch { /* Unsupported source selector. */ }
     }
   }
-  root.querySelectorAll('script,style,link,meta,base,iframe,object,embed,button,input,textarea,select,noscript,[hidden]').forEach(el=>el.remove());
-  for (const el of root.querySelectorAll('[aria-hidden="true"]')) {
-    // A chart may expose its numbers as text and mark the painted track as
-    // decorative for assistive technology. Keep that visible geometry.
-    const visual = mode==='rich' && !el.textContent?.trim() &&
-      [el,...el.querySelectorAll('div,span,svg[viewBox],img[alt][src]')].some(shape=>{
-        if (shape.matches('svg[viewBox],img[alt][src]')) return true;
-        if (!inherited.has(shape) && !shape.hasAttribute('style')) return false;
-        const style = (inherited.get(shape)||'')+';'+(shape.getAttribute('style')||'');
-        const layout = pastedEditorialFormat(shape as HTMLElement,style).attributes[layoutAttribute];
-        return layout==='shape' || layout==='bar';
-      });
-    if (!visual) el.remove();
-    else el.removeAttribute('aria-hidden');
-  }
+  // aria-hidden controls accessibility, so it must not remove visible text or artwork.
+  root.querySelectorAll('script,style,link,meta,base,iframe,object,embed,input,textarea,select,noscript,[hidden]').forEach(el=>el.remove());
   if(mode === 'rich')transferPastedColumnWidths(root);
   for(const el of root.querySelectorAll('*')) {
     if(!root.contains(el))continue;
@@ -182,7 +220,7 @@ export function preparePastedContent(html: string, text: string, mode: PasteMode
     }
     const editorial = mode === 'rich' ? pastedEditorialFormat(el as HTMLElement,declarations) : undefined;
     const css = [formatting(el,declarations),el.matches('table,tr,td,th') ? tableFormatting(el as HTMLElement) : '',editorial?.css].filter(Boolean).join(' ');
-    if(el.getAttribute('role')==='separator' || el.getAttribute('data-d-component')==='divider'){
+    if((el.getAttribute('role')==='separator' || el.getAttribute('data-d-component')==='divider') && !el.textContent?.trim() && !el.querySelector('img,svg')){
       const separator=doc.createElement('hr');
       if(css)separator.style.cssText=css;
       el.replaceWith(separator);
@@ -192,8 +230,9 @@ export function preparePastedContent(html: string, text: string, mode: PasteMode
     const level=el.getAttribute('role')==='heading'?el.getAttribute('aria-level'):
       el.matches('p')?Array.from(el.classList).join(' ').match(/\bMsoHeading([1-6])\b/i)?.[1]:null;
     let target = el;
-    if(level&&/^[1-6]$/.test(level)&&!el.matches('h1,h2,h3,h4,h5,h6')){
-      target=doc.createElement('h'+level);
+    const heading = level&&/^[1-6]$/.test(level)&&!el.matches('h1,h2,h3,h4,h5,h6');
+    if(heading||el.matches('button')){
+      target=doc.createElement(heading?'h'+level:'span');
       target.append(...el.childNodes);
       el.replaceWith(target);
     }
@@ -213,6 +252,7 @@ export function preparePastedContent(html: string, text: string, mode: PasteMode
   ],ALLOW_DATA_ATTR:false});
   repairListWrappers(root);
   if(mode === 'rich') {
+    if(sourceHtml)recoverClipboardLines(root,text);
     restorePastedSegmentedReports(root);
     // Discard empty wrappers left behind by removed buttons, favicons and
     // loading indicators. Keep blank paragraphs and meaningful layout blocks.
@@ -221,10 +261,9 @@ export function preparePastedContent(html: string, text: string, mode: PasteMode
         el.getAttribute(sourceFlowAttribute)!=='spacer')el.remove();
     }
     finishPastedEditorialLayout(root);
-    if(root.querySelector('table,figure,aside,dl,details,[data-draftopus-layout],['+sourceFlowAttribute+'],h1,h2,h3,h4,h5,h6,:scope > :is(p,div,pre,blockquote)[style]') ||
-      root.querySelectorAll('p').length > 1) {
+    if(root.querySelector(fragmentBlocks+', ['+layoutAttribute+'], ['+sourceFlowAttribute+']')) {
       const container = doc.createElement('div');
-      container.setAttribute(pastedDocumentAttribute,'');
+      container.setAttribute(pastedDocumentAttribute,sourceHtml?'source':'');
       const layout=root.getAttribute(layoutAttribute);
       if(layout)container.setAttribute(layoutAttribute,layout);
       container.append(...root.childNodes);

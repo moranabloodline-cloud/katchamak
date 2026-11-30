@@ -177,7 +177,7 @@ export async function prepareEditorClipboard(
   const markdown = !html && (payload.markdown || (looksLikeMarkdown(text) ? text : ''));
   if (!html && markdown) {
     const {marked} = await import('marked');
-    html = marked.parse(markdown,{gfm:true,async:false});
+    html = marked.parse(markdown,{gfm:true,breaks:true,async:false});
   }
   const files = [...payload.files];
   const media: Media[] = [];
@@ -225,7 +225,7 @@ export async function prepareEditorClipboard(
       if (size.alignment==='center'){img.style.display='block';img.style.marginInline='auto';}
     }
     return img;
-  });
+  },html===payload.html);
   if (!placeholders.length && files.length && payload.files.length && payload.text === '')body = '';
   for (const file of files) {
     const figure = document.createElement('figure');
