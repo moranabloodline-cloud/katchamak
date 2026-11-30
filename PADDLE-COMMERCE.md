@@ -20,6 +20,12 @@ The customer mapping is written before creating the first checkout. An open orde
 
 An uncertain create shows a review state. Check payment status to reconcile a matching API-created transaction with the original server reservation and customer. Multiple possible candidates require an operator to reconcile with the Paddle transaction log. Never assign a transaction to an account by matching an entered email. Monitor unsuccessful webhook deliveries in Paddle, address the underlying failure and replay the original notification. A duplicate replay has no duplicate effect. Receipts, subscriptions and adjustments remain available in D1 for administrative follow-up. If storage is temporarily unavailable, turn off Cloud sales before addressing it. Do not erase billing journals to restore an earlier release.
 
+## Private zero-cost Live test
+
+Deploy `0018_paddle_live_test_receipts.sql` with the Worker. Set `PADDLE_LIVE_TEST_EMAIL` to one dedicated, verified independent account and `PADDLE_LIVE_TEST_UNTIL` to a short ISO 8601 deadline. The server puts a private 100% discount on each test transaction it creates. The Cloud discount applies to every renewal. Check `/api/admin/billing-readiness` for `liveTestAvailable` before opening checkout.
+
+With that account, check that Draftopus starts with no license. Complete Lifetime at €0 and verify `transaction.completed`, the Live notification delivery and the activated license. Complete Cloud at €0 with €0 monthly renewal, then check Cloud is active and `/api/project-cloud` gives `quotaBytes` of `10000000000`. The Worker verifies the provider totals and subscription discount and stores the test confirmations separately from paid receipts. Cancel the test subscription after checking its status and quota. The deadline stops new test orders.
+
 ## Validation on 28 November 2026
 
 The Sandbox software product is `pro_01m8h03p68jqzsav511kyk89zj`. The separate Sandbox Cloud product is `pro_01m8hqg09pmg49ykg0grwmamcg`. Paddle created ordinary Sandbox draft transactions `txn_01m8hqwxts44zp9sbnnxy4vx1q` and `txn_01m8hqwya4tgqbd7qg3pwmnn5k`. Both were canceled after confirming each private price, its external tax mode, amount and cycle. These were provider contract tests. Neither was a customer payment. Paddle's actual German tax preview returned €23.80 and €5.95. A US 10001 preview for Lifetime returned €21.77.

@@ -3,6 +3,7 @@ import {cloudCapacityCanSell,projectCloudConfigured} from './project-cloud-runti
 const cloudPolicyVersion = 'cloud-2026-11-v1';
 const cloudRecoveryPeriod = 30 * 86400000;
 const apexPaymentLink = 'https://draftopus.com/checkout';
+const liveTestOrderPrefix = 'live-test-';
 
 const plan = {
   lifetime: { name: 'Draftopus Lifetime', amount: 2000, productEnv: 'PADDLE_LIFETIME_PRODUCT_ID' },
@@ -10,6 +11,8 @@ const plan = {
 };
 const entity = (value, prefix) => typeof value === 'string' && new RegExp('^'+prefix+'_[a-z0-9]{26}$').test(value);
 const timestamp = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? Date.parse(value) : null;
+const liveTestOpen = (env,config) => config.mode==='live' && config.paymentLink===apexPaymentLink &&
+  !!env.PADDLE_LIVE_TEST_EMAIL && timestamp(env.PADDLE_LIVE_TEST_UNTIL)>Date.now();
 // Paddle entity versions include microseconds. Two separate updates can share a JavaScript millisecond.
 function providerVersion(value) {
   const ms=timestamp(value);
@@ -77,24 +80,36 @@ export async function commerceReadiness(env) {
     if(!config)return unavailable;
     const status=await provider(config,'/');
     const authenticated=status?.api?.environment===(config.mode==='live'?'production':'sandbox');
-    return {authenticated,requiredPermissions:authenticated&&required.every(scope=>status.caller?.permissions?.includes(scope))};
+    const ready={authenticated,requiredPermissions:authenticated&&required.every(scope=>status.caller?.permissions?.includes(scope))};
+    if(env.PADDLE_LIVE_TEST_EMAIL){
+      await sql(env.DB,'SELECT 1 FROM commerce_live_test_receipts LIMIT 1').first();
+      ready.liveTestAvailable=ready.requiredPermissions && liveTestOpen(env,config);
+    }
+    return ready;
   } catch {return unavailable;}
 }
 
 // Sum money adjustments only on the purchase to which Paddle applied them.
-const receiptSelect=`SELECT r.*,o.offer,o.account_id,o.id AS purchase_id,
+const receiptSelect=`SELECT r.environment,r.transaction_id,r.order_id,r.subscription_id,r.amount_minor,r.credit_minor,r.currency,
+  r.paid_at,r.period_start,r.period_end,o.offer,o.account_id,o.id AS purchase_id,
+  0 AS live_test,
   COALESCE((SELECT SUM(CASE a.action
     WHEN 'refund' THEN a.amount_minor WHEN 'chargeback' THEN a.amount_minor
     WHEN 'chargeback_reverse' THEN -a.amount_minor ELSE 0 END)
     FROM commerce_adjustments a WHERE a.environment=r.environment AND a.transaction_id=r.transaction_id
     AND a.status='approved'),0) AS adjusted_minor
-  FROM commerce_receipts r JOIN commerce_orders o ON o.id=r.order_id`;
+  FROM commerce_receipts r JOIN commerce_orders o ON o.id=r.order_id
+  UNION ALL
+  SELECT o.environment,t.transaction_id,t.order_id,t.subscription_id,0,0,t.currency,
+    t.verified_at,t.period_start,t.period_end,o.offer,o.account_id,o.id,1,0
+  FROM commerce_live_test_receipts t JOIN commerce_orders o ON o.id=t.order_id WHERE o.environment='live'`;
+const grantsAccess = '(live_test=1 OR adjusted_minor<amount_minor)';
 
 export async function readCommerceLifetime(db,account,env,request) {
   const mode=environment(env,request);
   if(!mode)return null;
-  return sql(db,`SELECT * FROM (${receiptSelect}) WHERE environment=? AND account_id=? AND offer='lifetime'
-    ORDER BY (adjusted_minor < amount_minor) DESC,paid_at DESC LIMIT 1`,mode,account).first();
+  return sql(db,`SELECT *,${grantsAccess} AS entitled FROM (${receiptSelect}) WHERE environment=? AND account_id=? AND offer='lifetime'
+    ORDER BY entitled DESC,paid_at DESC LIMIT 1`,mode,account).first();
 }
 
 export async function readCloudEntitlement(db,account,env,now=Date.now(),request) {
@@ -104,8 +119,9 @@ export async function readCloudEntitlement(db,account,env,now=Date.now(),request
   if(!mode)return none;
   const state=await sql(db,`SELECT s.*,o.created_at,a.policy_version,a.accepted_at,
     (SELECT MAX(t.period_end) FROM (${receiptSelect}) t WHERE t.order_id=o.id AND t.period_start<=?
-      AND t.adjusted_minor<t.amount_minor) AS paid_through,
-    EXISTS(SELECT 1 FROM commerce_receipts r WHERE r.order_id=o.id) AS has_history
+      AND ${grantsAccess}) AS paid_through,
+    (EXISTS(SELECT 1 FROM commerce_receipts r WHERE r.order_id=o.id) OR
+      EXISTS(SELECT 1 FROM commerce_live_test_receipts r WHERE r.order_id=o.id)) AS has_history
     FROM commerce_subscriptions s JOIN commerce_orders o ON s.order_id=o.id
     LEFT JOIN commerce_cloud_acceptance a ON a.order_id=o.id WHERE s.environment=? AND o.account_id=?
     ORDER BY (s.status IN ('active','past_due','paused')) DESC,o.created_at DESC LIMIT 1`,now,mode,account).first();
@@ -134,10 +150,24 @@ function lineMatches(order,line) {
     (order.offer==='lifetime'?p.billing_cycle===null:p.billing_cycle?.interval==='month'&&p.billing_cycle.frequency===1);
 }
 
+function isLiveTestOrder(order) {
+  return order.environment==='live' && order.id.startsWith(liveTestOrderPrefix);
+}
+
 function matches(order,t,initial) {
+  const discountMatches = isLiveTestOrder(order) ? entity(t.discount_id,'dsc') : t.discount_id==null;
   return t.customer_id===order.customer_id && t.collection_mode==='automatic' && t.items?.length===1 &&
-    lineMatches(order,t.items[0]) && t.discount_id==null && /^[A-Z]{3}$/.test(t.currency_code) &&
+    lineMatches(order,t.items[0]) && discountMatches && /^[A-Z]{3}$/.test(t.currency_code) &&
     (!initial||(t.custom_data?.draftopus_order===order.id && t.id===order.transaction_id));
+}
+
+function zeroTestTotal(order,t) {
+  const totals=t.details?.totals;
+  const subtotal=Number(totals?.subtotal);
+  return totals?.currency_code===t.currency_code && Number.isSafeInteger(subtotal) && subtotal>0 &&
+    (t.currency_code!=='EUR'||subtotal===plan[order.offer].amount) && totals.discount===totals.subtotal &&
+    ['tax','total','grand_total','credit','balance'].every(field=>totals[field]==='0') &&
+    (t.payments??[]).every(payment=>payment.status!=='captured'||payment.amount==='0');
 }
 
 async function contact(db,config,account,email) {
@@ -196,23 +226,31 @@ async function processTransaction(db,config,t) {
   }
   if(!order)return 'ignored';
   if(!matches(order,t,initial))throw new Error('The billed item does not match this account order.');
+  const liveTest=isLiveTestOrder(order);
   if(t.status==='canceled'){
     if(initial)await sql(db,"UPDATE commerce_orders SET state='canceled' WHERE id=? AND state='pending'",order.id).run();
     return 'canceled';
   }
+  if(liveTest&&!zeroTestTotal(order,t))throw new Error('The live test checkout must total zero.');
   if(t.status!=='completed')return t.status==='paid'?'settling':'pending';
   const total=t.details?.totals, amount=Number(total?.total),net=Number(total?.grand_total),tax=Number(total?.tax);
   const credit=Number(total?.credit),base=Number(total?.subtotal);
-  const paidAt=timestamp(t.payments?.find(p=>p.status==='captured')?.captured_at) ??
-    (net===0&&credit===amount?timestamp(t.updated_at):null);
-  if(!paidAt || ![amount,net,tax,credit,base].every(Number.isSafeInteger)||!total||total.currency_code!==t.currency_code||
+  const paidAt=liveTest ? timestamp(t.billed_at)??timestamp(t.updated_at) :
+    timestamp(t.payments?.find(p=>p.status==='captured')?.captured_at) ?? (net===0&&credit===amount?timestamp(t.updated_at):null);
+  if(!paidAt || !liveTest && (![amount,net,tax,credit,base].every(Number.isSafeInteger)||!total||total.currency_code!==t.currency_code||
     total.discount!=='0'||total.balance!=='0'||base<=0||tax<0||credit<0||net<0||amount!==base+tax||net!==amount-credit||
-    (t.currency_code==='EUR'&&base!==plan[order.offer].amount)) {
+    (t.currency_code==='EUR'&&base!==plan[order.offer].amount))) {
     throw new Error('Verified captured payment totals are unavailable.');
   }
   let start=null,end=null;
   if(order.offer==='cloud'){
     const sub=await subscriptionSnapshot(db,config,order,t.subscription_id,t.items[0].price.id);
+    if(liveTest && (sub.discount?.id!==t.discount_id||sub.discount.type!=='recurring'||sub.discount.ends_at!==null))
+      throw new Error('The live test subscription must keep its discount on renewal.');
+    if(liveTest && !initial){
+      const original=await sql(db,'SELECT discount_id FROM commerce_live_test_receipts WHERE transaction_id=?',order.transaction_id).first();
+      if(original?.discount_id!==t.discount_id)throw new Error('The renewal does not match the live test discount.');
+    }
     const period=t.billing_period??t.details?.line_items?.[0]?.billing_period;
     start=timestamp(period?.starts_at);end=timestamp(period?.ends_at);
     // When the first transaction omits its period, only use the subscription period containing that payment.
@@ -222,9 +260,15 @@ async function processTransaction(db,config,t) {
     }
     if(!start||!end||start>=end)throw new Error('Unverified paid billing period.');
   }else if(t.subscription_id)throw new Error('Lifetime purchase unexpectedly recurs.');
-  await sql(db,`INSERT INTO commerce_receipts(environment,transaction_id,order_id,subscription_id,amount_minor,credit_minor,currency,
-    paid_at,period_start,period_end) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(environment,transaction_id) DO NOTHING`,
-    config.mode,t.id,order.id,t.subscription_id??null,amount,credit,t.currency_code,paidAt,start,end).run();
+  if(liveTest){
+    await sql(db,`INSERT INTO commerce_live_test_receipts(transaction_id,order_id,subscription_id,discount_id,currency,
+      verified_at,period_start,period_end) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(transaction_id) DO NOTHING`,
+      t.id,order.id,t.subscription_id??null,t.discount_id,t.currency_code,paidAt,start,end).run();
+  }else{
+    await sql(db,`INSERT INTO commerce_receipts(environment,transaction_id,order_id,subscription_id,amount_minor,credit_minor,currency,
+      paid_at,period_start,period_end) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(environment,transaction_id) DO NOTHING`,
+      config.mode,t.id,order.id,t.subscription_id??null,amount,credit,t.currency_code,paidAt,start,end).run();
+  }
   if(initial)await sql(db,"UPDATE commerce_orders SET state='complete' WHERE id=?",order.id).run();
   return 'complete';
 }
@@ -233,7 +277,7 @@ async function applyAdjustment(db,config,data) {
   if(!entity(data?.id,'adj')||!entity(data?.transaction_id,'txn'))return;
   const a=(await provider(config,'/adjustments?id='+data.id))[0];
   if(!a||a.id!==data.id||a.transaction_id!==data.transaction_id)throw new Error('Adjustment is not yet available.');
-  const readReceipt=()=>sql(db,'SELECT currency FROM commerce_receipts WHERE environment=? AND transaction_id=?',config.mode,a.transaction_id).first();
+  const readReceipt=()=>sql(db,`SELECT currency,live_test FROM (${receiptSelect}) WHERE environment=? AND transaction_id=?`,config.mode,a.transaction_id).first();
   let receipt=await readReceipt();
   if(!receipt){
     const t=await provider(config,'/transactions/'+a.transaction_id);
@@ -242,6 +286,10 @@ async function applyAdjustment(db,config,data) {
   }
   const amount=Number(a.totals?.total),updated=providerVersion(a.updated_at??a.created_at);
   if(!Number.isSafeInteger(amount)||amount<0||!updated||a.currency_code!==receipt?.currency)throw new Error('Unverified adjustment.');
+  if(receipt.live_test){
+    if(amount!==0)throw new Error('A live test adjustment cannot include payment.');
+    return;
+  }
   await sql(db,`INSERT INTO commerce_adjustments(environment,adjustment_id,transaction_id,action,status,amount_minor,provider_updated_at)
     VALUES(?,?,?,?,?,?,?) ON CONFLICT(environment,adjustment_id) DO UPDATE SET status=excluded.status,amount_minor=excluded.amount_minor,
     provider_updated_at=excluded.provider_updated_at WHERE excluded.provider_updated_at>
@@ -310,10 +358,12 @@ export async function paddleCommerceWebhook(request,env) {
   }catch{return reply({error:'Reconciliation pending. Retry delivery.'},503);}
 }
 
-export async function commerceBilling({request,env,account,email,hasAccess,body}) {
+export async function commerceBilling({request,env,account,email,hasAccess,body,independent}) {
   const url=new URL(request.url),config=credentials(env,request);
   if(!config)return reply({state:'unavailable'});
   const db=env.DB;
+  const testAccount=config.mode==='live' && email===env.PADDLE_LIVE_TEST_EMAIL;
+  const liveTest=testAccount && independent && liveTestOpen(env,config);
   let offer=url.searchParams.get('offer')==='cloud'?'cloud':'lifetime';
   if(request.method==='POST' && body.action==='portal')offer='cloud';
   const transaction=url.searchParams.get('transaction');
@@ -339,6 +389,7 @@ export async function commerceBilling({request,env,account,email,hasAccess,body}
   if(request.method==='GET'&&url.searchParams.get('action')==='invoice'){
     const r=await readCommerceLifetime(db,account,env);
     if(!r)return null;
+    if(r.live_test)return reply({error:'No invoice is issued in this test view.'},404);
     const invoice=await provider(config,'/transactions/'+r.transaction_id+'/invoice');
     const link=new URL(invoice.url);
     if(link.protocol!=='https:'||link.username||link.password)throw new Error('Invalid invoice link.');
@@ -357,6 +408,7 @@ export async function commerceBilling({request,env,account,email,hasAccess,body}
     return reply({url:target.href});
   }
   let order=await sql(db,"SELECT * FROM commerce_orders WHERE environment=? AND account_id=? AND offer=? AND state IN ('creating','review','pending')",config.mode,account,offer).first();
+  if(order&&testAccount&&!isLiveTestOrder(order)&&action!=='cancel')return reply({state:'review'});
   if(order&&!order.transaction_id&&Date.now()-order.created_at>60000&&request.method==='POST'&&body.action==='verify'){
     const params=new URLSearchParams({customer_id:order.customer_id,origin:'api',per_page:'30','created_at[GTE]':new Date(order.created_at-60000).toISOString()});
     const transactions=await provider(config,'/transactions?'+params);
@@ -368,6 +420,7 @@ export async function commerceBilling({request,env,account,email,hasAccess,body}
     }
   }
   const pending=row=>row.transaction_id?{state:'pending',edition:offer,transactionId:row.transaction_id,clientToken:config.token,environment:config.mode,
+    ...(isLiveTestOrder(row)?{liveTest:true}:{}),
     ...(config.paymentLink?{paymentUrl:config.paymentLink+'?_ptxn='+encodeURIComponent(row.transaction_id)+'&draftopus_purchase=1'}:{})}
     :{state:row.state==='review'?'review':'preparing'};
   if(order && request.method==='POST' && ['cancel','verify'].includes(body.action) && order.transaction_id){
@@ -379,19 +432,21 @@ export async function commerceBilling({request,env,account,email,hasAccess,body}
   if(offer==='cloud' && !hasAccess)return reply({state:'requires-license'});
   if(offer==='lifetime'&&hasAccess)return reply({state:'complete',edition:offer});
   if(cloud?.active||cloud&&['active','past_due','paused'].includes(cloud.status))return reply({state:'subscribed',edition:offer});
+  if(testAccount&&!liveTest)return reply({state:'unavailable'});
   if(!commerceAvailable(env,offer,request))return reply({state:'unavailable'});
   if(order)return reply(pending(order));
   if(!await cloudCapacityCanSell(env))return reply({state:'unavailable'});
-  if(request.method==='GET')return reply({state:'offer',edition:offer,amountMinor:plan[offer].amount,
+  if(request.method==='GET')return reply({state:'offer',edition:offer,amountMinor:liveTest?0:plan[offer].amount,
+    ...(liveTest?{liveTest:true}:{}),
     ...(offer==='cloud'?{cloudPolicyVersion}:{})});
   if(request.method!=='POST'||body.action!=='start'||body.edition!==offer)return reply({state:'available'});
   if(offer==='cloud' && body.acceptedCloudPolicy!==cloudPolicyVersion)
     return reply({error:'Review and accept the current Cloud terms before continuing.'},422);
   const buyer=await contact(db,config,account,email);
-  const id=crypto.randomUUID(),product=env[plan[offer].productEnv];
+  const id=(liveTest?liveTestOrderPrefix:'')+crypto.randomUUID(),product=env[plan[offer].productEnv];
   // Recheck completed purchases in the same write that takes the account's unique open-order slot.
   const alreadyOwned=offer==='lifetime'
-    ? `SELECT 1 FROM (${receiptSelect}) r WHERE r.environment=? AND r.account_id=? AND offer='lifetime' AND adjusted_minor<amount_minor`
+    ? `SELECT 1 FROM (${receiptSelect}) r WHERE r.environment=? AND r.account_id=? AND offer='lifetime' AND ${grantsAccess}`
     : `SELECT 1 FROM commerce_subscriptions s JOIN commerce_orders o ON o.id=s.order_id WHERE s.environment=? AND
        o.account_id=? AND s.status IN ('active','past_due','paused')`;
   const now=Date.now();
@@ -401,11 +456,14 @@ export async function commerceBilling({request,env,account,email,hasAccess,body}
     'INSERT INTO commerce_cloud_acceptance(order_id,policy_version,accepted_at) SELECT id,?,? FROM commerce_orders WHERE id=?',
     cloudPolicyVersion,now,id)]))[0] : await createOrder.run();
   if(!inserted.meta.changes)return reply({state:'preparing'});
-  order={id,offer,product_id:product,customer_id:buyer};
+  order={id,environment:config.mode,offer,product_id:product,customer_id:buyer};
   try{
     const t=await provider(config,'/transactions','POST',{items:[lineFor(offer,product)],currency_code:'EUR',collection_mode:'automatic',
-      customer_id:buyer,custom_data:{draftopus_order:id},...(config.paymentLink?{checkout:{url:config.paymentLink}}:{})});
-    if(!entity(t.id,'txn')||!matches({...order,transaction_id:t.id},t,true))throw new Error('Unexpected checkout.');
+      customer_id:buyer,custom_data:{draftopus_order:id},...(config.paymentLink?{checkout:{url:config.paymentLink}}:{}),
+      ...(liveTest?{discount:{description:'Draftopus live checkout test',type:'percentage',amount:'100',
+        ...(offer==='cloud'?{recur:true,maximum_recurring_intervals:null}:{recur:false})}}:{})});
+    if(!entity(t.id,'txn')||!matches({...order,transaction_id:t.id},t,true) || liveTest&&!zeroTestTotal(order,t))
+      throw new Error('Unexpected checkout.');
     await sql(db,"UPDATE commerce_orders SET state='pending',transaction_id=? WHERE id=? AND state='creating'",t.id,id).run();
     return reply(pending({...order,transaction_id:t.id}));
   }catch(error){

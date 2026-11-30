@@ -5,8 +5,8 @@ import {requestJson} from '@/lib/kachamak/request-json';
 
 type Edition = 'founder'|'standard'|'lifetime'|'cloud';
 type Checkout =
-  | {state:'offer'; edition:Edition; amountMinor:number;cloudPolicyVersion?:string}
-  | {state:'pending'; edition:Edition; transactionId:string; clientToken:string;environment?:'sandbox'|'live';paymentUrl?:string}
+  | {state:'offer'; edition:Edition; amountMinor:number;cloudPolicyVersion?:string;liveTest?:true}
+  | {state:'pending'; edition:Edition; transactionId:string; clientToken:string;environment?:'sandbox'|'live';paymentUrl?:string;liveTest?:true}
   | {state:'unavailable'|'ineligible'|'complete'|'recorded'|'reserved'|'settling'|'preparing'|'canceled'|'available'|'requires-license'|'subscribed'|'review'};
 type PaddleClient = {
   Environment:{set:(value:'sandbox')=>void};
@@ -156,9 +156,11 @@ export default function CheckoutPage() {
         <h2 className="font-semibold">{editionName(checkout.edition)}</h2>
         <p className="text-lg font-semibold">{new Intl.NumberFormat(undefined,{style:'currency',currency:'EUR'}).format(checkout.amountMinor/100)}
           {checkout.edition==='cloud'&&'/month'}
-          <span className="ml-1 text-sm font-normal text-stone-300">+ applicable tax</span>
+          {!checkout.liveTest&&<span className="ml-1 text-sm font-normal text-stone-300">+ applicable tax</span>}
         </p>
-        <p className="text-sm text-stone-300">{checkout.edition==='cloud'?'Renews monthly. Cancel renewal in your account.':'One-time purchase.'} Paddle shows your total before payment.</p>
+        <p className="text-sm text-stone-300">{checkout.liveTest
+          ? (checkout.edition==='cloud'?'Paddle Live test with a 100% discount on the first month and every renewal.':'Paddle Live test with a 100% discount.')
+          : (checkout.edition==='cloud'?'Renews monthly. Cancel renewal in your account. Paddle shows your total before payment.':'One-time purchase. Paddle shows your total before payment.')}</p>
         {checkout.edition==='cloud'&&<div className="space-y-3 border-t border-white/15 pt-3 text-sm text-stone-300">
           <p>10 GB shared across your synced projects. Changes sync while Draftopus is open and online. Up to 10 recent versions are available within the history storage limit.</p>
           <p>Cancel anytime. Sync continues through the paid period. After it ends, you have at least 30 days to download your projects and attachments. Cloud copies may be removed after that date and at least 7 days after a confirmed warning. You keep your local projects and application license.</p>
@@ -171,7 +173,7 @@ export default function CheckoutPage() {
       </>}
       {checkout?.state==='pending'&&<>
         <h2 className="font-semibold">{editionName(checkout.edition)}</h2>
-        <p className="text-sm text-stone-300">Awaiting payment confirmation.</p>
+        <p className="text-sm text-stone-300">{checkout.liveTest?'Awaiting confirmation of the €0 Paddle Live test.':'Awaiting payment confirmation.'}</p>
         <div className="flex flex-wrap gap-2">
           <button className={button} disabled={busy} onClick={()=>void run(async()=>{
             const next=await query('verify');setCheckout(next);

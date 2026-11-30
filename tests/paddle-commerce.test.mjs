@@ -41,6 +41,11 @@ globalThis.fetch=async (input,init={})=>{
     return result({urls:{general:{overview:'https://sandbox-customer-portal.paddle.com/fixture'}}});}
   if(p==='/transactions'&&init.method==='POST'){
     const price={...b.items[0].price,type:'custom',id:id('pri')};const t={...b,id:id('txn'),origin:'api',status:'draft',items:[{price,quantity:1}],payments:[]};
+    if(b.discount){
+      t.discount_id=id('dsc');
+      t.details={totals:{currency_code:'EUR',subtotal:price.unit_price.amount,discount:price.unit_price.amount,
+        tax:'0',total:'0',grand_total:'0',credit:'0',balance:'0'}};
+    }
     transactions.set(t.id,t);return result(t);}
   if(p.startsWith('/transactions/')){
     const t=transactions.get(p.split('/')[2]);assert.ok(t);
@@ -58,11 +63,12 @@ const call=async(user,offer,action,principal={id:user,email:user+'@test.local',i
 };
 const profile=async(user,suffix='')=>(await accountApi(new Request(origin+'/api/account'+suffix),env,undefined,
   {id:user,email:user+'@test.local',independent:true})).json();
-const event=async(type,data,ev=id('evt'),tamper=false)=>{
+const event=async(type,data,ev=id('evt'),tamper=false,environment=env)=>{
   const txt=JSON.stringify({event_type:type,event_id:ev,data}),ts=Math.floor(Date.now()/1000);
-  const sig=createHmac('sha256',env.PADDLE_SANDBOX_WEBHOOK_SECRET).update(ts+':'+txt).digest('hex');
+  const key=environment.PADDLE_ENVIRONMENT==='live'?environment.PADDLE_WEBHOOK_SECRET:environment.PADDLE_SANDBOX_WEBHOOK_SECRET;
+  const sig=createHmac('sha256',key).update(ts+':'+txt).digest('hex');
   return paddleCommerceWebhook(new Request(origin+'/api/paddle/webhook',{method:'POST',
-    headers:{'Paddle-Signature':'ts='+ts+';h1='+sig},body:txt+(tamper?' ':'')}),env);
+    headers:{'Paddle-Signature':'ts='+ts+';h1='+sig},body:txt+(tamper?' ':'')}),environment);
 };
 const settle=(tid,recurring=false)=>{
   const t=transactions.get(tid),amount=Number(t.items[0].price.unit_price.amount),tax=amount*0.19;
@@ -185,5 +191,60 @@ try {
     const resumed=await (await commerceBilling({...context,body:{action:'verify'}})).json();
     assert.equal(resumed.paymentUrl,created.paymentUrl);
   }
+  const qaEmail='live-test@test.local';
+  const qaEnv={...liveEnv,PADDLE_LIVE_TEST_EMAIL:qaEmail,PADDLE_LIVE_TEST_UNTIL:iso(now+3600000)};
+  const qa={id:'live-test-account',email:qaEmail,independent:true};
+  const ordinary={id:'ordinary-account',email:'ordinary@test.local',independent:true};
+  const qaAccount=async(path='/api/account',body,principal=qa,settings=qaEnv)=>
+    accountApi(new Request(origin+path,{method:body?'POST':'GET',headers:{Origin:origin,'Content-Type':'application/json'},
+      body:body&&JSON.stringify(body)}),settings,undefined,principal);
+  const quote='/api/account/billing?offer=lifetime';
+  const quoteCloud='/api/account/billing?offer=cloud';
+  assert.equal((await (await qaAccount()).json()).applicationAccess,false);
+  assert.equal((await (await qaAccount(quoteCloud)).json()).state,'requires-license');
+  assert.equal((await (await qaAccount(quote)).json()).amountMinor,0);
+  assert.equal((await (await qaAccount(quote,undefined,ordinary)).json()).amountMinor,2000);
+  assert.equal((await (await qaAccount(quote,undefined,qa,{...qaEnv,PADDLE_LIVE_TEST_UNTIL:iso(now-1000)})).json()).state,'unavailable');
+  const normalCheckout=await (await qaAccount(quote,{action:'start',edition:'lifetime',liveTest:true},ordinary)).json();
+  assert.equal(transactions.get(normalCheckout.transactionId).discount,undefined);
+  const checkout=await (await qaAccount(quote,{action:'start',edition:'lifetime'})).json();
+  const zeroPurchase=transactions.get(checkout.transactionId);
+  assert.equal(checkout.liveTest,true);
+  assert.equal(zeroPurchase.discount.amount,'100');
+  assert.equal(zeroPurchase.discount.recur,false);
+  assert.equal((await qaAccount(quote+'&transaction='+checkout.transactionId,undefined,ordinary)).status,404);
+  assert.equal((await (await qaAccount()).json()).license.active,false);
+  Object.assign(zeroPurchase,{status:'completed',updated_at:iso(now),payments:[{status:'captured',amount:'1'}]});
+  assert.equal((await event('transaction.completed',zeroPurchase,undefined,false,qaEnv)).status,503);
+  assert.equal((await (await qaAccount()).json()).license.active,false);
+  zeroPurchase.payments=[];
+  const zeroEvent=id('evt');
+  assert.equal((await event('transaction.completed',zeroPurchase,zeroEvent,false,qaEnv)).status,200);
+  assert.equal((await event('transaction.completed',zeroPurchase,zeroEvent,false,qaEnv)).status,200);
+  assert.equal((await (await qaAccount()).json()).applicationAccess,true);
+  assert.equal((await (await qaAccount('/api/account',undefined,ordinary)).json()).applicationAccess,false);
+  const license=await (await qaAccount('/api/account?include=membership')).json();
+  assert.equal(license.membership.purchase.amountMinor,0);
+  assert.equal(license.cloudPurchaseAvailable,true);
+  const cloudCheckout=await (await qaAccount(quoteCloud,{action:'start',edition:'cloud',acceptedCloudPolicy:'cloud-2026-11-v1'})).json();
+  const zeroCloud=transactions.get(cloudCheckout.transactionId);
+  assert.equal(zeroCloud.discount.recur,true);
+  assert.equal(zeroCloud.discount.maximum_recurring_intervals,null);
+  const subscriptionId=id('sub');
+  const billingPeriod={starts_at:iso(now-1000),ends_at:iso(now+30*86400000)};
+  Object.assign(zeroCloud,{status:'completed',updated_at:iso(now),subscription_id:subscriptionId,billing_period:billingPeriod});
+  const qaSub={id:subscriptionId,customer_id:zeroCloud.customer_id,items:zeroCloud.items,status:'active',updated_at:iso(now),
+    discount:{id:zeroCloud.discount_id,type:'recurring',ends_at:iso(now+86400000)},current_billing_period:billingPeriod,next_billed_at:billingPeriod.ends_at};
+  subscriptions.set(subscriptionId,qaSub);
+  assert.equal((await event('transaction.completed',zeroCloud,undefined,false,qaEnv)).status,503);
+  assert.equal((await (await qaAccount('/api/account?include=membership')).json()).cloud.active,false);
+  qaSub.discount.ends_at=null;
+  assert.equal((await event('transaction.completed',zeroCloud,undefined,false,qaEnv)).status,200);
+  const membership=await (await qaAccount('/api/account?include=membership')).json();
+  assert.equal(membership.membership.status,'active');
+  assert.equal(membership.cloud.active,true);
+  assert.equal(membership.cloud.paidThrough,Date.parse(billingPeriod.ends_at));
+  assert.equal(db.query('SELECT COUNT(*) n FROM commerce_live_test_receipts').get().n,2);
+  assert.equal(db.query("SELECT COUNT(*) n FROM commerce_receipts WHERE environment='live'").get().n,0);
   console.log('Commercial billing (local, mocked provider): verified 20 EUR lifetime, independent 5 EUR Cloud, legacy grants, account binding, signed webhooks, idempotency, renewal, protected portal, cancellation, refunds, chargeback and reversal.');
 } finally {globalThis.fetch=nativeFetch;db.close();}

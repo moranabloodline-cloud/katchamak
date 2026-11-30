@@ -48,11 +48,11 @@ export async function accountApi(request, env, measure, principal, readOnlyProfi
   if (route === '/api/account/billing') {
     const oldPurchase=await readMembershipPurchase();
     const newPurchase=await readCommerceLifetime(db,id,env,request);
-    const hasAccess=Boolean(admin||active||legacyGrant||hasHistoricalPurchase(oldPurchase)||newPurchase&&newPurchase.amount_minor>newPurchase.adjusted_minor);
+    const hasAccess=Boolean(admin||active||legacyGrant||hasHistoricalPurchase(oldPurchase)||newPurchase?.entitled);
     const oldOrder=env.PADDLE_ENVIRONMENT==='live' && !oldPurchase && body.action!=='portal' && url.searchParams.get('offer')!=='cloud' &&
       await q('SELECT transaction_id FROM paddle_checkouts WHERE account_id=?',id).first();
     if(env.PADDLE_ENVIRONMENT && !oldOrder?.transaction_id && !(url.searchParams.get('action')==='invoice' && !newPurchase)){
-      const result=await commerceBilling({request,env,account:id,email,hasAccess,body});
+      const result=await commerceBilling({request,env,account:id,email,hasAccess,body,independent:principal?.independent===true});
       if(result)return result;
     }
     return paddleBilling({request,env,q,account:id,active:active||legacyGrant,admin,now,readMembershipPurchase,json:accountJson,body});
@@ -60,7 +60,7 @@ export async function accountApi(request, env, measure, principal, readOnlyProfi
   if (route === '/api/account' && method === 'GET') {
     const identityPurchase = await readMembershipPurchase();
     const newPurchase=await readCommerceLifetime(db,id,env,request);
-    const paidLifetime = hasHistoricalPurchase(identityPurchase) || newPurchase && newPurchase.amount_minor>newPurchase.adjusted_minor;
+    const paidLifetime = hasHistoricalPurchase(identityPurchase) || newPurchase?.entitled;
     const effectiveLicense = admin || paidLifetime ? { plan: 'lifetime', active: true } : license ? { ...license, active } : { plan: 'none', active: false };
     const account = { id, email, role: admin ? 'admin' : 'member', displayName: user.display_name, avatar: user.avatar, preferences: JSON.parse(user.preferences), librarySaveEncoding: 'gzip', libraryNotePatch: 1, libraryPersistence:principal?.independent?'local':'legacy', applicationAccess: Boolean(effectiveLicense.active || legacyGrant), license: effectiveLicense, ...(principal?.independent ? { signOutUrl: '/auth/logout' } : {}) };
     if (url.searchParams.get('include') === 'membership') {
@@ -72,9 +72,9 @@ export async function accountApi(request, env, measure, principal, readOnlyProfi
       const cloudPurchaseAvailable=billingAvailable && account.applicationAccess && !cloud.active && !['active','past_due','paused'].includes(cloud.status);
       const state = license?.plan === 'none' ? 'revoked' : active ? 'active' : license ? 'expired' : 'none';
       const paddlePurchase = purchase?.payment_ref.startsWith('paddle:');
-      const membership = newPurchase && (newPurchase.amount_minor>newPurchase.adjusted_minor || !effectiveLicense.active)
-        ? { edition:'lifetime',status:newPurchase.amount_minor>newPurchase.adjusted_minor?'active':'refunded',plan:'lifetime',expiresAt:null,founderNumber:null,
-          purchase:{date:newPurchase.paid_at,amountMinor:newPurchase.amount_minor,currency:newPurchase.currency,licenseId:newPurchase.purchase_id},invoiceAvailable:true }
+      const membership = newPurchase && (newPurchase.entitled || !effectiveLicense.active)
+        ? { edition:'lifetime',status:newPurchase.entitled?'active':'refunded',plan:'lifetime',expiresAt:null,founderNumber:null,
+          purchase:{date:newPurchase.paid_at,amountMinor:newPurchase.amount_minor,currency:newPurchase.currency,licenseId:newPurchase.purchase_id},invoiceAvailable:!newPurchase.live_test }
         : purchase && (paddlePurchase || purchase.status === 'refunded' || license?.plan === 'lifetime')
         ? {
           edition: purchase.edition, status: purchase.status === 'refunded' ? 'refunded' : paddlePurchase ? 'active' : state,

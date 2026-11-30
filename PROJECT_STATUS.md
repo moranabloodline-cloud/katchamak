@@ -1,3 +1,5 @@
+> **2026-11-30 — Izdvojena Paddle Live provera.** Testni nalog dobija privatni popust od 100% za Lifetime i Cloud, uključujući svaku Cloud obnovu. Lokalni test prošao je od potpisane Paddle potvrde do aktivne licence i aktivnog Clouda. Završna provera čeka da vlasnik potvrdi kupovine od 0 € u Live obrascu.
+
 > **2026-11-30 — Format pri lepljenju.** Editor čuva prored i razmake između pasusa preuzetih iz HTML-a. Kada se u kopiji sačuvaju segmenti grafikona, prikazuje trake i procente u istom redu. Prikaz se čuva uz sadržaj beleške.
 
 > **2026-11-30 — Povezani događaji u panelu Details.** U Binderu i Codexu povezani događaji se prikazuju odmah iznad kartice Created / Updated, ispod blokova sa slikom i ostalim detaljima.
@@ -909,6 +911,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-30 — Paddle Live:** Zasebno evidentiranje potvrđenih testnih transakcija od 0 € povezuje Lifetime i Cloud sa verifikovanim nalogom. Lokalna regresija proverava iznos, trajanje popusta za Cloud i izolaciju drugih naloga.
 
 - **2026-11-30 — Editor:** Običan Ctrl+V iz izvornog izveštaja čuva pet redova grafikona sa po deset segmenata, razmake među pasusima i visinu reda. Lokalna provera potvrdila je isti izgled posle čuvanja i ponovnog otvaranja. U drugom HTML primeru preneti su prored i razmak koje je zadao izvor.
 
