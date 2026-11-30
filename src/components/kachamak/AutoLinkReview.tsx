@@ -6,7 +6,7 @@ import {saveWebLibrary,useWebLibrary} from '@/lib/kachamak/cloud-library';
 import {contentText,flattenNotes,type NoteMatch} from '@/lib/kachamak/note-links';
 import {TABS} from '@/lib/kachamak/types';
 import {findNodeInNovel} from '@/lib/kachamak/utils';
-import {mergeReviewChoice,pendingLinkReview,prepareLinkReview} from '@/lib/kachamak/link-review';
+import {mergePageLinkChoices,mergeReviewChoice,pendingLinkReview,prepareLinkReview} from '@/lib/kachamak/link-review';
 import {toast} from 'sonner';
 import {BookText,Folder,Landmark,CalendarRange,Diamond} from 'lucide-react';
 import {iconForNote} from '@/lib/kachamak/icons';
@@ -19,6 +19,7 @@ const afterPaint=()=>new Promise<void>(resolve=>{
   else requestAnimationFrame(()=>setTimeout(resolve,0));
 });
 type Session={projectId:string;noteId:string;html:string;title:string;matches:NoteMatch[];unavailable:number};
+type Decision = {targetId:string|null} | {allOnPage:true};
 const action='w-full rounded-md border border-white/15 px-3 py-2 text-left text-xs hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 disabled:opacity-40';
 
 export function AutoLinkReview() {
@@ -31,6 +32,7 @@ export function AutoLinkReview() {
   const manualContext=useRef<{projectId:string|null;noteId:string|null}|null>(null);
   const saveError=useWebLibrary(state=>state.error),savePending=useWebLibrary(state=>state.pending);
   const activeProject=useKachamak(state=>state.activeNovelId);
+  const activeNote=useKachamak(state=>state.selectedNodeId);
   const novels=useKachamak(state=>state.novels);
   const put=(value:Session|null)=>{sessionRef.current=value;setSession(value);};
   useEffect(()=>{
@@ -77,8 +79,9 @@ export function AutoLinkReview() {
     document.addEventListener('katchamak-save-review',save);
     return()=>{disposed=true;manualAttempt.current++;manualContext.current=null;preparing.current=null;toast.dismiss(SAVE_TOAST);document.removeEventListener('katchamak-save-review',save);};
   },[]);
-  useEffect(()=>{if(session&&session.projectId!==activeProject)put(null);},[activeProject,session]);
+  useEffect(()=>{if(session&&(session.projectId!==activeProject||session.noteId!==activeNote))put(null);},[activeProject,activeNote,session]);
   const match=session?.matches[0];
+  const canLink=session?.matches.filter(entry=>entry.targetId!==null).length??0;
   useEffect(()=>{setSelected(match?.candidates.length===1?match.candidates[0].id:'');},[session?.noteId,match?.start,match?.text]);
   useEffect(()=>{
     if(!match)return;
@@ -95,15 +98,18 @@ export function AutoLinkReview() {
   const novel=novels.find(novel=>novel.id===session?.projectId);
   const paths=useMemo(()=>new Map(novel?flattenNotes(novel,'codex').map(row=>[row.node.id,[TABS.find(tab=>tab.key===row.section)?.label??row.section,...row.path].join(' / ')]):[]),[novel]);
   const close=()=>{if(!busy.current)put(null);};
-  const decide=(targetId:string|null)=>{
+  const decide=(decision:Decision)=>{
     if(!session||sessionRef.current!==session||!match||busy.current)return;
     busy.current=true;setWorking(true);
     try {
       const state=useKachamak.getState();
-      if(state.activeNovelId!==session.projectId)throw new Error('Return to the original project before reviewing links.');
+      if(state.activeNovelId!==session.projectId||state.selectedNodeId!==session.noteId)throw new Error('Return to the original note before reviewing links.');
       const current=state.novels.find(novel=>novel.id===session.projectId),hit=current?findNodeInNovel(current,session.noteId):null;
       if(!current||!hit)throw new Error('The original note is no longer available.');
-      const choices=mergeReviewChoice(current,hit.node,session.html,match,targetId);
+      const choices='allOnPage' in decision
+        ? mergePageLinkChoices(current,hit.node,session.html,session.matches)
+        : mergeReviewChoice(current,hit.node,session.html,match,decision.targetId);
+      if(!choices)throw new Error('The available link targets changed. Review the updated suggestions.');
       state.updateNode(hit.section,hit.node.id,{linkChoices:choices});
       const latest=useKachamak.getState().novels.find(novel=>novel.id===session.projectId);
       const source=latest?findNodeInNovel(latest,session.noteId):null;
@@ -124,7 +130,7 @@ export function AutoLinkReview() {
       const state=useKachamak.getState(),current=state.novels.find(novel=>novel.id===session.projectId);
       const source=current?findNodeInNovel(current,session.noteId):null;
       const remaining=current&&source&&source.node.content===session.html?pendingLinkReview(current,source.node):[];
-      put(state.activeNovelId===session.projectId&&remaining.length?{...session,matches:remaining}:null);
+      put(state.activeNovelId===session.projectId&&state.selectedNodeId===session.noteId&&remaining.length?{...session,matches:remaining}:null);
     }
     finally{busy.current=false;setWorking(false);}
   };
@@ -135,7 +141,7 @@ export function AutoLinkReview() {
     if(event.key==='Enter'){
       if(event.repeat){event.preventDefault();return;}
       if(focused instanceof HTMLInputElement&&focused.name==='automatic-link-target'){
-        event.preventDefault();if(!working)decide(focused.value);
+        event.preventDefault();if(!working)decide({targetId:focused.value});
       }
       return;
     }
@@ -166,14 +172,16 @@ export function AutoLinkReview() {
       <div ref={reviewDetails} className="row-start-2 min-h-0 min-w-0 space-y-4 overflow-y-auto overscroll-contain p-0.5 [scrollbar-gutter:stable] md:col-start-1 md:row-start-1">
         <p role="status" className="text-xs text-muted-foreground">
           {session.matches.length} remaining. {saveError?'Choices remain in this window. Saving failed; retry Save.':savePending?'Saving link choices…':'Link choices saved.'}
+          {canLink>0&&canLink<session.matches.length&&' Matches with multiple targets still need your choice.'}
         </p>
         {session.unavailable>0&&<p className="text-xs text-amber-300">Removed {session.unavailable} unavailable links; their text is unchanged. Choose any replacement targets below.</p>}
         <div aria-label="Link context" className="min-h-48 whitespace-pre-wrap break-words rounded-lg border border-white/10 bg-black/20 p-5 text-sm leading-7">{start>0?'…':''}{text.slice(start,match.start)}<mark className="rounded bg-amber-400 px-1 py-0.5 font-semibold text-black">{match.text}</mark>{text.slice(match.end,end)}{end<text.length?'…':''}</div>
         <fieldset className="space-y-2"><legend className="mb-2 text-xs font-semibold">{match.candidates.length>1?'Choose the correct note — this name has multiple targets':'Link target'}</legend>{match.candidates.map(candidate=>{const path=paths.get(candidate.id),Icon=iconForNote(candidate)??(candidate.event?(eventType(candidate.event)==='period'?CalendarRange:Diamond):candidate.kind==='act'?Landmark:candidate.kind==='folder'||candidate.kind==='chapter'?Folder:BookText);return <label key={candidate.id} className={`relative flex cursor-pointer items-start gap-3 rounded-lg border p-3 hover:bg-white/5 focus-within:ring-2 focus-within:ring-amber-400 ${selected===candidate.id?'border-amber-400/50':'border-white/15'}`}><input type="radio" name="automatic-link-target" value={candidate.id} checked={selected===candidate.id} onChange={()=>setSelected(candidate.id)} disabled={working} className="sr-only"/><Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" style={{color:candidate.color||'#a1a1aa'}}/><span className="min-w-0"><span className="block text-sm" style={{color:candidate.color||'#e7d6a8'}}>{candidate.title}</span><span className="mt-1 block break-words text-xs text-muted-foreground">{path??'Unavailable note'}</span></span></label>;})}</fieldset>
       </div>
-      <div data-link-review-actions className="row-start-1 grid grid-cols-3 content-start gap-2 md:col-start-2 md:flex md:flex-col">
-        <button type="button" className={action+' border-amber-400/50 bg-amber-400 text-black hover:bg-amber-300'} disabled={working||!selected} onClick={()=>void decide(selected)}>Create link</button>
-        <button type="button" className={action} disabled={working} onClick={()=>void decide(null)}>Ignore link</button>
+      <div data-link-review-actions className="row-start-1 grid grid-cols-2 content-start gap-2 md:col-start-2 md:flex md:flex-col">
+        <button type="button" className={action+' border-amber-400/50 bg-amber-400 text-black hover:bg-amber-300'} disabled={working||!selected} onClick={()=>decide({targetId:selected})}>Create link</button>
+        <button type="button" className={action} disabled={working||!canLink} onClick={()=>decide({allOnPage:true})}>Create all links on this page</button>
+        <button type="button" className={action} disabled={working} onClick={()=>decide({targetId:null})}>Ignore link</button>
         <button type="button" className={action} disabled={working} onClick={close}>Decide later</button>
       </div>
       </div>}

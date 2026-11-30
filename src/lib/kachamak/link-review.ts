@@ -1,5 +1,5 @@
 import type {LinkChoice, NoteNode, Novel} from './types';
-import {contentText, flattenNotes, scanLinks,indexText,rangeForMatch,validLinkChoices} from './note-links';
+import {contentText, flattenNotes, scanLinks,indexText,rangeForMatch,validLinkChoices,type NoteMatch} from './note-links';
 
 /** Begin a new manual Save pass. Skips belong to the previous review only.
  * Preserve working target IDs even after a rename, and release missing targets
@@ -35,13 +35,39 @@ export function pendingLinkReview(novel:Novel, source:NoteNode) {
   return scanLinks(contentText(source.content),targets,source.linkChoices,source.id).filter(match=>!match.explicit);
 }
 
-export function mergeReviewChoice(novel: Novel, source: NoteNode, originalHtml: string, occurrence: Pick<LinkChoice, 'start' | 'end' | 'text'>, targetId: string | null) {
+type Occurrence = Pick<LinkChoice, 'start' | 'end' | 'text'>;
+
+const sameOccurrence = (a: Occurrence, b: Occurrence) => a.start === b.start && a.end === b.end && a.text === b.text;
+
+function checkReviewContent(source: NoteNode, originalHtml: string) {
   if (source.content !== originalHtml) throw new Error('This note changed. Save it again to review its latest text.');
-  const { start, end, text } = occurrence;
-  const match = pendingLinkReview(novel, source).find(entry => entry.start === start && entry.end === end && entry.text === text);
+}
+
+function combineChoices(source: NoteNode, accepted: LinkChoice[]) {
+  const range = ({start,end}: LinkChoice) => `${start}:${end}`;
+  const replaced = new Set(accepted.map(range));
+  return [...(source.linkChoices ?? []).filter(choice => !replaced.has(range(choice))), ...accepted].sort((a,b) => a.start - b.start);
+}
+
+export function mergeReviewChoice(novel: Novel, source: NoteNode, originalHtml: string, occurrence: Occurrence, targetId: string | null) {
+  checkReviewContent(source, originalHtml);
+  const match = pendingLinkReview(novel, source).find(entry => sameOccurrence(entry, occurrence));
   if (!match || (targetId !== null && !match.candidates.some(note => note.id === targetId))) {
     throw new Error('The available link targets changed. Save again to refresh the review.');
   }
-  const otherChoices = (source.linkChoices ?? []).filter(choice => choice.start !== start || choice.end !== end);
-  return [...otherChoices, { start, end, text, targetId }].sort((a, b) => a.start - b.start);
+  const {start,end,text} = match;
+  return combineChoices(source, [{start,end,text,targetId}]);
+}
+
+export function mergePageLinkChoices(novel: Novel, source: NoteNode, originalHtml: string, reviewed: readonly NoteMatch[]) {
+  checkReviewContent(source, originalHtml);
+  const previous = new Map(reviewed.map(match => [match.start, match]));
+  const accepted = pendingLinkReview(novel, source).flatMap(match => {
+    const prior = previous.get(match.start);
+    const {start,end,text,targetId} = match;
+    return prior && targetId !== null && prior.targetId === targetId && sameOccurrence(match, prior)
+      ? [{start,end,text,targetId}]
+      : [];
+  });
+  return accepted.length ? combineChoices(source, accepted) : null;
 }

@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-11-30 — Grupno prihvatanje linkova na otvorenoj strani.** U Automatic link detection, dugme **Create all links on this page** čuva sve predloge koji imaju jedan Codex cilj. Predlozi sa više ciljeva ostaju za ručni izbor. Akcija važi za belešku čiji je pregled otvoren.
+>
 > **2026-11-30 — Provera lepljenja na praznoj belešci.** Kopija čuva CSS slojeve grafikona, prikazne dimenzije i boje SVG-a, prozirnost PNG-a i raspored složenih tabela. Nalepljeni HTML zadržava sopstveni font, prored i prazne redove. U sačuvanom Conflict Analysis izveštaju nedostaju trake, pa prikaz obnavlja njihovih deset segmenata iz sačuvanih procenata. Redosled i tekst analize ostaju isti.
 >
 > **2026-11-30 — Segmentirane trake u izveštajima.** Uvoz prepoznaje trake sa pratećim pasusima u istom bloku, kao i pojedinačne kopirane stavke. Procenat ostaje u redu sa nazivom. Broj segmenata dolazi iz prenetog HTML-a, a popunjenost iz vrednosti koja stiže uz traku.
@@ -927,6 +929,12 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-11-30 — Create all links on this page
+
+Regresija potvrđuje čuvanje 72 odluke jednim grupnim upisom, očuvan tekst beleške i proveru cilja koji se promenio dok je dijalog otvoren. Browser test potvrđuje da su posle ponovnog otvaranja ostala samo dva dvosmislena predloga. Na drugoj testnoj strani oba predloga su ostala dostupna za zaseban pregled.
+
+Testovi pregleda linkova i Cloud čuvanja prolaze. Širi note-links test pada pri proveri skrivanja taba na istom mestu kao i prethodni commit.
 
 ### 2026-11-30 — PNG, JPG, grafikoni i tabele u clipboardu
 
