@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-11-30 — Kanban počinje naslovom table.** Uklonjena je dodatna traka iznad table. Nova tabla se kreira kroz meni na desni klik u levom panelu. Na užem ekranu, dugme **Show boards** je uz komande table.
+>
 > **2026-11-30 — Grupno prihvatanje linkova na otvorenoj strani.** U Automatic link detection, dugme **Create all links on this page** čuva sve predloge koji imaju jedan Codex cilj. Predlozi sa više ciljeva ostaju za ručni izbor. Akcija važi za belešku čiji je pregled otvoren.
 >
 > **2026-11-30 — Provera lepljenja na praznoj belešci.** Kopija čuva CSS slojeve grafikona, prikazne dimenzije i boje SVG-a, prozirnost PNG-a i raspored složenih tabela. Nalepljeni HTML zadržava sopstveni font, prored i prazne redove. U sačuvanom Conflict Analysis izveštaju nedostaju trake, pa prikaz obnavlja njihovih deset segmenata iz sačuvanih procenata. Redosled i tekst analize ostaju isti.
@@ -929,6 +931,10 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-11-30 — Uklonjena gornja traka Kanbana
+
+U pregledniku je provereno kreiranje prve i druge table kroz levi panel, prikaz naslova odmah na vrhu i prisustvo obe table u levom panelu posle ponovnog učitavanja. Testovi Kanbana i TypeScript provera prolaze.
 
 ### 2026-11-30 — Create all links on this page
 

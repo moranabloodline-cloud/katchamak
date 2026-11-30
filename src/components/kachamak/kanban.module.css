@@ -1,12 +1,6 @@
 .workspace { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
-.bar, .heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem; padding-inline: clamp(.8rem, 2vw, 2rem); }
-.bar { min-height: 3rem; padding-block: .45rem; border-bottom: 1px solid var(--border); }
-.location, .crumb, .actions, .meta, .meta > span { display: flex; align-items: center; gap: .45rem; }
-.location { min-width: 0; flex-wrap: wrap; color: var(--muted-foreground); font-size: .82rem; }
-.location > svg { color: #83c4bb; }
-.crumb button { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.crumb button:hover { color: var(--foreground); }
-.heading { padding-block: 1.4rem 1.15rem; align-items: flex-end; }
+.heading { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: .6rem; padding: 1.4rem clamp(.8rem, 2vw, 2rem) 1.15rem; }
+.actions, .meta, .meta > span { display: flex; align-items: center; gap: .45rem; }
 .title { min-width: 0; }
 .title h1, .empty h1 { margin: 0; font-size: clamp(1.3rem,2vw,1.85rem); line-height: 1.15; font-weight: 700; overflow-wrap: anywhere; }
 .title p { margin-top: .3rem; font-size: .8rem; color: var(--muted-foreground); }

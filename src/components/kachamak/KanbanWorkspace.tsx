@@ -1,7 +1,7 @@
 'use client';
 
 import {useState, type DragEvent} from 'react';
-import {ArrowLeft, ArrowRight, CalendarDays, CircleCheck, ListChecks, MessageSquare, Users, ChevronRight, Columns3, Ellipsis, Flag, FolderTree, GripVertical, Layers2, Pencil, Plus, SquareKanban, Trash2} from 'lucide-react';
+import {ArrowLeft, ArrowRight, CalendarDays, CircleCheck, ListChecks, MessageSquare, Users, Columns3, Ellipsis, Flag, FolderTree, GripVertical, Layers2, Pencil, Plus, SquareKanban, Trash2} from 'lucide-react';
 import {KanbanCardDetails} from './KanbanCardDetails';
 import {useAccountPreferences} from '@/lib/kachamak/account-preferences';
 import {isDemoWorkspace} from '@/lib/kachamak/demo-workspace';
@@ -9,7 +9,7 @@ import {projectImageSrc} from '@/lib/kachamak/project-image';
 import {Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter} from '@/components/ui/dialog';
 import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger} from '@/components/ui/dropdown-menu';
 import {useKachamak} from '@/lib/kachamak/store';
-import {findNode, locateNode, uid} from '@/lib/kachamak/utils';
+import {findNode, uid} from '@/lib/kachamak/utils';
 import type {Novel, NoteNode} from '@/lib/kachamak/types';
 import {moveKanbanCard, moveKanbanColumn, newKanbanBoard, recordCardActivity, updateKanbanCard, type KanbanBoard, type KanbanCard, type KanbanColumn} from '@/lib/kachamak/kanban';
 import css from './kanban.module.css';
@@ -32,7 +32,6 @@ export function KanbanWorkspace({novel, rootId, selected, zoom, onShowTree}:{
   const [form,setForm] = useState<Form|null>(null);
   const [dragging,setDragging] = useState<string|null>(null);
   const [drop,setDrop] = useState<Placement|null>(null);
-  const select = useKachamak(s=>s.select);
 
   const author = useAccountPreferences(s=>s.displayName.trim()) || 'Workspace user';
 
@@ -120,13 +119,6 @@ export function KanbanWorkspace({novel, rootId, selected, zoom, onShowTree}:{
     commit(b=>moveKanbanCard(b,dragging,target.column,target.before,author));
     finishDrag();
   }
-  const ancestors:NoteNode[]=[];
-  let parentId = node && locateNode(roots,node.id)?.parentId;
-  while(parentId) {
-    const parent = findNode(roots,parentId);
-    if (!parent || (scope && !findNode([scope],parent.id))) break;
-    ancestors.unshift(parent); parentId=locateNode(roots,parent.id)?.parentId;
-  }
   const creatingBoard = ()=>setForm({kind:'board',parent:rootId??null,title:''});
   const newColumn = ()=>setForm({kind:'column',id:null,title:''});
   const cardCount = board.columns.reduce((sum,col)=>sum+col.cards.length,0);
@@ -135,23 +127,20 @@ export function KanbanWorkspace({novel, rootId, selected, zoom, onShowTree}:{
     (form.id?'Rename column':'Add column'):form.kind==='board'?(form.parent?'New sub-board':'New board'):
     form.kind==='delete-column'?'Delete column?':'Delete card?';
   const titleEmpty = !form || form.kind==='card' || !form.title.trim();
+  const showBoards = <button type="button" title="Show boards" aria-label="Show boards"
+    className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground md:hidden" onClick={onShowTree}>
+    <FolderTree size={16}/>
+  </button>;
 
   return <section aria-label="Kanban workspace" className={css.workspace} style={{zoom}}>
-    <header className={css.bar}>
-      <div className={css.location}><button type="button" title="Show boards" aria-label="Show boards" className="md:hidden" onClick={onShowTree}><FolderTree size={16}/></button>
-        <SquareKanban size={15}/><span>Kanban</span>
-        {ancestors.map(ancestor=><span className={css.crumb} key={ancestor.id}><ChevronRight size={12}/><button onClick={()=>select(ancestor.id)}>{ancestor.title}</button></span>)}
-      </div>
-      {node && <button className={css.smallButton} disabled={demo} onClick={creatingBoard}><Plus size={14}/>{rootId?'New board in this tab':'New board'}</button>}
-    </header>
     {!node ? <div className={css.empty}>
       <SquareKanban size={38} strokeWidth={1.35}/><h1>Kanban boards</h1>
       <p>Create a board to organize your cards into columns.</p>
-      <button className={css.primary} disabled={demo} onClick={creatingBoard}><Plus size={15}/>New board</button>
+      <div className={css.actions}>{showBoards}<button className={css.primary} disabled={demo} onClick={creatingBoard}><Plus size={15}/>New board</button></div>
     </div> : <>
       <div className={css.heading}>
         <div className={css.title}><h1>{node.title}</h1><p>{board.columns.length} {board.columns.length===1?'column':'columns'}<span>·</span>{cardCount} {cardCount===1?'card':'cards'}</p></div>
-        <div className={css.actions}><button className={css.smallButton} disabled={demo} onClick={()=>setForm({kind:'board',parent:node.id,title:''})}><Layers2 size={14}/>New sub-board</button>
+        <div className={css.actions}>{showBoards}<button className={css.smallButton} disabled={demo} onClick={()=>setForm({kind:'board',parent:node.id,title:''})}><Layers2 size={14}/>New sub-board</button>
           <button className={css.primary} disabled={demo} onClick={newColumn}><Plus size={15}/>Add column</button></div>
       </div>
       <div className={css.scroller+' kachamak-scroll'}><div className={css.lanes}>
