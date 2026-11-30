@@ -391,9 +391,9 @@ export function RightPanel({
         {/* Details — postojeće veze, aliasi i podaci note
             (arhitektura §11); osnovni podaci note ostaju ispod */}
         <TabsContent ref={detailsRef} value="details" forceMount={timelineSettings?true:undefined} hidden={activeTab!=='details'} className="mt-0 h-full min-h-0 flex-col gap-1 data-[state=active]:flex data-[state=inactive]:hidden">
-          {(section==='binder' || section==='codex') && <TimelineEventBacklinks novel={novel} noteId={node.id}/>}
           <NoteConnections node={node} section={section} mode="details" timelineSettings={timelineSettings}/>
 
+          {(section==='binder' || section==='codex') && <TimelineEventBacklinks novel={novel} noteId={node.id}/>}
           <dl className="mt-auto shrink-0 space-y-2 rounded-lg border border-white/10 bg-black/20 p-3 text-xs">
             <div className="flex justify-between gap-3">
               <dt className="text-muted-foreground flex items-center gap-1">

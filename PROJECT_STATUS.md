@@ -1,3 +1,5 @@
+> **2026-11-30 — Povezani događaji u panelu Details.** U Binderu i Codexu povezani događaji se prikazuju odmah iznad kartice Created / Updated, ispod blokova sa slikom i ostalim detaljima.
+
 > **2026-11-29 — Razmaci u nalepljenim šablonima.** Editor pri lepljenju i otvaranju uklanja prazne pasuse koje ostave prazni elementi iz clipboarda. Namerno dodati prelomi reda i eksplicitno formatirani razmaci se čuvaju.
 
 > **2026-11-29 — Boja nalepljenih naslova.** Nalepljeni naslovi u editoru koriste isti podrazumevani stil kao naslovi zadati iz alatne trake. Eksplicitno zadate boje teksta imaju prednost.
@@ -905,6 +907,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-11-30 — Details:** Povezani Timeline događaji premešteni neposredno iznad datuma beleške.
 
 - **2026-11-29 — Editor:** Uklonjeni prazni pasusi oko lista iz nalepljenih šablona, uz proveru lepljenja, izmene i ponovnog otvaranja.
 

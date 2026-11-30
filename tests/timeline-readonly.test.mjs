@@ -299,6 +299,9 @@ for(const [tab,id] of [['binder','chapter'],['codex','character']]){
   assert.equal(box.querySelector('main').querySelector(backlinksSelector),null);
   await chooseInspector('Details');
   assert.equal(box.querySelectorAll('aside [aria-label^="Open in Timeline:"]').length,1,'Only the visible linked event appears in Details');
+  const related=box.querySelector('aside [aria-label="Related Timeline events"]');
+  assert.ok(related.previousElementSibling?.querySelector('[aria-label="Image block"]'),'The image appears above related events');
+  assert.deepEqual([...related.nextElementSibling.querySelectorAll('dt')].map(label=>label.textContent.trim()),['Created','Updated'],'Related events appear directly above the note dates');
   await click('Open in Timeline: Linked crossing');
   assert.equal(useKachamak.getState().view,'timeline');
   assert.equal(box.querySelector('[data-timeline-selection]').getAttribute('aria-label'),'Open event Linked crossing','A linked event opens despite a legacy pin');
