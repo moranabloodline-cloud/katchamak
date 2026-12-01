@@ -15,6 +15,12 @@ export type CloudStatus={
   noticeDeliveredAt?:number|null; deleteNotBefore?:number|null; policyOrderId?:string|null;
   projects:({projectId:string; title?:string;deleted?:boolean;createdAt?:string|null}&CloudVersion)[];
 };
+export const CLOUD_STATUS_REFRESH_MS=30_000;
+let statusCache: {
+  owner:string;
+  pending?:Promise<CloudStatus>;
+  confirmed?:{status:CloudStatus;checkedAt:number};
+}|undefined;
 const endpoint='/api/project-cloud';
 function dateValid(input:unknown) {
   return (typeof input==='number' || typeof input==='string') && Number.isFinite(new Date(input).getTime());
@@ -33,13 +39,42 @@ async function call(owner:string,path:string,method='GET',body?:unknown){
   }
   return response;
 }
-export async function cloudStatus(owner:string, accountExport=false):Promise<CloudStatus>{
+async function requestCloudStatus(owner:string, accountExport:boolean):Promise<CloudStatus>{
   const data=await (await call(owner,accountExport?'?download=account-deletion':'')).json();
   if(data.configured===false)throw new Error('Project synchronization is not available on this server yet.');
   if(!Array.isArray(data.projects)||![data.usedBytes,data.remainingBytes,data.quotaBytes].every(n=>Number.isSafeInteger(n)&&n>=0))
     throw new Error('Cloud storage usage could not be verified.');
   if(!Number.isSafeInteger(data.syncIntervalSeconds)||data.syncIntervalSeconds<5||data.syncIntervalSeconds>300)delete data.syncIntervalSeconds;
   return data;
+}
+export function cloudStatus(owner:string, accountExport=false):Promise<CloudStatus>{
+  if(accountExport)return requestCloudStatus(owner,true);
+  if(statusCache?.owner!==owner)statusCache={owner};
+  const entry=statusCache;
+  entry.pending??=requestCloudStatus(owner,false).then(status=>{
+    entry.confirmed={status,checkedAt:Date.now()};
+    return status;
+  },error=>{
+    entry.confirmed=undefined;
+    throw error;
+  }).finally(()=>{entry.pending=undefined;});
+  return entry.pending;
+}
+export function readCloudStatus(owner:string):Promise<CloudStatus>{
+  if(statusCache?.owner===owner){
+    if(statusCache.pending)return statusCache.pending;
+    const last=statusCache.confirmed;
+    if(last&&Date.now()-last.checkedAt<CLOUD_STATUS_REFRESH_MS)return Promise.resolve(last.status);
+  }
+  return cloudStatus(owner);
+}
+export function cloudStatusRefreshDelay(owner:string){
+  const last=statusCache?.owner===owner?statusCache.confirmed:undefined;
+  return last?Math.max(0,last.checkedAt+CLOUD_STATUS_REFRESH_MS-Date.now()):CLOUD_STATUS_REFRESH_MS;
+}
+export function invalidateCloudStatus(owner:string){
+  // Detach the previous entry so an in-flight read cannot refill this cache after a change.
+  if(statusCache?.owner===owner)statusCache=undefined;
 }
 const projectPath=(projectId:string)=>'/projects/'+encodeURIComponent(projectId);
 export const projectHistory=async(owner:string,projectId:string):Promise<CloudVersion[]>=>{
@@ -49,9 +84,11 @@ export const projectHistory=async(owner:string,projectId:string):Promise<CloudVe
 };
 export async function acknowledgeCloudRecoveryNotice(owner:string,orderId:string,paidThrough:number){
   await call(owner,'/recovery-notice','POST',{orderId,paidThrough});
+  invalidateCloudStatus(owner);
 }
 export async function deleteCloudCopy(owner:string,projectId:string,revision:number){
   await call(owner,projectPath(projectId),'DELETE',{baseRevision:revision});
+  invalidateCloudStatus(owner);
   await updateJob(owner,projectId,j=>j&&{...j,enabled:false,revision:revision+1,updatedAt:null,error:null,paused:false,writeId:null,novel:null,inFlight:undefined});
 }
 function awaitingSubscription(job:SyncJob|undefined){
@@ -155,6 +192,7 @@ export async function uploadJob(job:SyncJob){
     receipt=await (await call(owner,path+'/commit','POST',{writeId})).json();
   }
   if(receipt.revision!==attempt.revision+1||!dateValid(receipt.updatedAt))throw new Error('Cloud did not confirm this project revision.');
+  invalidateCloudStatus(owner);
   await updateJob(owner,projectId,j=>{
     if(!j||j.revision!==attempt.revision||j.inFlight?.writeId!==writeId)return j;
     return {...j,revision:receipt.revision,updatedAt:receipt.updatedAt,inFlight:undefined,error:null,paused:false,pauseCause:undefined,

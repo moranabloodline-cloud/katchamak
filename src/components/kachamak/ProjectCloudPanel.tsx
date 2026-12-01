@@ -1,34 +1,28 @@
 'use client';
-import {useEffect,useState} from 'react';
+import {useState} from 'react';
 import {useKachamak} from '@/lib/kachamak/store';
-import {projectCloudView,readCloudHistory,removeCloudVersionHistory,restoreCloudCopy,selectCloudProject,keepBothCloudVersions,useWebLibrary,exportCloudVersion,acknowledgeCloudNotice} from '@/lib/kachamak/cloud-library';
+import {readCloudHistory,removeCloudVersionHistory,restoreCloudCopy,selectCloudProject,keepBothCloudVersions,useWebLibrary,exportCloudVersion,acknowledgeCloudNotice} from '@/lib/kachamak/cloud-library';
+import {formatCloudGb as gb,useProjectCloudView} from './use-project-cloud-view';
 
 const button='rounded-md border border-border px-2 py-1 text-xs hover:bg-muted disabled:opacity-50';
-const gb=(bytes:number)=>new Intl.NumberFormat(undefined,{maximumFractionDigits:3}).format(bytes/1e9)+' GB';
-type View=Awaited<ReturnType<typeof projectCloudView>>;
 type Version=Awaited<ReturnType<typeof readCloudHistory>>[number];
-export function ProjectCloudPanel(){
+export function ProjectCloudPanel({accountId}:{accountId:string}){
   const books=useKachamak(s=>s.novels);
   const onDevice=useWebLibrary(s=>s.onDevice);
-  const [view,setView]=useState<View|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+  const {view,error:statusError,refresh}=useProjectCloudView(accountId,true);
+  const [error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [history,setHistory]=useState<{id:string;versions:Version[]}|null>(null);
-  useEffect(()=>{
-    let active=true,pending=false;
-    const refresh=async()=>{if(pending)return;pending=true;try{const next=await projectCloudView();if(active)setView(next);}catch(e){if(active)setError(String(e));}finally{pending=false;}};
-    void refresh();const interval=setInterval(()=>{if(document.visibilityState==='visible')void refresh();},30000);
-    return ()=>{active=false;clearInterval(interval);};
-  },[]);
   async function run(task:()=>Promise<unknown>){
     if(busy)return;setBusy(true);setError('');
-    try{await task();setView(await projectCloudView());}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
+    try{await task();await refresh();}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
   }
   const status=view?.status, heads=status?.projects.filter(h=>!h.deleted)??[];
   const ids=[...new Set([...books.map(b=>b.id),...heads.map(h=>h.projectId)])];
   return <section className="space-y-3 border-t border-border pt-3 text-sm" aria-busy={busy}>
     <h3 className="font-semibold">Draftopus Cloud</h3>
     <p className="text-xs text-muted-foreground">Draftopus Cloud includes 10 GB shared across the projects you choose.</p>
-    {view?.error&&<p className="text-xs text-muted-foreground">{view.error}</p>}
-    {status&&<>
+    {statusError&&<p className="text-xs text-muted-foreground">{statusError}</p>}
+    {view&&status&&<>
       <p>{gb(status.usedBytes)} used · {gb(status.remainingBytes)} available</p>
       <p className="text-xs text-muted-foreground">Changes in selected projects sync about every {status.syncIntervalSeconds??30} seconds while Draftopus is open and online. We keep up to {status.historyVersions??10} synchronized versions per project, including the current version. Older versions may be removed sooner when the separate history allowance fills.</p>
       <p className="text-xs text-muted-foreground">Current content, trash and files count toward your allowance. Shared content counts once. Version history uses {gb(status.historyBytes??0)} of separate storage.</p>

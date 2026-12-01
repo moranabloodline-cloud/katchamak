@@ -5,11 +5,12 @@ import {useKachamak} from '../../src/lib/kachamak/store';
 import {projectImageSrc} from '../../src/lib/kachamak/project-image';
 import {ProjectCloudPanel} from '../../src/components/kachamak/ProjectCloudPanel';
 import {WebLibraryStorage} from '../../src/components/kachamak/WebLibraryStorage';
+import {cloudStatus} from '../../src/lib/kachamak/project-sync';
 
 const textFile='Draftopus isolated browser attachment.\n';
 export async function launch(owner:string){
   await library.initializeWebLibrary();
-  createRoot(document.querySelector('#panel')!).render(<WebLibraryStorage><ProjectCloudPanel/></WebLibraryStorage>);
+  createRoot(document.querySelector('#panel')!).render(<WebLibraryStorage><ProjectCloudPanel accountId={owner}/></WebLibraryStorage>);
   const select=()=>useKachamak.getState().novels[0];
   async function edit(words:string){
     const novel=select();useKachamak.setState({activeNovelId:novel.id});
@@ -34,6 +35,6 @@ export async function launch(owner:string){
       return {id:novel.id,content:novel.sections.binder[0]?.content,synopsis:novel.sections.binder[0]?.synopsis,
         cover:projectImageSrc(novel.gallery,novel.cover.image),hash,name:files[0]?.name};
     },
-    async revision(){const view=await library.projectCloudView();return view.status?.projects.find(p=>!p.deleted)?.revision||0;},
+    async revision(){const status=await cloudStatus(owner);return status.projects.find(p=>!p.deleted)?.revision||0;},
   };
 }

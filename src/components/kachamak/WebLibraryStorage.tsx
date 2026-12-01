@@ -77,13 +77,13 @@ export function WebLibraryStorage({ children }: { children: ReactNode }) {
     </Dialog>
   </>;
 }
-export function CloudStorageControls() {
+export function CloudStorageControls({accountId}:{accountId:string}) {
   const email = useWebLibrary(s => s.email), active = useKachamak(s => s.activeNovelId);
   const owner=useLocalRecovery(s=>s.owner);
-  return <StorageActions key={JSON.stringify([owner, active])} email={email} active={active} />;
+  return <StorageActions key={JSON.stringify([owner, active])} accountId={accountId} email={email} active={active} />;
 }
 
-function StorageActions({ email, active }: { email: string; active: string | null }) {
+function StorageActions({ accountId, email, active }: { accountId:string; email: string; active: string | null }) {
   const device=useWebLibrary(s=>s.onDevice);
   const [open, setOpen] = useState(false);
   const [files, setFiles] = useState<Awaited<ReturnType<typeof projectAttachments>>>([]);
@@ -130,6 +130,6 @@ function StorageActions({ email, active }: { email: string; active: string | nul
         {!files.length && <p>No files yet.</p>}
       </DialogContent>
     </Dialog>
-    <ProjectCloudPanel/>
+    <ProjectCloudPanel accountId={accountId}/>
   </>;
 }

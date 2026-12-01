@@ -3,6 +3,7 @@
 import {useEffect, useState} from 'react';
 import {Award, Check, Cloud, Crown, Headset, Ticket} from 'lucide-react';
 import {requestJson} from '@/lib/kachamak/request-json';
+import {formatCloudGb, useProjectCloudView} from './use-project-cloud-view';
 
 type Membership = {
   edition: 'founder' | 'standard' | 'lifetime' | 'administrator' | 'manual' | 'none';
@@ -28,11 +29,42 @@ type CloudMembership = {
   manageAvailable: boolean;
 } & ({accessType:'owner'; quotaBytes:number} | {accessType?:never});
 
-function OwnerCloudCard({quotaBytes}:{quotaBytes:number}) {
-  const capacity = new Intl.NumberFormat(undefined, {maximumFractionDigits:3}).format(quotaBytes/1e9);
+const usagePercent = new Intl.NumberFormat(undefined,{style:'percent',maximumFractionDigits:1});
+
+function CloudStorageUsage({accountId}:{accountId:string}) {
+  const {view,error}=useProjectCloudView(accountId);
+  const status=view?.status;
+  if(error||(status&&(!status.canRead||status.quotaBytes===0)))
+    return <p className="mt-3 text-muted-foreground" role="status">Cloud storage usage is temporarily unavailable.</p>;
+  if(!status)return <p className="mt-3 text-muted-foreground" role="status">Loading Cloud storage usage…</p>;
+
+  const used=formatCloudGb(status.usedBytes);
+  const capacity=formatCloudGb(status.quotaBytes);
+  const remaining=formatCloudGb(status.remainingBytes);
+  const ratio=status.usedBytes/status.quotaBytes;
+  const fill=Math.min(100,ratio*100);
+  const percentage=ratio>0&&ratio<0.001?'<'+usagePercent.format(0.001):usagePercent.format(ratio);
+  return <div className="mt-3 min-w-0 space-y-2">
+    <p className="flex flex-wrap items-baseline gap-x-1.5">
+      <strong className="text-base font-semibold">{used}</strong>
+      <span className="text-muted-foreground">of {capacity} used</span>
+    </p>
+    <div role="meter" aria-label="Cloud storage usage" aria-valuemin={0} aria-valuemax={100}
+      aria-valuenow={fill} aria-valuetext={`${used} of ${capacity} used (${percentage}), ${remaining} available`}
+      className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10">
+      <div className="h-full rounded-full bg-[var(--settings-action)]" style={{width:`${fill}%`}}/>
+    </div>
+    <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
+      <span className="text-muted-foreground">{percentage} used</span>
+      <span>{remaining} available</span>
+    </div>
+  </div>;
+}
+
+function OwnerCloudCard({accountId,quotaBytes}:{accountId:string;quotaBytes:number}) {
   const details = [
     ['Access type','Owner access'],
-    ['Storage capacity',capacity+' GB'],
+    ['Storage capacity',formatCloudGb(quotaBytes)],
     ['Expiration','Never'],
   ];
   return <div className={card}>
@@ -41,6 +73,7 @@ function OwnerCloudCard({quotaBytes}:{quotaBytes:number}) {
       <span className={`${statusBadge} ${activeBadge}`}>{statuses.active}</span>
     </div>
     <p className="mt-1 text-muted-foreground">Permanent Cloud access through your owner account.</p>
+    <CloudStorageUsage accountId={accountId}/>
     <dl className="mt-3 divide-y divide-border border-t border-border">
       {details.map(([label,value])=><div key={label} className="settings-content-row flex items-baseline justify-between gap-3 py-2 last:pb-0">
         <dt className="text-muted-foreground">{label}</dt><dd className="min-w-0 break-words text-right font-medium">{value}</dd>
@@ -49,7 +82,7 @@ function OwnerCloudCard({quotaBytes}:{quotaBytes:number}) {
   </div>;
 }
 
-function CloudBilling({cloud,canPurchase}:{cloud:CloudMembership;canPurchase:boolean}) {
+function CloudBilling({accountId,cloud,canPurchase}:{accountId:string;cloud:CloudMembership;canPurchase:boolean}) {
   const [opening,setOpening]=useState(false);
   const [message,setMessage]=useState('');
   async function openPortal() {
@@ -73,6 +106,7 @@ function CloudBilling({cloud,canPurchase}:{cloud:CloudMembership;canPurchase:boo
   return <div className={card}>
     <h3 className="font-semibold">Draftopus Cloud</h3>
     <p className="mt-1 text-muted-foreground">Optional 10 GB of project storage. €5 per month plus applicable taxes.</p>
+    {cloud.active&&<CloudStorageUsage accountId={accountId}/>}
     <dl className="mt-2 space-y-1">
       <div className="flex justify-between gap-3"><dt>Subscription</dt><dd>{statusLabels[cloud.status]??'Checking subscription'}</dd></div>
       {cloud.paidThrough!=null&&<div className="flex justify-between gap-3"><dt>Paid through</dt><dd>{dateLabel(cloud.paidThrough)}</dd></div>}
@@ -85,7 +119,7 @@ function CloudBilling({cloud,canPurchase}:{cloud:CloudMembership;canPurchase:boo
   </div>;
 }
 
-export function MembershipSettings() {
+export function MembershipSettings({accountId}:{accountId:string}) {
   const [record,setRecord]=useState<Membership|null>(null);
   const [error,setError]=useState(false);
   const [attempt,setAttempt]=useState(0);
@@ -124,8 +158,8 @@ export function MembershipSettings() {
     {record ? <>
       <MembershipCards record={record}/>
       {cloud&&(cloud.accessType==='owner'
-        ? <OwnerCloudCard quotaBytes={cloud.quotaBytes}/>
-        : <CloudBilling cloud={cloud} canPurchase={cloudPurchaseAvailable}/>)}
+        ? <OwnerCloudCard accountId={accountId} quotaBytes={cloud.quotaBytes}/>
+        : <CloudBilling accountId={accountId} cloud={cloud} canPurchase={cloudPurchaseAvailable}/>)}
       {billingAvailable&&!record.purchase&&['none','expired','revoked'].includes(record.status)&&
         <a href="/checkout" target="_blank" rel="noopener noreferrer" className="inline-flex rounded-md bg-[var(--settings-action)] px-3 py-2 text-xs font-semibold text-[var(--settings-action-text)]">View lifetime license</a>}
       {record.invoiceAvailable&&<div className={card}>

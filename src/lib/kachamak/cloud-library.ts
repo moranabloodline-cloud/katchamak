@@ -25,7 +25,7 @@ import { cloneWorkspaceTab } from './clone-workspace-tab';
 import { cloneLayout, withExistingTexts } from './clone-text-recovery';
 import { mergeLibraryVersions, sameLibraryValue } from './library-reconciliation';
 import {deviceLibrary, deviceRevision, initializeDevice, saveDevice, deviceFiles, storeDeviceFiles, syncJobs, updateJob, enableSync, disableSync, acceptRemote, LocalConflict, type DeviceFile} from './device-library';
-import {cloudStatus, projectHistory, restoreProject, drainSync, resumeCloudSync, deleteCloudCopy, acknowledgeCloudRecoveryNotice} from './project-sync';
+import {cloudStatus, readCloudStatus, invalidateCloudStatus, projectHistory, restoreProject, drainSync, resumeCloudSync, deleteCloudCopy, acknowledgeCloudRecoveryNotice} from './project-sync';
 
 type Navigation = Pick<ReturnType<typeof useKachamak.getState>, 'activeNovelId' | 'activeTab' | 'selectedNodeId' | 'paneAId' | 'paneBId' | 'activePane'> & {activeHomePageId?: string};
 type LibraryLocation = { selectedCollection: string | null; expanded: string[] };
@@ -147,6 +147,7 @@ export function checkpointLocalDraft(clone?: { key: string; base: Novel }) {
 function lockAccount() {
   setHistoryOwner(null);
   void checkpointLocalDraft();
+  invalidateCloudStatus(accountId);
   accountEpoch++;
   gzipLibrarySave = false;
   notePatchEnabled = false;
@@ -938,10 +939,13 @@ async function mirrorLegacySyncProjects(owner:string,novels:Novel[]) {
     await updateJob(owner,novel.id,j=>j?.enabled?{...j,novel,title:novel.title,writeId:crypto.randomUUID(),localFingerprint:hash}:j);
   }
 }
-export async function projectCloudView(){
-  const owner=signedOwner(),jobs=await syncJobs(owner);
-  try{const status=await cloudStatus(owner);sameOwner(owner);return {status,jobs,error:null};}
-  catch(error){sameOwner(owner);return {status:null,jobs,error:error instanceof Error?error.message:'Cloud status unavailable.'};}
+export async function projectCloudView(owner:string, includeJobs:boolean){
+  sameOwner(owner);
+  const jobs=includeJobs?await syncJobs(owner):[];
+  sameOwner(owner);
+  const status=await readCloudStatus(owner);
+  sameOwner(owner);
+  return {status,jobs};
 }
 export async function selectCloudProject(id:string,enable:boolean){
   const owner=signedOwner();

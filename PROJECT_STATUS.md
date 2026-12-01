@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-01 — Prikaz zauzeća Draftopus Cloud prostora.** Kartica u Membership & License prikazuje zauzeti i slobodni prostor, kapacitet i procenat za vlasnika i aktivne pretplatnike. Cloud storage i Membership dele odgovor postojećeg Cloud API-ja i raspored osvežavanja.
+>
 > **2026-12-01 — Usklađivanje revizija pri čuvanju.** Različite izmene projekata, beležaka i njihovih polja automatski se spajaju nakon promene revizije. Za preklapanje, Review save conflict čuva lokalni nacrt pre nastavka. Ponavljanje čuvanja istog nerešenog konflikta je zaustavljeno.
 >
 > **2026-12-01 — Membership & License.** Kartica Membership support vodi na postojeću stranicu podrške. Draftopus Cloud čita trajno pravo vlasnika sa servera, vezano za tačan ID naloga i njegovu potvrđenu adresu. Vlasnik koristi 10 GB po istoj kvoti kao korisnici sa pretplatom, bez Paddle naplate ili datuma isteka.
@@ -946,6 +948,10 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-01 — Zauzeće Cloud prostora u Membership & License
+
+Kartica koristi postojeće serverske podatke o zauzeću i kvoti. Settings prikazi dele status vezan za prijavljeni nalog i spajaju istovremene zahteve. Posle izmene Cloud sadržaja sledeće očitavanje koristi novi status.
 
 ### 2026-12-01 — Usklađivanje čuvanja biblioteke
 

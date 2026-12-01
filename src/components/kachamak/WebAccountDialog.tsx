@@ -245,7 +245,7 @@ export function WebAccountDialog({open,onOpenChange,trigger}:{open:boolean;onOpe
                   })}>Check for updates</button>
                 </div>
               </>}
-              {tab==='membership'&&<MembershipSettings key={account.id}/>}
+              {tab==='membership'&&<MembershipSettings key={account.id} accountId={account.id}/>}
               {tab==='security'&&<section aria-labelledby="signin-security-title" className="space-y-2.5">
                 <header>
                   <h2 id="signin-security-title" className="text-base font-semibold">Sign-in &amp; security</h2>
@@ -306,7 +306,7 @@ export function WebAccountDialog({open,onOpenChange,trigger}:{open:boolean;onOpe
               </>}
               {tab==='storage'&&<>
                 <h2 className={heading}>Cloud storage</h2>
-                <div className={surface}><CloudStorageControls/></div>
+                <div className={surface}><CloudStorageControls accountId={account.id}/></div>
                 <LocalRecovery accountId={account.id}/>
               </>}
               {tab==='integrations'&&<>
