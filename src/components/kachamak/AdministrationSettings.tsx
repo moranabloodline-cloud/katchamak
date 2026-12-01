@@ -207,7 +207,7 @@ export function AdministrationSettings({accountId,onOpenDemo,onScrollTop}:{accou
     </header>
     <Tabs value={section} onValueChange={select} className="min-w-0 gap-3">
       <TabsList aria-label="Administration sections" className="h-auto w-full flex-wrap justify-start gap-1 rounded-none border-b border-border bg-transparent px-0 pt-0 pb-3">
-        {sections.map(([id,label])=><TabsTrigger key={id} value={id} className="h-auto flex-none rounded-md border-none px-2.5 py-1.5 text-xs shadow-none data-[state=active]:bg-[var(--settings-selection)] data-[state=active]:text-[var(--settings-accent)] data-[state=active]:shadow-none">{label}</TabsTrigger>)}
+        {sections.map(([id,label])=><TabsTrigger key={id} value={id} className="h-auto flex-none rounded-md border-none px-1.5 py-1.5 text-xs shadow-none data-[state=active]:bg-[var(--settings-selection)] data-[state=active]:text-[var(--settings-accent)] data-[state=active]:shadow-none dark:data-[state=active]:bg-[var(--settings-selection)] dark:data-[state=active]:text-[var(--settings-accent)]">{label}</TabsTrigger>)}
       </TabsList>
       <TabsContent value="overview" className="min-w-0 space-y-3">
         {overview.error&&<AdminError message={overview.error} onRetry={overview.reload}/>}

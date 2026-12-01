@@ -22,10 +22,11 @@ export function AdminLicenseForm({member,onDone}:{member?:AdminMember;onDone:(me
   async function save(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
     if(busy)return;
+    const expiresOn=new FormData(event.currentTarget).get('expiresOn');
     setBusy(true);setError('');
     try{
       const {license,registered}=await adminPost<{license:{email:string;plan:string};registered:boolean}>('/api/admin/license',{
-        email:email.trim(),plan,expiresAt:plan==='timed'?new Date(date+'T23:59:59').getTime():undefined,
+        email:email.trim(),plan,expiresAt:plan==='timed'&&typeof expiresOn==='string'?new Date(expiresOn+'T23:59:59').getTime():undefined,
         ...(member?{id:member.id}:{}),
       });
       onDone((license.plan==='lifetime'?'Lifetime':'Time-limited')+' license saved for '+license.email+
@@ -45,7 +46,7 @@ export function AdminLicenseForm({member,onDone}:{member?:AdminMember;onDone:(me
       </select>
     </label>
     {plan==='timed'&&<label className="grid gap-1 text-xs">Expiry date
-      <Input type="date" required value={date} onChange={e=>setDate(e.target.value)}/>
+      <Input name="expiresOn" type="date" required value={date} onChange={e=>setDate(e.target.value)}/>
     </label>}
     {error&&<p role="alert" className={'text-xs '+adminRed}>{error}</p>}
     <button className={adminPrimary} disabled={busy} type="submit">{busy?'Saving…':'Apply license'}</button>
