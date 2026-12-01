@@ -7,7 +7,7 @@ import { usePanelZoom } from "./CtrlZoom";
 function ZoomReading({ panel, label }: { panel: ZoomPanel; label: string }) {
   const percent = Math.round(usePanelZoom(panel) * 100);
   return (
-    <span className="min-w-[4.5ch] text-center first:text-left" title={label}>
+    <span className="text-center first:text-left @[384px]:min-w-[4.5ch]" title={label}>
       <span className="sr-only">{label} </span>
       {percent}%
     </span>
@@ -38,19 +38,30 @@ export function WorkspaceStatusBar({ split, leadingAction, metrics, viewModes, t
     const metrics = metricsRef.current;
     const modes = modesRef.current;
     const trailing = trailingRef.current;
-    if (!bar || !track || !zoom || !metrics || !modes || !trailing) return;
+    const scroller = modes?.parentElement;
+    const workspace = bar?.closest<HTMLElement>("[data-workspace]");
+    if (!bar || !track || !zoom || !metrics || !modes || !trailing || !scroller) return;
 
     const align = () => {
       const width = (element: Element) => element.getBoundingClientRect().width;
       const gap = parseFloat(getComputedStyle(track).columnGap);
-      const available = width(bar) - width(zoom) - width(metrics) - 2 * gap;
-      const commandsWidth = Math.min(width(modes) + width(trailing), Math.max(0, available));
+      const reserved = width(zoom) + width(metrics) + 2 * gap;
+      const { paddingInlineStart, paddingInlineEnd } = getComputedStyle(modes);
+      const widestMode = Math.max(0, ...Array.from(modes.children, width));
+      const trailingWidth = width(trailing);
+      const minimum = widestMode + parseFloat(paddingInlineStart) + parseFloat(paddingInlineEnd) + trailingWidth;
+      const commandsWidth = Math.max(minimum, Math.min(width(modes) + trailingWidth, width(bar) - reserved));
       bar.style.setProperty("--workspace-status-commands", `${commandsWidth}px`);
+      bar.style.setProperty("--workspace-status-scrollbar", `${scroller.offsetHeight - scroller.clientHeight}px`);
+      workspace?.style.setProperty("--workspace-status-min-width", `${reserved + minimum}px`);
     };
     align();
     const observer = new ResizeObserver(align);
-    for (const element of [bar, zoom, metrics, modes, trailing]) observer.observe(element);
-    return () => observer.disconnect();
+    for (const element of [bar, zoom, metrics, modes, trailing, scroller]) observer.observe(element);
+    return () => {
+      observer.disconnect();
+      workspace?.style.removeProperty("--workspace-status-min-width");
+    };
   }, []);
 
   return (

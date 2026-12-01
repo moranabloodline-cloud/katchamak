@@ -80,7 +80,7 @@
 }
 .workspace-status-track {
   display: grid;
-  grid-template-columns: minmax(max-content, 1fr) max-content minmax(max(3rem, var(--workspace-status-commands, 0px)), 1fr);
+  grid-template-columns: minmax(max-content, 1fr) max-content minmax(var(--workspace-status-commands, 0px), 1fr);
   grid-template-rows: minmax(0, 1fr);
   align-items: center;
   gap: .5rem;
@@ -91,7 +91,7 @@
   overflow-y: hidden;
 }
 .workspace-status-modes > div {
-  height: calc(2.5rem - 1px);
+  padding-block-start: var(--workspace-status-scrollbar, 0px);
 }
 .workspace-status-modes::-webkit-scrollbar { height: 4px; }
 .workspace-status-modes::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
