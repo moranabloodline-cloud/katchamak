@@ -24,7 +24,7 @@ import {SettingsNavigation, type SettingsPage} from './SettingsNavigation';
 import {SettingsPanelResize} from './SettingsPanelResize';
 import {MembershipSettings} from './MembershipSettings';
 import {AccountDangerZone} from './AccountDangerZone';
-type Account = { id: string; email: string; role: 'admin'|'member'; displayName: string; avatar: string; preferences: Record<string,boolean>; signOutUrl?: '/auth/logout'; accountDeletionAvailable?:boolean };
+type Account = { id: string; email: string; role: 'admin'|'member'; displayName: string; avatar: string; preferences: Record<string,boolean>; signOutUrl?: '/auth/logout'; accountDeletionAvailable?:boolean; canChangePassword?:boolean };
 type User = { id: string|null; email: string; display_name: string; role: string; status: string; plan: string|null; expires_at: number|null; source?: string };
 async function api(path: string, method = 'GET', body?: unknown) {
   const {response:r,data} = await requestJson(path, { method, headers: body ? { 'Content-Type':'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
@@ -256,9 +256,15 @@ export function WebAccountDialog({open,onOpenChange,trigger}:{open:boolean;onOpe
                     <div className="min-w-0">
                       <p className="font-medium">Email address</p>
                       <p className="mt-0.5 break-words text-muted-foreground">{account.email}</p>
-                      {account.signOutUrl&&<a href="/auth/forgot-password" className="mt-2 inline-block underline underline-offset-2">Reset password</a>}
                     </div>
                   </div>
+                  {account.canChangePassword&&<div className={securityRow+' mt-3 border-t border-border pt-3'}>
+                    <div className="min-w-0">
+                      <p className="font-medium">Password</p>
+                      <p className="mt-0.5 text-muted-foreground">Manage your account password.</p>
+                    </div>
+                    <a href="/auth/forgot-password" className="rounded-md border border-border px-2 py-1.5 font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">Change password</a>
+                  </div>}
                 </div>
                 <div className={securityCard}>
                   <h3 className="mb-2.5 font-semibold">Active sessions</h3>

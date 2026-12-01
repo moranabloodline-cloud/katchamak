@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-01 — Promena lozinke u Settings.** Red Password u kartici Account credentials otvara postojeći obrazac za resetovanje. Vidljiv je samostalnim nalozima sa potvrđenim identitetom za prijavu mejlom i lozinkom.
+>
 > **2026-12-01 — Širina Settings panela.** Leva ivica menja širinu panela uz fiksnu desnu ivicu. Širina se pamti na uređaju. Desna navigacija drži 13 rem, a sadržaj koristi raspoloživi prostor.
 >
 > **2026-12-01 — Brisanje naloga.** Danger Zone ispod kartice profila nudi izvoz projekata, potvrdu i jednokratni kod. Posao brisanja čeka potvrdu otkazivanja pretplate, briše Cloud podatke i nalog za prijavu, te čuva lokalne fajlove i finansijske zapise. Samostalno brisanje je uslovljeno konfiguracijom okruženja i proverom na izolovanom nalogu.
@@ -940,6 +942,10 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-01 — Change password u Sign-in & security
+
+Izolovani lokalni test proverava prikaz komande po načinu prijave, odbijanje pogrešnog koda, reset, odjavu i prijavu novom lozinkom uz simulirani Supabase. U pregledaču su provereni postojeći obrazac i raspored kartica na najmanjoj širini panela.
 
 ### 2026-12-01 — Promenljiva širina Settings panela
 

@@ -176,7 +176,10 @@ export default {
         return withSession(Response.json({error:"Could not read Cloud usage. Retry shortly."}, {status:503,headers:privateHeaders}));
       }
     }
-    if (accountRequest) return withSession(await traceApiRequest(request, measure => accountApi(request, env, measure, account)));
+    if (accountRequest) {
+      const principal = account?.independent ? {...account, canChangePassword:user?.canChangePassword} : account;
+      return withSession(await traceApiRequest(request, measure => accountApi(request, env, measure, principal)));
+    }
     if (url.pathname === "/api/project-cloud" || url.pathname.startsWith("/api/project-cloud/")) {
       if (!account) return Response.json({error:"Sign in required."}, {status:401, headers:privateHeaders});
       const {profile, error} = await getProfile(account);

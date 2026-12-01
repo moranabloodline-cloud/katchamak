@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { Database } from 'bun:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { accountApi } from '../scripts/accounts-runtime.mjs';
 import { traceApiRequest } from '../scripts/request-trace.mjs';
 globalThis.traceApiRequest=traceApiRequest;
@@ -108,3 +109,84 @@ assert.equal((await membership('future@test.local')).status,'refunded');
 assert.throws(()=>insert.run('member@test.local','fixture-other','founder',42,'fixture-license-other'),'A refund does not reassign a Founder number');
 assert.equal((await (await call('owner@test.local')).json()).license.active,true);
 console.log('Account API: owner/member authorization, profile whitelist, preassigned lifetime, timed/revoked licenses, suspension, owner protection, CSRF and audit passed.');
+
+// The real Draftopus Worker and Supabase SDK exercise the existing recovery
+// routes. All provider state and credentials below belong to a local fixture.
+const origin='https://auth-fixture.example.chatgpt.site';
+const provider='https://auth-fixture.supabase.co';
+const writer={id:randomUUID(),email:'password-fixture@example.test',email_confirmed_at:new Date().toISOString(),
+  identities:[{provider:'email'}]};
+const authEnv={...env,DRAFTOPUS_AUTH_ENABLED:'1',DRAFTOPUS_AUTH_TEST_ORIGIN:origin,
+  DRAFTOPUS_LEGACY_EMAILS:'["legacy@example.test"]',SUPABASE_URL:provider,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture'};
+const beforePassword='local-before-password', afterPassword='local-after-password';
+let currentPassword=beforePassword, recoveryIssued=false, recoveryVerified=false;
+const accessToken=Buffer.from('{"alg":"HS256"}').toString('base64url')+'.'+
+  Buffer.from(JSON.stringify({sub:writer.id,exp:Math.floor(Date.now()/1000)+3600})).toString('base64url')+'.fixture';
+const session=()=>({access_token:accessToken,refresh_token:'fixture-refresh-token',expires_in:3600,token_type:'bearer',user:writer});
+const cookieJar=new Map();
+async function visit(path, values) {
+  const headers=new Headers({Cookie:[...cookieJar].map(([name,value])=>name+'='+value).join('; ')});
+  if(values)headers.set('Origin',origin);
+  const response=await app.fetch(new Request(origin+path,{headers,method:values?'POST':'GET',body:values?new URLSearchParams(values):undefined}),authEnv);
+  for(const cookie of response.headers.getSetCookie()){
+    const [pair,...attributes]=cookie.split(';'), equals=pair.indexOf('=');
+    const name=pair.slice(0,equals);
+    if(attributes.some(attribute=>attribute.trim().toLowerCase()==='max-age=0'))cookieJar.delete(name);
+    else cookieJar.set(name,pair.slice(equals+1));
+  }
+  return response;
+}
+try {
+  globalThis.fetch=async(input,init)=>{
+    const url=new URL(input);
+    assert.equal(url.origin,provider);
+    const body=init.body?JSON.parse(init.body):{};
+    switch(url.pathname){
+      case '/auth/v1/token':
+        assert.equal(body.email,writer.email);
+        return body.password===currentPassword?Response.json(session()):Response.json({code:'invalid_credentials',msg:'Invalid'}, {status:400});
+      case '/auth/v1/recover':
+        assert.equal(body.email,writer.email);
+        assert.equal(url.searchParams.get('redirect_to'),origin+'/auth/callback');
+        recoveryIssued=true;
+        return Response.json({});
+      case '/auth/v1/verify':
+        assert.equal(body.email,writer.email);
+        assert.equal(body.type,'recovery');
+        if(!recoveryIssued||body.token!=='123456')return Response.json({code:'otp_expired',msg:'Invalid'}, {status:403});
+        recoveryVerified=true;
+        recoveryIssued=false;
+        return Response.json(session());
+      case '/auth/v1/user':
+        assert.equal(new Headers(init.headers).get('Authorization'),'Bearer '+accessToken);
+        if(init.method==='PUT'){
+          assert.ok(recoveryVerified);
+          currentPassword=body.password;
+        }
+        return Response.json(writer);
+      case '/auth/v1/logout':
+        return new Response(null,{status:204});
+      default:
+        assert.fail('Unexpected auth endpoint: '+url.pathname);
+    }
+  };
+  assert.equal((await visit('/auth/sign-in',{email:writer.email,password:beforePassword})).status,303);
+  assert.equal((await (await visit('/api/account')).json()).canChangePassword,true);
+  writer.identities=[{provider:'google'}];
+  assert.equal((await (await visit('/api/account')).json()).canChangePassword,undefined);
+  writer.identities=[{provider:'google'},{provider:'email'}];
+  assert.equal((await (await visit('/api/account')).json()).canChangePassword,true);
+  assert.equal((await (await call('member@test.local')).json()).canChangePassword,undefined);
+  const recovery=await visit('/auth/forgot-password',{email:writer.email});
+  assert.equal(recovery.headers.get('Location'),'/auth/reset-password');
+  assert.equal((await visit('/auth/reset-password',{email:writer.email,password:afterPassword,code:'654321'})).status,400);
+  assert.equal(currentPassword,beforePassword);
+  assert.equal((await visit('/auth/reset-password',{email:writer.email,password:afterPassword,code:'123456'})).status,200);
+  assert.equal((await visit('/api/account')).status,401);
+  assert.equal((await visit('/auth/sign-in',{email:writer.email,password:beforePassword})).status,401);
+  assert.equal((await visit('/auth/sign-in',{email:writer.email,password:afterPassword})).status,303);
+  assert.equal((await (await visit('/api/account')).json()).canChangePassword,true);
+} finally {
+  globalThis.fetch=originalFetch;
+}
+console.log('Independent Draftopus password recovery and provider-specific settings passed against a local auth fixture.');
