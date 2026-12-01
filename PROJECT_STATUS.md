@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-01 — Administration.** Overview, Members, Cloud, Demo i Activity imaju zasebne prikaze u Settings panelu. Statistika obuhvata celu evidenciju. Oznaka testnog naloga se čuva na serveru, a detalji Cloud zauzeća učitavaju se pri izboru člana. Administratorsko uklanjanje traži potvrdu vlasnika vezanu za ciljni nalog i preskače naloge sa komercijalnim evidencijama ili nerešenom naplatom.
+>
 > **2026-12-01 — Prikaz zauzeća Draftopus Cloud prostora.** Kartica u Membership & License prikazuje zauzeti i slobodni prostor, kapacitet i procenat za vlasnika i aktivne pretplatnike. Cloud storage i Membership dele odgovor postojećeg Cloud API-ja i raspored osvežavanja.
 >
 > **2026-12-01 — Usklađivanje revizija pri čuvanju.** Različite izmene projekata, beležaka i njihovih polja automatski se spajaju nakon promene revizije. Za preklapanje, Review save conflict čuva lokalni nacrt pre nastavka. Ponavljanje čuvanja istog nerešenog konflikta je zaustavljeno.
@@ -948,6 +950,12 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-01 — Administratorski centar
+
+Članovi, dodeljene licence i Sites pozivnice koriste jednu paginiranu listu. Overview čita agregate iz D1 i potvrđene Paddle evidencije. Cloud zadržava postojeću kvotu, upozorenja i podatke o projektnim preuzimanjima. Audit tabela pretražuje istoriju i prikazuje originalne detalje na zahtev.
+
+Administratorsko brisanje koristi postojeći red poslova, potvrdu na vlasničkoj adresi, proveru naplate i čišćenje po tačnom ID-ju. Uklonjene adrese izostavljaju se iz ponovnog uvoza Sites pozivnica. Glavni vlasnički nalog je zaštićen i po adresi i po ID-ju. Evidencija naplate i istorija administratorskih aktivnosti se čuvaju.
 
 ### 2026-12-01 — Zauzeće Cloud prostora u Membership & License
 

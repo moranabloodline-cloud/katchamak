@@ -4,8 +4,10 @@ import {paddleBilling} from './paddle-billing.mjs';
 import {commerceAvailable, commerceBilling, commerceReadiness, readAccountCloudEntitlement, readCommerceLifetime} from './paddle-commerce.mjs';
 import {cloudCapacityCanSell} from './project-cloud-runtime.mjs';
 import {accountDeletionEnabled} from './account-deletion.mjs';
+import {adminDeleteAccount} from './admin-account-deletion.mjs';
+import {getAdminMember, importSitesInvitations, memberKey, normalizeMemberEmail, protectedMember, readAdminActivity, readAdminMember, readAdminMembers, readAdminOverview, validMemberEmail} from './administration.mjs';
 const accountJson = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' } });
-export async function accountApi(request, env, measure, principal, readOnlyProfile = false) {
+export async function accountApi(request, env, measure, principal, readOnlyProfile = false, context) {
   const url = new URL(request.url);
   const id = principal === undefined ? request.headers.get('oai-authenticated-user-id') : principal?.id;
   const email = ((principal === undefined ? request.headers.get('oai-authenticated-user-email') : principal?.email) ?? '').trim().toLowerCase();
@@ -21,7 +23,11 @@ export async function accountApi(request, env, measure, principal, readOnlyProfi
     return accountJson({error:'This account is unavailable.'},403);
   if (readOnlyProfile && (!user || user.email !== email)) return accountJson({ error: 'Account unavailable' }, 403);
   if (!readOnlyProfile && (!user || user.email !== email || user.last_seen < now - 60000)) {
-    const seen=await q("INSERT INTO accounts (id,email,created_at,last_seen) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET email=excluded.email,last_seen=excluded.last_seen WHERE accounts.status NOT IN ('deleting','deleted')", id,email,now,now).run();
+    const seen=await q(`INSERT INTO accounts (id,email,created_at,last_seen) SELECT ?,?,?,?
+      WHERE ? OR NOT EXISTS (SELECT 1 FROM site_invitation_suppressions WHERE email=?)
+        OR EXISTS (SELECT 1 FROM licenses WHERE email=? AND plan IN ('lifetime','timed') AND (expires_at IS NULL OR expires_at>?))
+      ON CONFLICT(id) DO UPDATE SET email=excluded.email,last_seen=excluded.last_seen WHERE accounts.status NOT IN ('deleting','deleted')`,
+      id,email,now,now,user||principal?.independent?1:0,email,email,now).run();
     if (seen.meta?.changes===0) return accountJson({error:'This account is unavailable.'},403);
     if (!user) user = await readUser();
   }
@@ -31,10 +37,41 @@ export async function accountApi(request, env, measure, principal, readOnlyProfi
   if (!['GET','POST','PATCH'].includes(method)) return accountJson({ error: 'Method not allowed' }, 405);
   if (method !== 'GET' && (request.headers.get('Origin') !== url.origin || !(request.headers.get('Content-Type') ?? '').startsWith('application/json'))) return accountJson({ error: 'Invalid request origin or content type' }, 403);
   let body = {};
-  if (method !== 'GET') { try { const text = await request.text(); if (text.length > 220000) return accountJson({ error: 'Request too large' }, 413); body = JSON.parse(text); } catch { return accountJson({ error: 'Invalid JSON' }, 400); } }
+  if (method !== 'GET') { try { const text = await request.text(); if (text.length > 220000) return accountJson({ error: 'Request too large' }, 413); body = JSON.parse(text); } catch { return accountJson({ error: 'Invalid JSON' }, 400); } if(!body||typeof body!=='object'||Array.isArray(body))return accountJson({error:'Invalid JSON'},400); }
   const audit = (target, action, detail) => q('INSERT INTO account_audit (id,actor,target,action,detail,created_at) VALUES (?,?,?,?,?,?)', crypto.randomUUID(), id, target, action, JSON.stringify(detail), now);
   if (route.startsWith('/api/admin/gmail/')) return gmailConnection(request, env, {q,id,body,audit});
   if (route === '/api/admin/billing-readiness' && method === 'GET') return accountJson(await commerceReadiness(env));
+  if (route === '/api/admin/overview' && method === 'GET') {
+    await importSitesInvitations(q,env,id,now);
+    return accountJson(await readAdminOverview(q,env,now));
+  }
+  if (route === '/api/admin/members' && method === 'GET') {
+    await importSitesInvitations(q,env,id,now);
+    return accountJson(await readAdminMembers(q,env,id,now,url));
+  }
+  if (route === '/api/admin/member' && method === 'GET') {
+    const targetEmail=normalizeMemberEmail(url.searchParams.get('email')),targetId=url.searchParams.get('id');
+    if(!validMemberEmail(targetEmail)||targetId!==null&&(!targetId||targetId.length>256))return accountJson({error:'Choose a valid member.'},400);
+    const member=await readAdminMember(q,env,id,now,{email:targetEmail,id:targetId});
+    return member&&member.id===targetId?accountJson({member}):accountJson({error:'This member changed. Refresh the list.'},404);
+  }
+  if (route === '/api/admin/test-account' && method === 'POST') {
+    const targetEmail=normalizeMemberEmail(body.email),targetId=body.id??null;
+    if(!validMemberEmail(targetEmail)||targetId!==null&&(typeof targetId!=='string'||!targetId||targetId.length>256)||typeof body.marked!=='boolean')
+      return accountJson({error:'Choose a valid member and test designation.'},400);
+    const member=await getAdminMember(q,env,now,{email:targetEmail,id:targetId});
+    if(!member||member.id!==targetId||member.shared_email||member.status==='deleting'||protectedMember(env,targetId,targetEmail,id))
+      return accountJson({error:'This member cannot be changed.'},409);
+    const key=memberKey(targetId,targetEmail);
+    if(Boolean(member.test_account)!==body.marked) {
+      await measuredBatch(db,[body.marked
+        ? q('INSERT INTO admin_test_accounts(target_key,marked_at,marked_by) VALUES(?,?,?) ON CONFLICT(target_key) DO NOTHING',key,now,id)
+        : q('DELETE FROM admin_test_accounts WHERE target_key IN (?,?)',key,memberKey(null,targetEmail)),
+      audit(targetId??targetEmail,body.marked?'account.test_marked':'account.test_removed',{})],measure);
+    }
+    return accountJson({ok:true});
+  }
+  if (route === '/api/admin/account-deletion' && method === 'POST') return adminDeleteAccount(request,env,q,id,email,body,context);
   const license = user.license_plan === null ? null : {plan:user.license_plan,expires_at:user.license_expires_at,updated_at:user.license_updated_at};
   const active = !!license && license.plan !== 'none' && (license.expires_at === null || license.expires_at > now);
   const readMembershipPurchase = async () => {
@@ -67,7 +104,7 @@ export async function accountApi(request, env, measure, principal, readOnlyProfi
     const paidLifetime = hasHistoricalPurchase(identityPurchase) || newPurchase?.entitled;
     const effectiveLicense = admin || paidLifetime ? { plan: 'lifetime', active: true } : license ? { ...license, active } : { plan: 'none', active: false };
     const account = { id, email, role: admin ? 'admin' : 'member', displayName: user.display_name, avatar: user.avatar, preferences: JSON.parse(user.preferences), librarySaveEncoding: 'gzip', libraryNotePatch: 1, libraryPersistence:principal?.independent?'local':'legacy', applicationAccess: Boolean(effectiveLicense.active || legacyGrant), license: effectiveLicense, ...(principal?.independent ? { signOutUrl: '/auth/logout' } : {}) };
-    if (principal?.independent && !admin && accountDeletionEnabled(env)) account.accountDeletionAvailable=true;
+    if (principal?.independent && !protectedMember(env,id,email) && accountDeletionEnabled(env)) account.accountDeletionAvailable=true;
     if (principal?.independent && principal.canChangePassword === true) account.canChangePassword=true;
     if (url.searchParams.get('include') === 'membership') {
       // Existing grants are projected directly into the new model. A pending
@@ -111,16 +148,7 @@ export async function accountApi(request, env, measure, principal, readOnlyProfi
     return accountJson({licenses:rows.results.slice(0,50),hasMore:rows.results.length>50});
   }
   if (route === '/api/admin/users' && method === 'GET') {
-    let invitations=[];
-    try{invitations=JSON.parse(env.KATCHAMAK_INVITED_USERS||'[]');}catch{/* Keep registered users available if the import is misconfigured. */}
-    const imported = new Map();
-    if(Array.isArray(invitations))for(const invited of invitations.slice(0,1000)){
-      const invitedEmail=typeof invited?.email==='string'?invited.email.trim().toLowerCase():'';
-      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invitedEmail)||invitedEmail.length>254)continue;
-      imported.set(invitedEmail,{email:invitedEmail,name:typeof invited.name==='string'?invited.name.slice(0,100):''});
-    }
-    // One set-based statement, independent of the invitation count. Never reset status.
-    if(imported.size)await q("INSERT INTO account_access (email,display_name,status,source,created_at,updated_at,updated_by) SELECT json_extract(value,'$.email'),json_extract(value,'$.name'),'active','sites',?,?,? FROM json_each(?) WHERE 1 ON CONFLICT(email) DO UPDATE SET display_name=excluded.display_name,source='sites' WHERE account_access.display_name<>excluded.display_name OR account_access.source<>'sites'",now,now,id,JSON.stringify([...imported.values()])).run();
+    await importSitesInvitations(q,env,id,now);
     const search = (url.searchParams.get('search') ?? '').slice(0,100), offset = Math.max(0, Math.min(1000000, Number(url.searchParams.get('offset')) || 0));
     const rows = await q("SELECT * FROM (SELECT a.id,a.email,a.display_name,COALESCE(x.status,a.status) AS status,a.created_at,a.last_seen,l.plan,l.expires_at,COALESCE(x.source,'account') AS source FROM accounts a LEFT JOIN licenses l ON l.email=a.email LEFT JOIN account_access x ON x.email=a.email UNION ALL SELECT NULL AS id,l.email,COALESCE(x.display_name,'') AS display_name,COALESCE(x.status,'pending') AS status,l.updated_at AS created_at,NULL AS last_seen,l.plan,l.expires_at,COALESCE(x.source,'license') AS source FROM licenses l LEFT JOIN account_access x ON x.email=l.email WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.email=l.email) UNION ALL SELECT NULL AS id,x.email,x.display_name,x.status,x.created_at,NULL AS last_seen,NULL AS plan,NULL AS expires_at,x.source FROM account_access x WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.email=x.email) AND NOT EXISTS (SELECT 1 FROM licenses l WHERE l.email=x.email)) WHERE email LIKE ? OR display_name LIKE ? ORDER BY created_at DESC,email,id LIMIT 51 OFFSET ?", '%'+search+'%','%'+search+'%',offset).all();
     const listed=rows.results.slice(0,50), billing=new Map();
@@ -139,7 +167,16 @@ export async function accountApi(request, env, measure, principal, readOnlyProfi
   if (route === '/api/admin/license' && method === 'POST') {
     const target = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target) || target.length > 254 || !['none','lifetime','timed'].includes(body.plan)) return accountJson({ error: 'Valid email and license type required' }, 400);
-    if (target === env.KATCHAMAK_ADMIN_EMAIL.trim().toLowerCase()) return accountJson({ error: 'The owner license cannot be changed' }, 400);
+    if (protectedMember(env,null,target) ||
+      await q('SELECT 1 FROM accounts WHERE email=? AND id IN (?,?) LIMIT 1',target,id,env.DRAFTOPUS_CLOUD_OWNER_ACCOUNT_ID||'').first())
+      return accountJson({ error: 'The owner license cannot be changed' }, 400);
+    if(await q("SELECT 1 FROM accounts WHERE email=? AND status='deleting'",target).first())
+      return accountJson({error:'This account is being deleted.'},409);
+    if(Object.hasOwn(body,'id')) {
+      if(body.id!==null&&(typeof body.id!=='string'||!body.id||body.id.length>256))return accountJson({error:'Choose a valid member.'},400);
+      const member=await getAdminMember(q,env,now,{email:target,id:body.id??null});
+      if(!member||member.id!==(body.id??null)||member.shared_email)return accountJson({error:'This member changed. Refresh the list.'},409);
+    }
     const expires = body.plan === 'timed' ? Number(body.expiresAt) : null;
     if (body.plan === 'timed' && (!Number.isSafeInteger(expires) || expires <= now)) return accountJson({ error: 'Choose a future expiry date' }, 400);
     await measuredBatch(db,[q('INSERT INTO licenses (email,plan,expires_at,updated_at,updated_by) VALUES (?,?,?,?,?) ON CONFLICT(email) DO UPDATE SET plan=excluded.plan,expires_at=excluded.expires_at,updated_at=excluded.updated_at,updated_by=excluded.updated_by', target,body.plan,expires,now,id), audit(target,'license',{ plan: body.plan, expiresAt: expires })],measure);
@@ -150,8 +187,16 @@ export async function accountApi(request, env, measure, principal, readOnlyProfi
   if (route === '/api/admin/status' && method === 'POST') {
     const target = typeof body.email==='string'?await q("SELECT email FROM (SELECT email FROM accounts UNION SELECT email FROM licenses UNION SELECT email FROM account_access) WHERE email=?",body.email.trim().toLowerCase()).first():await q('SELECT id,email FROM accounts WHERE id=?',typeof body.id === 'string' ? body.id : '').first();
     if (!target || !['active','suspended'].includes(body.status)) return accountJson({ error: 'Invalid user or status' }, 400);
-    if (target.email === env.KATCHAMAK_ADMIN_EMAIL.trim().toLowerCase() || target.id === id) return accountJson({ error: 'The owner cannot be suspended' }, 400);
-    await measuredBatch(db,[q("INSERT INTO account_access (email,status,source,created_at,updated_at,updated_by) VALUES (?,?,'manual',?,?,?) ON CONFLICT(email) DO UPDATE SET status=excluded.status,updated_at=excluded.updated_at,updated_by=excluded.updated_by",target.email,body.status,now,now,id),q('UPDATE accounts SET status=? WHERE email=?',body.status,target.email),audit(target.email,'status',{ status:body.status })],measure);
+    if (protectedMember(env,target.id,target.email,id)||
+      await q('SELECT 1 FROM accounts WHERE email=? AND id IN (?,?) LIMIT 1',target.email,id,env.DRAFTOPUS_CLOUD_OWNER_ACCOUNT_ID||'').first())
+      return accountJson({ error: 'The owner cannot be suspended' }, 400);
+    if(await q("SELECT 1 FROM accounts WHERE email=? AND status='deleting'",target.email).first())
+      return accountJson({error:'This account is being deleted.'},409);
+    if(Object.hasOwn(body,'id')&&typeof body.email==='string'){
+      const member=await getAdminMember(q,env,now,{email:target.email,id:body.id??null});
+      if(!member||member.id!==(body.id??null)||member.shared_email)return accountJson({error:'This member changed. Refresh the list.'},409);
+    }
+    await measuredBatch(db,[q("INSERT INTO account_access (email,status,source,created_at,updated_at,updated_by) VALUES (?,?,'manual',?,?,?) ON CONFLICT(email) DO UPDATE SET status=excluded.status,updated_at=excluded.updated_at,updated_by=excluded.updated_by",target.email,body.status,now,now,id),q("UPDATE accounts SET status=? WHERE email=? AND status NOT IN ('deleting','deleted')",body.status,target.email),audit(target.email,'status',{ status:body.status })],measure);
     return accountJson({ ok: true });
   }
   if (route === '/api/admin/send-access-link' && method === 'POST') {
@@ -159,7 +204,7 @@ export async function accountApi(request, env, measure, principal, readOnlyProfi
     if(!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(target)||target.length>254)return accountJson({error:'A valid recipient email is required.'},400);
     const license=await q('SELECT plan,expires_at FROM licenses WHERE email=?',target).first();
     if(!license||license.plan==='none'||license.expires_at!==null&&license.expires_at<=now)return accountJson({error:'Assign an active license before sending an access link.'},400);
-    const blocked=await q("SELECT email FROM account_access WHERE email=? AND status='suspended' UNION SELECT email FROM accounts WHERE email=? AND status='suspended'",target,target).first();
+    const blocked=await q("SELECT email FROM account_access WHERE email=? AND status='suspended' UNION SELECT email FROM accounts WHERE email=? AND status IN ('suspended','deleting','deleted')",target,target).first();
     if(blocked)return accountJson({error:'Restore this account before sending an access link.'},400);
     if(env.KATCHAMAK_GMAIL_CLIENT_ID) return gmailAccessLink(env,{q,audit,target,body,link:url.origin+'/#library'});
     if(!env.RESEND_API_KEY||!env.KATCHAMAK_MAIL_FROM)return accountJson({error:'Email sending is not configured. Set RESEND_API_KEY and KATCHAMAK_MAIL_FROM in Sites settings, then publish.'},503);
@@ -173,7 +218,9 @@ export async function accountApi(request, env, measure, principal, readOnlyProfi
     await audit(target,'access-link',{providerId:sent.id}).run();
     return accountJson({ok:true,email:target,providerId:sent.id,link});
   }
-  if (route === '/api/admin/audit' && method === 'GET') return accountJson({ events: (await q('SELECT * FROM account_audit ORDER BY created_at DESC LIMIT 50').all()).results });
+  if (route === '/api/admin/audit' && method === 'GET') return accountJson(url.searchParams.has('page')
+    ? await readAdminActivity(q,url)
+    : {events:(await q('SELECT * FROM account_audit ORDER BY created_at DESC,id DESC LIMIT 50').all()).results});
   return accountJson({ error: 'Not found' }, 404);
 }
 

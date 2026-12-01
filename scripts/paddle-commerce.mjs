@@ -144,6 +144,7 @@ const receiptSelect=`SELECT r.environment,r.transaction_id,r.order_id,r.subscrip
     t.verified_at,t.period_start,t.period_end,o.offer,o.account_id,o.id,1,0
   FROM commerce_live_test_receipts t JOIN commerce_orders o ON o.id=t.order_id WHERE o.environment='live'`;
 const grantsAccess = '(live_test=1 OR adjusted_minor<amount_minor)';
+export {receiptSelect as commerceReceiptRows, grantsAccess as commerceReceiptGrantsAccess};
 
 export async function readCommerceLifetime(db,account,env,request) {
   const mode=environment(env,request);

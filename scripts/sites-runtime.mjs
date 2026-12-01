@@ -166,11 +166,11 @@ export default {
       const target = url.searchParams.get("account");
       if (!target || target.length > 256) return new Response(null, {status:400, headers:privateHeaders});
       try {
-        const exists = await env.DB.prepare("SELECT id,email FROM accounts WHERE id=?").bind(target).first();
+        const exists = await env.DB.prepare("SELECT id,email FROM accounts WHERE id=? AND status<>'deleted'").bind(target).first();
         if (!exists) return new Response(null, {status:404, headers:privateHeaders});
         const cloud = await readAccountCloudEntitlement(env, exists, Date.now(), request);
         const usage = await projectCloudUsage(env, target);
-        return withSession(Response.json({subscriptionStatus:cloud.status,paidThrough:cloud.paidThrough,recoveryUntil:cloud.recoveryUntil,
+        return withSession(Response.json({subscriptionStatus:cloud.status,active:cloud.active,accessType:cloud.accessType,paidThrough:cloud.paidThrough,recoveryUntil:cloud.recoveryUntil,
           prospectivePolicy:cloud.prospectivePolicy,policyAcceptedAt:cloud.policyAcceptedAt,...await cloudNoticeState(env,exists,cloud),...usage}, {headers:privateHeaders}));
       } catch {
         return withSession(Response.json({error:"Could not read Cloud usage. Retry shortly."}, {status:503,headers:privateHeaders}));
@@ -178,7 +178,7 @@ export default {
     }
     if (accountRequest) {
       const principal = account?.independent ? {...account, canChangePassword:user?.canChangePassword} : account;
-      return withSession(await traceApiRequest(request, measure => accountApi(request, env, measure, principal)));
+      return withSession(await traceApiRequest(request, measure => accountApi(request, env, measure, principal, false, context)));
     }
     if (url.pathname === "/api/project-cloud" || url.pathname.startsWith("/api/project-cloud/")) {
       if (!account) return Response.json({error:"Sign in required."}, {status:401, headers:privateHeaders});

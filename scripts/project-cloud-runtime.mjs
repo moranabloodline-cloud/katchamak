@@ -66,7 +66,7 @@ export async function eraseAccountIdentity(env, issuer, subject) {
 
 export async function eraseAccountCloud(env, accountId, freeze) {
   const config = configuration(env);
-  if (!deletionConfigured(env) || (accountId===null ? freeze : !uuid.test(accountId))) fail('unavailable');
+  if (!deletionConfigured(env) || (accountId===null ? freeze : typeof accountId!=='string'||!accountId.length||accountId.length>256)) fail('unavailable');
   const paths = await rpc(config,'draftopus_erase_account',{owner_id:accountId,freeze_account:freeze});
   if (freeze) return false;
   if (!Array.isArray(paths) || !paths.every(path=>objectPath.test(path))) fail('unavailable');

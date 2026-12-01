@@ -251,7 +251,9 @@ test('Cloud migration, quota, ownership, immutable content, recovery, expiry and
 
   const deletionMigration=await readFile(new URL('../supabase/migrations/20261201180000_draftopus_account_deletion.sql',import.meta.url),'utf8');
   await query(deletionMigration);
-  const erased=randomUUID(), retained=randomUUID();
+  const legacyDeletionMigration=await readFile(new URL('../supabase/migrations/20261201180100_draftopus_admin_delete_legacy_accounts.sql',import.meta.url),'utf8');
+  await query(legacyDeletionMigration);
+  const erased='isolated-sites-subject-'+randomUUID(), retained=randomUUID();
   const before=await query('insert into draftopus_cloud.owners(account) values ($1),($2) returning account,folder',[erased,retained]);
   const pathFor=account=>before.rows.find(row=>row.account===account).folder+'/'+randomUUID();
   const deletedPath=pathFor(erased),latePath=pathFor(erased),retainedPath=pathFor(retained);
