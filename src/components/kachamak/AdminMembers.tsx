@@ -41,7 +41,7 @@ function MemberCard({member,onOpen,onMark,marking}:{member:AdminMember;onOpen:(v
               <Ellipsis className="size-4" aria-hidden="true"/>
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-44">
+          <DropdownMenuContent align="end" className="min-w-44 font-sans">
             <DropdownMenuItem onSelect={()=>onOpen('details')}><UserRound/>View account details</DropdownMenuItem>
             {actions.send&&<DropdownMenuItem onSelect={()=>onOpen('send')}><Mail/>Send access link</DropdownMenuItem>}
             {actions.manage&&<DropdownMenuItem onSelect={()=>onOpen('license')}><Ticket/>Manage license</DropdownMenuItem>}
@@ -108,7 +108,7 @@ export function AdminMembers({accountId,revision,onChanged,onScrollTop}:{account
       </button>
     </header>
     <div className="flex flex-wrap items-center gap-2">
-      <label className="relative min-w-[min(13rem,100%)] flex-1">
+      <label className="relative min-w-[min(15rem,100%)] flex-1">
         <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true"/>
         <Input className="h-8 pl-8 text-xs" aria-label="Search members by name or email" placeholder="Search members by name or email" value={search} onChange={e=>setSearch(e.target.value)}/>
       </label>
