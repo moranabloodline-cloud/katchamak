@@ -88,6 +88,7 @@ test('Cloud migration, quota, ownership, immutable content, recovery, expiry and
   await assert.rejects(query("insert into storage.objects(bucket_id,name) values('draftopus-project-cloud','x')",[],'authenticated'),/row-level security/i);
   const allowance=1100;
   const recoveryOwner={...owner,accountId:'real-reference-project'};
+  const quotaOwner={...owner,accountId:'exact-quota-fixture'};
   const oldFetch=globalThis.fetch; t.after(()=>{globalThis.fetch=oldFetch;});
   globalThis.fetch=async(url,options)=>{
     if(typeof url==='string' && url.startsWith('/api/project-cloud/')){
@@ -99,7 +100,8 @@ test('Cloud migration, quota, ownership, immutable content, recovery, expiry and
     assert.equal(options.headers.apikey,'sb_secret_test');
     if(parsed.pathname.startsWith('/rest/v1/rpc/')){
       const args=JSON.parse(options.body);
-      if(args.params?.quotaBytes) args.params.quotaBytes=args.owner_id===recoveryOwner.accountId?16_384:allowance;
+      if(args.params?.quotaBytes && args.owner_id!==quotaOwner.accountId)
+        args.params.quotaBytes=args.owner_id===recoveryOwner.accountId?16_384:allowance;
       try {
         if(parsed.pathname.endsWith('_metric')){
           await query('select public.draftopus_cloud_metric($1)',[args.downloaded],'service_role');
@@ -269,4 +271,18 @@ test('Cloud migration, quota, ownership, immutable content, recovery, expiry and
   assert.deepEqual(await erase(false),[]);
   assert.equal((await query('select account from draftopus_cloud.projects where account=any($1)',[[erased,retained]])).rows[0].account,retained);
   assert.equal((await query('select name from storage.objects where name=$1',[retainedPath])).rows[0].name,retainedPath);
+
+  // Test the real allowance with a synthetic chunk catalog and no object uploads.
+  const fullQuota=10_000_000_000, fullChunk=4*1024*1024;
+  const blobs=Array.from({length:Math.ceil(fullQuota/fullChunk)},(_,i)=>({
+    hash:i.toString(16).padStart(64,'0'),
+    size:Math.min(fullChunk,fullQuota-i*fullChunk),
+  }));
+  const reservation={writeId:randomUUID(),baseRevision:0,title:'Exact quota',manifestHash:blobs[0].hash,blobs};
+  const overQuota={...reservation,blobs:[...blobs.slice(0,-1),{...blobs.at(-1),size:blobs.at(-1).size+1}]};
+  const quotaPath='/projects/quota-fixture/prepare';
+  const rejected=await projectCloudApi(request(quotaPath,'POST',overQuota,quotaOwner),env,quotaOwner);
+  assert.equal(rejected.status,413);
+  assert.equal((await rejected.json()).code,'quota');
+  assert.equal((await ok(quotaPath,'POST',reservation,quotaOwner)).missing.length,blobs.length);
 });
