@@ -129,7 +129,7 @@ export function ProjectApiKeys({accountId,projectId,projectTitle,onBusyChange}:P
     requestAnimationFrame(()=>createButton.current?.focus());
   }
 
-  return <section aria-labelledby="project-api-keys-title" className="mx-auto max-w-[28rem] space-y-4">
+  return <section aria-labelledby="project-api-keys-title" className="space-y-4">
     <header>
       <p className="mb-1 break-words text-xs text-muted-foreground">Developers · {projectTitle}</p>
       <h2 id="project-api-keys-title" className="text-base font-semibold">API Keys</h2>

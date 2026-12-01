@@ -93,7 +93,7 @@ export function MembershipSettings() {
     return ()=>controller.abort();
   },[attempt]);
 
-  return <section aria-labelledby="membership-title" className="mx-auto max-w-[28rem] space-y-3">
+  return <section aria-labelledby="membership-title" className="space-y-3">
     <header>
       <h2 id="membership-title" className="text-base font-semibold">Membership &amp; License</h2>
       <p className="mt-0.5 text-xs text-muted-foreground">Manage your Draftopus membership and license information.</p>
@@ -158,7 +158,7 @@ function MembershipCards({record}:{record:Membership}) {
     {edition!=='none'&&<div className={card}>
       <h3 className="mb-1 font-semibold">License details</h3>
       <dl className="divide-y divide-border">
-        {details.map(([label,value])=><div key={label} className="flex items-baseline justify-between gap-3 py-2 last:pb-0">
+        {details.map(([label,value])=><div key={label} className="settings-content-row flex items-baseline justify-between gap-3 py-2 last:pb-0">
           <dt className="text-muted-foreground">{label}</dt><dd className="min-w-0 break-words text-right font-medium">{value}</dd>
         </div>)}
       </dl>

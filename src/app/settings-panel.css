@@ -1,4 +1,9 @@
 .draftopus-settings {
+  --settings-min-width: min(22rem, 100%);
+  --settings-max-width: 100%;
+  width: clamp(var(--settings-min-width), var(--settings-width, 100%), var(--settings-max-width));
+  max-width: var(--settings-max-width);
+  transition-property: none;
   --background: #fbfbfa;
   --foreground: #222226;
   --card: #f1f1ef;
@@ -15,6 +20,66 @@
   --settings-action-text: #fff;
   --primary: var(--foreground);
   --primary-foreground: var(--background);
+}
+
+@media (width >= 40rem) {
+  .draftopus-settings {
+    --settings-min-width: min(36rem, 94vw);
+    --settings-max-width: min(80rem, 94vw);
+    width: clamp(var(--settings-min-width), var(--settings-width, 44rem), var(--settings-max-width));
+  }
+}
+
+.settings-resize {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 0;
+  width: 7px;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.settings-resize:is(:hover, :focus-visible, [data-resizing]) {
+  border-inline-start: 2px solid var(--settings-accent);
+  outline-offset: -2px;
+}
+
+.settings-content {
+  container: settings-content / inline-size;
+  overflow-wrap: anywhere;
+}
+
+.settings-content :where(section, form, fieldset, label, input, select, textarea) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.settings-content :where(button) {
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+.settings-inline-form > :is(input, select) {
+  flex: 1 1 12rem;
+}
+
+.settings-content-row > dd {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+@container settings-content (width < 22rem) {
+  .settings-inline-form > :is(input, select) {
+    flex-basis: 100%;
+  }
+  .settings-content-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .settings-content-row > dd {
+    text-align: start;
+  }
 }
 
 html[data-theme="dark"] .draftopus-settings {

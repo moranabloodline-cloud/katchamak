@@ -43,7 +43,7 @@ export function SettingsNavigation({page, onSelect, project, admin, busy}: {
     return words.every(word=>copy.includes(word));
   })})).filter(section=>section.pages.length);
 
-  return <nav aria-label="Settings sections" className="min-h-0 border-b border-border bg-[var(--settings-index)] p-3 sm:col-start-2 sm:row-start-1 sm:overflow-y-auto sm:border-b-0 sm:border-l">
+  return <nav aria-label="Settings sections" className="min-h-0 min-w-0 border-b border-border bg-[var(--settings-index)] p-3 sm:col-start-2 sm:row-start-1 sm:overflow-x-hidden sm:overflow-y-auto sm:border-b-0 sm:border-l">
     <label className="relative block sm:hidden">
       <span className="sr-only">Settings section</span>
       <select value={page} disabled={busy} onChange={event=>onSelect(event.target.value as SettingsPage)} className="h-9 w-full rounded-md border border-border bg-background px-3 text-sm">
