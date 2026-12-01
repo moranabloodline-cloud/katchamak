@@ -43,8 +43,9 @@ export function WorkspaceStatusBar({ split, leadingAction, metrics, viewModes, t
     const align = () => {
       const width = (element: Element) => element.getBoundingClientRect().width;
       const gap = parseFloat(getComputedStyle(track).columnGap);
-      const required = width(metrics) + 2 * (gap + Math.max(width(zoom), width(modes) + width(trailing)));
-      bar.toggleAttribute("data-compact", width(bar) < required);
+      const available = width(bar) - width(zoom) - width(metrics) - 2 * gap;
+      const commandsWidth = Math.min(width(modes) + width(trailing), Math.max(0, available));
+      bar.style.setProperty("--workspace-status-commands", `${commandsWidth}px`);
     };
     align();
     const observer = new ResizeObserver(align);
@@ -74,7 +75,7 @@ export function WorkspaceStatusBar({ split, leadingAction, metrics, viewModes, t
         <div ref={metricsRef} className="flex w-max items-center gap-2">
           {metrics}
         </div>
-        <div className="flex h-full min-w-12 items-center justify-end">
+        <div className="flex h-full min-w-0 items-center justify-end">
           <div role="toolbar" aria-label="View mode" className="workspace-status-modes min-w-0 overflow-x-auto">
             <div ref={modesRef} className="flex h-full w-max items-center gap-0.5 px-1 @[440px]:px-2">
               {viewModes}

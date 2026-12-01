@@ -80,13 +80,11 @@
 }
 .workspace-status-track {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content minmax(3rem, 1fr);
+  grid-template-columns: minmax(max-content, 1fr) max-content minmax(max(3rem, var(--workspace-status-commands, 0px)), 1fr);
+  grid-template-rows: minmax(0, 1fr);
   align-items: center;
   gap: .5rem;
   height: 100%;
-}
-.workspace-status-bar[data-compact] .workspace-status-track {
-  grid-template-columns: max-content max-content minmax(3rem, 1fr);
 }
 .workspace-status-modes {
   height: 100%;
@@ -97,6 +95,9 @@
 }
 .workspace-status-modes::-webkit-scrollbar { height: 4px; }
 .workspace-status-modes::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+html[data-theme="light"] .workspace-status-modes button { color: var(--muted-foreground); }
+html[data-theme="light"] .workspace-status-modes button:hover { color: var(--foreground); }
+html[data-theme="light"] .workspace-status-modes button[aria-pressed="true"] { color: #85601d; }
 
 /* Keep a usable work area when the requested sidebar widths fill the window. */
 [data-workspace]:has(.workspace-status-bar) { --workspace-status-min-width: 24rem; }
