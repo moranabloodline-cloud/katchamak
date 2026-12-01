@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronLeft, ChevronRight, Info, PanelLeft, PanelRight, X } from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {DocumentTarget} from './DocumentTarget';
+import { WorkspaceStatusBar } from './WorkspaceStatusBar';
 import { WorkspaceWordCount } from './WorkspaceWordCount';
 import {FinanceWorkspace, FinanceEditor, FinanceSummary} from "./Finance";
 import { NoteTree } from "./NoteTree";
@@ -446,7 +447,7 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   } as const : undefined;
 
   return (
-    <div className="relative flex min-h-0 flex-1">
+    <div className="workspace-note-panels relative flex min-h-0 flex-1">
       {leftPanelOpen || revealSearch || mobilePages ? (
         <>
           <aside
@@ -533,17 +534,17 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
           </DocumentOutline>}
         </div>}
 
-        <div data-workspace-chrome className="@container relative flex h-10 shrink-0 items-center border-t border-amber-500/25">
-          {section==='planning' && <button type="button" title="Show Planning tree" aria-label="Show Planning tree"
+        <WorkspaceStatusBar
+          split={view === "split"}
+          leadingAction={section === 'planning' && <button type="button" title="Show Planning tree" aria-label="Show Planning tree"
             className="shrink-0 p-2 text-muted-foreground hover:bg-muted md:hidden" onClick={()=>setMobilePages(true)}><PanelLeft className="size-4"/></button>}
-          {!finance && !promptBlocks && <><DocumentTarget node={selected} section={selectedSection}/>
-          <WorkspaceWordCount novel={novel} section={section} selectedSection={selectedSection} selected={selected} view={storedView} rootId={rootId}/></>}
-          <div
-            role="toolbar"
-            aria-label="View mode"
-            className="ml-auto flex min-w-0 items-center gap-0.5 overflow-x-auto px-1 @[440px]:px-2"
-          >
-            {(finance?[{key:'write' as const,label:'Dashboard'},{key:'list' as const,label:'List'}]:section==="timeline"&&view!=="timeline"?[{key:"timeline" as const,label:"Timeline"},...VIEW_BTNS]:section==="family"?[{key:"family" as const,label:"Tree"},...VIEW_BTNS]:VIEW_BTNS).map((b) => (
+          metrics={!finance && !promptBlocks && <>
+            <div className="flex w-4 shrink-0 justify-center">
+              <DocumentTarget node={selected} section={selectedSection}/>
+            </div>
+            <WorkspaceWordCount novel={novel} section={section} selectedSection={selectedSection} selected={selected} view={storedView} rootId={rootId}/>
+          </>}
+          viewModes={(finance?[{key:'write' as const,label:'Dashboard'},{key:'list' as const,label:'List'}]:section==="timeline"&&view!=="timeline"?[{key:"timeline" as const,label:"Timeline"},...VIEW_BTNS]:section==="family"?[{key:"family" as const,label:"Tree"},...VIEW_BTNS]:VIEW_BTNS).map((b) => (
               <button
                 key={b.key}
                 type="button"
@@ -557,14 +558,13 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
               >
                 {b.label}
               </button>
-            ))}
-          </div>
-          {noteInspector && <button type="button" aria-label="Show note inspector" title="Show note inspector"
+          ))}
+          trailingAction={noteInspector && <button type="button" aria-label="Show note inspector" title="Show note inspector"
             aria-expanded={rightPanelOpen && compactCanvas}
             onClick={showWorkspaceInspector} className="shrink-0 rounded p-2 text-muted-foreground hover:bg-muted lg:hidden">
             <PanelRight className="size-4" aria-hidden="true"/>
           </button>}
-        </div>
+        />
         </>}
       </main>
 

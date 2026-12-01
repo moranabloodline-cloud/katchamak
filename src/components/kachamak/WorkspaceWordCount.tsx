@@ -48,9 +48,7 @@ function words(count: number) {
 export function WorkspaceWordCount(props: Props) {
   const { value, title } = footerCount(props);
   return (
-    <span title={title} className={`ml-10 mr-1 min-w-0 max-w-52 flex-1 truncate whitespace-nowrap text-xs text-muted-foreground ${props.view === "timeline"
-      ? "@[1040px]:absolute @[1040px]:left-1/2 @[1040px]:mx-0 @[1040px]:-translate-x-1/2"
-      : "@[680px]:absolute @[680px]:left-1/2 @[680px]:ml-0 @[680px]:-translate-x-1/2"}`}>
+    <span title={title} className="whitespace-nowrap text-xs text-muted-foreground">
       {value}
     </span>
   );

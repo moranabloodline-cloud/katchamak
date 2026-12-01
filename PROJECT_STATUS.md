@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-01 — Statusna traka radnog prostora.** Traka prikazuje zoom panela sleva nadesno, uključujući oba editora u Split režimu. Target i brojač reči čine jednu grupu koja prati sredinu radnog prostora. Kada nema dovoljno mesta, raspored se zbija i komande prikaza mogu da se skroluju vodoravno.
+>
 > **2026-12-01 — Administration.** Overview, Members, Cloud, Demo i Activity imaju zasebne prikaze u Settings panelu. Statistika obuhvata celu evidenciju. Oznaka testnog naloga se čuva na serveru, a detalji Cloud zauzeća učitavaju se pri izboru člana. Administratorsko uklanjanje traži potvrdu vlasnika vezanu za ciljni nalog i preskače naloge sa komercijalnim evidencijama ili nerešenom naplatom.
 >
 > **2026-12-01 — Prikaz zauzeća Draftopus Cloud prostora.** Kartica u Membership & License prikazuje zauzeti i slobodni prostor, kapacitet i procenat za vlasnika i aktivne pretplatnike. Cloud storage i Membership dele odgovor postojećeg Cloud API-ja i raspored osvežavanja.
@@ -950,6 +952,10 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-01 — Zoom i centriranje statusne trake
+
+Procenti koriste postojeće lokalne vrednosti zooma po projektu i tabu. Traka ima postojeću visinu od 40 px. Grupisani Document Target i Word Count ostaju geometrijski centrirani dok ima prostora za bočne stavke. U zbijenom rasporedu procenti i brojač zadržavaju čitljivost, a komande prikaza mogu da se skroluju.
 
 ### 2026-12-01 — Administratorski centar
 

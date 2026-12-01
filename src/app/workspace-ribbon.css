@@ -73,6 +73,47 @@
 .workspace-action[data-state="open"] { background: var(--muted); }
 .workspace-action[aria-current="page"] { background: #382c19; box-shadow: inset 0 0 0 1px #97732e; }
 .workspace-action:disabled { opacity: .4; }
+
+.workspace-status-bar {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.workspace-status-track {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content minmax(3rem, 1fr);
+  align-items: center;
+  gap: .5rem;
+  height: 100%;
+}
+.workspace-status-bar[data-compact] .workspace-status-track {
+  grid-template-columns: max-content max-content minmax(3rem, 1fr);
+}
+.workspace-status-modes {
+  height: 100%;
+  overflow-y: hidden;
+}
+.workspace-status-modes > div {
+  height: calc(2.5rem - 1px);
+}
+.workspace-status-modes::-webkit-scrollbar { height: 4px; }
+.workspace-status-modes::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+/* Keep a usable work area when the requested sidebar widths fill the window. */
+[data-workspace]:has(.workspace-status-bar) { --workspace-status-min-width: 24rem; }
+.workspace-note-panels:has(> main > .workspace-status-bar) > main {
+  min-width: min(100%, var(--workspace-status-min-width));
+}
+.workspace-note-panels:has(> main > .workspace-status-bar) > aside { flex-shrink: 1; }
+.workspace-note-panels:has(> main > .workspace-status-bar) > aside:first-child { min-width: 15rem; }
+.workspace-note-panels:has(> main > .workspace-status-bar) > aside:last-child { min-width: 11.875rem; }
+
+@media (min-width: 80rem) {
+  [data-workspace]:has(.workspace-status-bar) > header > .workspace-ribbon {
+    min-width: var(--workspace-status-min-width);
+  }
+  [data-workspace]:has(.workspace-status-bar) > header > :is(:first-child, .workspace-actions) { flex-shrink: 1; }
+}
+
 @media (max-width: 1279px) {
   .workspace-ribbon {
     order: 3;
