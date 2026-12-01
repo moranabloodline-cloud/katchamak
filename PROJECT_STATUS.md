@@ -3,6 +3,7 @@
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
 > **2026-12-01 — Brisanje naloga.** Danger Zone ispod kartice profila nudi izvoz projekata, potvrdu i jednokratni kod. Posao brisanja čeka potvrdu otkazivanja pretplate, briše Cloud podatke i nalog za prijavu, te čuva lokalne fajlove i finansijske zapise. Samostalno brisanje je uslovljeno konfiguracijom okruženja i proverom na izolovanom nalogu.
+> D1 tabele, Supabase migracija i gateway su spremni. Sites token je rotiran. Otkazivanje pretplate može da koristi poseban Paddle ključ. Aktivacija čeka provider proveru na novom testnom nalogu.
 >
 > **2026-11-30 — Povlačenje Kanban prikaza.** Levi klik i povlačenje prazne površine pomeraju prikaz table. Kursor pokazuje kada je površina spremna za povlačenje.
 >
@@ -939,6 +940,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
 ## 7. Dnevnik izmena (najnovije prvo)
 
 ### 2026-12-01 — Brisanje naloga
+
+Dodat je poseban ključ za Paddle otkazivanje pretplate, uz proveru okruženja. Supabase migracija i gateway su objavljeni. RPC za brisanje ima servisnu dozvolu, a anonimni i prijavljeni klijenti nemaju pristup. Radni ključ u Sites je sačuvan kao tajna. Njegov verifikacioni otisak se podešava u Supabase Edge Function Secrets.
 
 Lokalna provera pokriva pogrešan kod, drugi nalog, gubitak veze sa Paddleom, ponavljanje posla, ukidanje licence, očuvanje finansijskih zapisa i odbijanje stare prijave. PostgreSQL test potvrđuje da nestaju podaci jednog vlasnika, uključujući nedovršene Cloud prenose. U pregledaču su provereni svetla i tamna tema i preuzimanje TAR izvoza. Paddle Sandbox ključ u trenutku provere ima `subscription.read`. Za proveru otkazivanja preko stvarnog provajdera potrebna je i `subscription.write`.
 

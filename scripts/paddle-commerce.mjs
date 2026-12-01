@@ -81,10 +81,13 @@ export async function cancelAccountCloudBilling(env, accountId, checkPermissions
     FROM commerce_orders o LEFT JOIN commerce_subscriptions s ON s.order_id=o.id AND s.environment=o.environment
     WHERE o.account_id=? AND o.offer='cloud' AND o.state='complete'`, accountId).all();
   if (!results.length) return true;
-  const config = credentials(env, new Request(env.PADDLE_COMMERCE_ORIGIN));
-  if (!config || results.some(row => row.environment !== config.mode ||
+  const commerce = credentials(env, new Request(env.PADDLE_COMMERCE_ORIGIN));
+  if (!commerce || results.some(row => row.environment !== commerce.mode ||
       !entity(row.subscription_id, 'sub') || !entity(row.customer_id, 'ctm') ||
       row.subscription_customer !== row.customer_id)) throw new Error('Billing ownership could not be verified.');
+  const key = env.PADDLE_ACCOUNT_DELETION_API_KEY ?? commerce.key;
+  if (!key.startsWith(commerce.mode==='sandbox'?'pdl_sdbx_':'pdl_live_')) throw new Error('Invalid Paddle cancellation environment.');
+  const config = {...commerce,key};
   if (checkPermissions) {
     const profile = await provider(config, '/');
     const scopes = profile?.caller?.permissions ?? [];

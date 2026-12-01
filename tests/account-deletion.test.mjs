@@ -46,6 +46,7 @@ test('verified self-deletion of an isolated account survives provider failures a
   DRAFTOPUS_CLOUD_HISTORY_VERSIONS:'3', DRAFTOPUS_AUTH_MAIL_HOOK_SECRET:webhookSecret,
   RESEND_API_KEY:'test-resend', KATCHAMAK_MAIL_FROM:'Draftopus <fixture@example.test>',
   PADDLE_ENVIRONMENT:'sandbox',PADDLE_COMMERCE_ORIGIN:origin,PADDLE_SANDBOX_API_KEY:'pdl_sdbx_fixture',
+  PADDLE_ACCOUNT_DELETION_API_KEY:'pdl_sdbx_delete_fixture',
   PADDLE_SANDBOX_WEBHOOK_SECRET:'fixture', KATCHAMAK_ADMIN_EMAIL:'admin@example.test'};
   let cookieCleared=false, cancellationFails=true, subscriptionStatus='active', frozen=false, identityDeleted=false, mail=0, providerVerifications=0;
   const session={config,async signOut(){cookieCleared=true;}};
@@ -64,6 +65,7 @@ test('verified self-deletion of an isolated account survives provider failures a
       return Response.json({id:'isolated-mail'});
     }
     if(url.hostname==='sandbox-api.paddle.com'){
+      assert.equal(options.headers.Authorization,'Bearer pdl_sdbx_delete_fixture');
       if(url.pathname==='/')return Response.json({data:{caller:{permissions:['subscription.read','subscription.write']}}});
       assert.equal(url.pathname.split('/')[2],sub);
       if(url.pathname.endsWith('/cancel')){
