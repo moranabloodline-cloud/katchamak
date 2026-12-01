@@ -970,6 +970,11 @@ export function readCloudHistory(id:string){return projectHistory(signedOwner(),
 export function acknowledgeCloudNotice(orderId:string,paidThrough:number){
   return acknowledgeCloudRecoveryNotice(signedOwner(),orderId,paidThrough);
 }
+export async function prepareDeviceProjectExport(id:string) {
+  const owner=signedOwner();
+  await ensureFiles(owner,id);
+  sameOwner(owner);
+}
 export async function exportCloudVersion(id:string,version:number){
   const owner=signedOwner();
   const {novel,files}=await restoreProject(owner,id,version);

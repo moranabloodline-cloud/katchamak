@@ -7,6 +7,7 @@ import {paddleCommerceWebhook, commerceAvailable, readCloudEntitlement} from "./
 import {projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell} from "./project-cloud-runtime.mjs";
 import {manageProjectApiKeys, readProjectWithApiKey} from "./project-api-keys.mjs";
 import {acknowledgeRecovery, cloudNoticeState, maintainCloudRecoveryNotices, notifyCloudCapacity, authorizeCloudMaintenance} from "./cloud-recovery-notices.mjs";
+import {accountDeletionApi, accountDeletionEnabled, maintainAccountDeletions} from "./account-deletion.mjs";
 
 // Web adaptation of desktop 0.2.3: invalidate older remote application packages.
 const uiUri = (build) => "ui://kachamak/github-" + build + ".html";
@@ -39,7 +40,7 @@ function checkoutAfterSignIn(request) {
 }
 
 async function cloudMaintenanceRun(env) {
-  const jobs=await Promise.allSettled([maintainProjectCloud(env),maintainCloudRecoveryNotices(env),
+  const jobs=await Promise.allSettled([maintainProjectCloud(env),maintainCloudRecoveryNotices(env),maintainAccountDeletions(env),
     readCloudCapacity(env).then(stats=>notifyCloudCapacity(env,stats))]);
   if(jobs.some(job=>job.status==='rejected'))throw new Error("Cloud maintenance needs attention.");
 }
@@ -47,7 +48,7 @@ export default {
   async scheduled(_event, env, ctx) {
     ctx.waitUntil(cloudMaintenanceRun(env));
   },
-  async fetch(request, env = {}) {
+  async fetch(request, env = {}, context) {
     const url = new URL(request.url);
     if (url.pathname === "/support") return draftopusSupport(request,env);
     if (url.pathname==="/api/operations/cloud-maintenance") {
@@ -112,7 +113,7 @@ export default {
     if (session && url.pathname.startsWith("/auth/")) {
       const response = await handleDraftopusAuth(request, session, {
         async signedInDestination(next, user) {
-          const account = await independentDraftopusAccount(env.DB, config.providerOrigin, user, legacyEmails);
+          const account = await independentDraftopusAccount(env.DB, config.providerOrigin, user, legacyEmails, accountDeletionEnabled(env));
           if (!account) return "/account";
           if (next === "demo") return "/demo";
           if (next === "membership") {
@@ -134,8 +135,9 @@ export default {
 
     const user = session ? await session.getVerifiedUser() : null;
     const account = config
-      ? user && await independentDraftopusAccount(env.DB, config.providerOrigin, user, legacyEmails)
+      ? user && await independentDraftopusAccount(env.DB, config.providerOrigin, user, legacyEmails, accountDeletionEnabled(env))
       : legacyDraftopusAccount(request, legacyEmails);
+    if (url.pathname === "/api/account/deletion") return withSession(await accountDeletionApi(request, env, session, user, account, context));
     const accountRequest = ["/api/account", "/api/account/billing"].includes(url.pathname) || url.pathname.startsWith("/api/admin/");
     if (url.pathname === "/api/demo-workspace" || url.pathname.startsWith("/api/demo-workspace/files/")) {
       if (!config || !account) return Response.json({error:"Sign in required."},{status:401,headers:privateHeaders});
@@ -179,6 +181,10 @@ export default {
       if (!account) return Response.json({error:"Sign in required."}, {status:401, headers:privateHeaders});
       const {profile, error} = await getProfile(account);
       if (error) return withSession(error);
+      if (profile.accountDeletionAvailable && request.method==="GET" && url.searchParams.get("download")==="account-deletion" &&
+          request.headers.get("X-Draftopus-Account")===account.id) {
+        return withSession(await projectCloudApi(request,env,{accountId:account.id,recoveryAccess:true}));
+      }
       const cloud = await readCloudEntitlement(env.DB, account.id, env, Date.now(), request);
       if(url.pathname==="/api/project-cloud/recovery-notice")return withSession(await acknowledgeRecovery(request,env,account,cloud));
       const notice=url.pathname==="/api/project-cloud"&&request.method==="GET"?await cloudNoticeState(env,account,cloud):{};
@@ -222,7 +228,8 @@ export default {
           const recoveryAccountId = !profile.applicationAccess &&
             (await readCloudEntitlement(env.DB, account.id, env, Date.now(), request)).recoveryAccess ? account.id : undefined;
           return withSession(draftopusAccountPage({ email: profile.email, active: profile.applicationAccess, licensePlan: profile.license.plan,
-            billingAvailable: commerceAvailable(env, "lifetime", request), recoveryAccountId }));
+            billingAvailable: commerceAvailable(env, "lifetime", request), recoveryAccountId,
+            deletionAccountId: profile.accountDeletionAvailable ? account.id : undefined }));
         }
         if (url.pathname !== "/demo" && !profile.applicationAccess) return withSession(toPage("/demo"));
       }

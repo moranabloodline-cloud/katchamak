@@ -69,6 +69,43 @@ async function provider(config,path,method='GET',payload) {
   return (await result.json()).data;
 }
 
+export async function cancelAccountCloudBilling(env, accountId, checkPermissions = false) {
+  const pending = await sql(env.DB, `SELECT id FROM commerce_orders WHERE account_id=?
+    AND state IN ('creating','pending','review') UNION ALL SELECT id FROM paddle_checkouts WHERE account_id=? LIMIT 1`,
+  accountId, accountId).first();
+  if (pending) return false;
+  // The checkout and delete locks are mutually exclusive. Completed Cloud orders
+  // must have a mirrored subscription before account deletion can proceed.
+  const { results } = await sql(env.DB, `SELECT o.environment,o.customer_id,o.product_id,
+    s.subscription_id,s.customer_id AS subscription_customer
+    FROM commerce_orders o LEFT JOIN commerce_subscriptions s ON s.order_id=o.id AND s.environment=o.environment
+    WHERE o.account_id=? AND o.offer='cloud' AND o.state='complete'`, accountId).all();
+  if (!results.length) return true;
+  const config = credentials(env, new Request(env.PADDLE_COMMERCE_ORIGIN));
+  if (!config || results.some(row => row.environment !== config.mode ||
+      !entity(row.subscription_id, 'sub') || !entity(row.customer_id, 'ctm') ||
+      row.subscription_customer !== row.customer_id)) throw new Error('Billing ownership could not be verified.');
+  if (checkPermissions) {
+    const profile = await provider(config, '/');
+    const scopes = profile?.caller?.permissions ?? [];
+    if (!['subscription.read','subscription.write'].every(scope => scopes.includes(scope))) {
+      throw new Error('Paddle cancellation is unavailable.');
+    }
+    return true;
+  }
+  for (const row of results) {
+    const path = '/subscriptions/' + row.subscription_id;
+    const matchesOwner = sub => sub?.id === row.subscription_id && sub.customer_id === row.customer_id &&
+      sub.items?.length === 1 && sub.items[0].price?.product_id === row.product_id;
+    const subscription = await provider(config, path);
+    if (!matchesOwner(subscription)) throw new Error('Billing ownership could not be verified.');
+    if (subscription.status === 'canceled') continue;
+    const canceled = await provider(config, path + '/cancel', 'POST', {effective_from:'immediately'});
+    if (!matchesOwner(canceled) || canceled.status !== 'canceled') throw new Error('Paddle has not confirmed cancellation.');
+  }
+  return true;
+}
+
 // Only called from the authenticated administrator route. The required scopes are
 // checked with a read-only provider request, even while public sales are closed.
 export async function commerceReadiness(env) {

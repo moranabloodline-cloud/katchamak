@@ -33,8 +33,8 @@ async function call(owner:string,path:string,method='GET',body?:unknown){
   }
   return response;
 }
-export async function cloudStatus(owner:string):Promise<CloudStatus>{
-  const data=await (await call(owner,'')).json();
+export async function cloudStatus(owner:string, accountExport=false):Promise<CloudStatus>{
+  const data=await (await call(owner,accountExport?'?download=account-deletion':'')).json();
   if(data.configured===false)throw new Error('Project synchronization is not available on this server yet.');
   if(!Array.isArray(data.projects)||![data.usedBytes,data.remainingBytes,data.quotaBytes].every(n=>Number.isSafeInteger(n)&&n>=0))
     throw new Error('Cloud storage usage could not be verified.');
@@ -100,8 +100,9 @@ export async function packProject(novel:Novel,files:DeviceFile[]){
   const manifestHash=await digest(raw);blobs.set(manifestHash,raw);
   return {blobs,manifestHash};
 }
-export async function restoreProject(owner:string,projectId:string,revision:number){
-  const version=await (await call(owner,projectPath(projectId)+'/revisions/'+revision)).json();
+export async function restoreProject(owner:string,projectId:string,revision:number,accountExport=false){
+  const query=accountExport?'?download=account-deletion':'';
+  const version=await (await call(owner,projectPath(projectId)+'/revisions/'+revision+query)).json();
   if(version.revision!==revision||!dateValid(version.updatedAt)||!Array.isArray(version.blobs))throw new Error('The requested Cloud version is unavailable.');
   const sizes=new Map<string,number>();
   for(const entry of version.blobs){
@@ -112,7 +113,7 @@ export async function restoreProject(owner:string,projectId:string,revision:numb
   async function blob(hash:string) {
     if(!sizes.has(hash))throw new Error('This version references a missing Cloud file.');
     const seen=loaded.get(hash);if(seen)return seen;
-    const bytes=await (await call(owner,'/blobs/'+hash)).blob();
+    const bytes=await (await call(owner,'/blobs/'+hash+query)).blob();
     if(bytes.size!==sizes.get(hash)||await digest(bytes)!==hash)throw new Error('A downloaded Cloud file failed verification.');
     loaded.set(hash,bytes);return bytes;
   }

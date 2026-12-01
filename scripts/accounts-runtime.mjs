@@ -3,6 +3,7 @@ import membershipMigration from '../drizzle/0006_membership_purchases.sql' with 
 import {paddleBilling} from './paddle-billing.mjs';
 import {commerceAvailable, commerceBilling, commerceReadiness, readCloudEntitlement, readCommerceLifetime} from './paddle-commerce.mjs';
 import {cloudCapacityCanSell} from './project-cloud-runtime.mjs';
+import {accountDeletionEnabled} from './account-deletion.mjs';
 const accountJson = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' } });
 export async function accountApi(request, env, measure, principal, readOnlyProfile = false) {
   const url = new URL(request.url);
@@ -16,9 +17,12 @@ export async function accountApi(request, env, measure, principal, readOnlyProfi
   // The D1 migrations provision account_access and its indexes before serving requests.
   const readUser = () => q('SELECT a.*,x.status AS access_status,l.plan AS license_plan,l.expires_at AS license_expires_at,l.updated_at AS license_updated_at FROM accounts a LEFT JOIN account_access x ON x.email=? LEFT JOIN licenses l ON l.email=? WHERE a.id=?', email,email,id).first();
   let user = await readUser();
+  if (user?.status==='deleting'||user?.status==='deleted')
+    return accountJson({error:'This account is unavailable.'},403);
   if (readOnlyProfile && (!user || user.email !== email)) return accountJson({ error: 'Account unavailable' }, 403);
   if (!readOnlyProfile && (!user || user.email !== email || user.last_seen < now - 60000)) {
-    await q('INSERT INTO accounts (id,email,created_at,last_seen) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET email=excluded.email,last_seen=excluded.last_seen', id,email,now,now).run();
+    const seen=await q("INSERT INTO accounts (id,email,created_at,last_seen) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET email=excluded.email,last_seen=excluded.last_seen WHERE accounts.status NOT IN ('deleting','deleted')", id,email,now,now).run();
+    if (seen.meta?.changes===0) return accountJson({error:'This account is unavailable.'},403);
     if (!user) user = await readUser();
   }
   if (!admin && (user.status !== 'active'||user.access_status==='suspended')) return accountJson({ error: 'Your account is suspended. Contact support.' }, 403);
@@ -63,6 +67,7 @@ export async function accountApi(request, env, measure, principal, readOnlyProfi
     const paidLifetime = hasHistoricalPurchase(identityPurchase) || newPurchase?.entitled;
     const effectiveLicense = admin || paidLifetime ? { plan: 'lifetime', active: true } : license ? { ...license, active } : { plan: 'none', active: false };
     const account = { id, email, role: admin ? 'admin' : 'member', displayName: user.display_name, avatar: user.avatar, preferences: JSON.parse(user.preferences), librarySaveEncoding: 'gzip', libraryNotePatch: 1, libraryPersistence:principal?.independent?'local':'legacy', applicationAccess: Boolean(effectiveLicense.active || legacyGrant), license: effectiveLicense, ...(principal?.independent ? { signOutUrl: '/auth/logout' } : {}) };
+    if (principal?.independent && !admin && accountDeletionEnabled(env)) account.accountDeletionAvailable=true;
     if (url.searchParams.get('include') === 'membership') {
       // Existing grants are projected directly into the new model. A pending
       // invite stays attached to its original email until its first sign-in.
@@ -95,7 +100,8 @@ export async function accountApi(request, env, measure, principal, readOnlyProfi
     if (typeof name !== 'string' || name.length > 100 || typeof avatar !== 'string' || avatar.length > 200000 || (avatar && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(avatar))) return accountJson({ error: 'Invalid profile or avatar (maximum 150 KB)' }, 400);
     const prefs = body.preferences ?? JSON.parse(user.preferences);
     if (!prefs || typeof prefs !== 'object' || Array.isArray(prefs) || Object.entries(prefs).some(([key,value]) => !['tips','updates','changelog','lightTheme','smallInterface','largeInterface'].includes(key) || typeof value !== 'boolean')) return accountJson({ error: 'Invalid notification preferences' }, 400);
-    await q('UPDATE accounts SET display_name=?,avatar=?,preferences=? WHERE id=?',name.trim(),avatar,JSON.stringify(prefs),id).run();
+    const saved=await q("UPDATE accounts SET display_name=?,avatar=?,preferences=? WHERE id=? AND status NOT IN ('deleting','deleted')",name.trim(),avatar,JSON.stringify(prefs),id).run();
+    if (saved.meta?.changes===0) return accountJson({error:'This account is unavailable.'},403);
     return accountJson({ ok: true });
   }
   if (route === '/api/admin/licenses' && method === 'GET') {

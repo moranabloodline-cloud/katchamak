@@ -246,4 +246,27 @@ test('Cloud migration, quota, ownership, immutable content, recovery, expiry and
   assert.deepEqual(Buffer.from(await project.files[0].blob.arrayBuffer()),png);
   useKachamak.setState({novels:[project.novel],activeNovelId:project.novel.id});
   assert.equal(useKachamak.getState().novels.find(n=>n.id===useKachamak.getState().activeNovelId).title,'Recovery fixture');
+
+  const deletionMigration=await readFile(new URL('../supabase/migrations/20261201180000_draftopus_account_deletion.sql',import.meta.url),'utf8');
+  await query(deletionMigration);
+  const erased=randomUUID(), retained=randomUUID();
+  const before=await query('insert into draftopus_cloud.owners(account) values ($1),($2) returning account,folder',[erased,retained]);
+  const pathFor=account=>before.rows.find(row=>row.account===account).folder+'/'+randomUUID();
+  const deletedPath=pathFor(erased),latePath=pathFor(erased),retainedPath=pathFor(retained);
+  await query("insert into draftopus_cloud.projects(account,project) values ($1,'book'),($2,'book')",[erased,retained]);
+  await query("insert into storage.objects(bucket_id,name) values ('draftopus-project-cloud',$1),('draftopus-project-cloud',$2)",[deletedPath,retainedPath]);
+  const erase=(freeze,role='service_role')=>query('select public.draftopus_erase_account($1,$2) as paths',[erased,freeze],role).then(r=>r.rows[0].paths);
+  await assert.rejects(erase(true,'authenticated'),/permission denied/i);
+  assert.deepEqual(await erase(true),[deletedPath]);
+  assert.deepEqual(await erase(true),[deletedPath]);
+  await assert.rejects(query("select public.draftopus_cloud_op($1,'prepare','{}')",[erased],'service_role'),/forbidden/i);
+  await query("insert into storage.objects(bucket_id,name) values ('draftopus-project-cloud',$1)",[latePath]);
+  assert.deepEqual((await erase(false)).sort(),[deletedPath,latePath].sort(),'Includes uncommitted uploads and late bytes.');
+  await query("update draftopus_cloud.erased_owners set closed_at=now()-interval '1 hour' where account=$1",[erased]);
+  const sweep=await query('select public.draftopus_erase_account(null,false) as paths',[],'service_role');
+  assert.deepEqual(sweep.rows[0].paths.sort(),[deletedPath,latePath].sort());
+  await query('delete from storage.objects where name=any($1)',[[deletedPath,latePath]]);
+  assert.deepEqual(await erase(false),[]);
+  assert.equal((await query('select account from draftopus_cloud.projects where account=any($1)',[[erased,retained]])).rows[0].account,retained);
+  assert.equal((await query('select name from storage.objects where name=$1',[retainedPath])).rows[0].name,retainedPath);
 });

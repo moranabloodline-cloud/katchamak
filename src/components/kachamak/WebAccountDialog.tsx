@@ -22,7 +22,8 @@ import {ProjectSettings} from './ProjectSettings';
 import {ProjectApiKeys} from './ProjectApiKeys';
 import {SettingsNavigation, type SettingsPage} from './SettingsNavigation';
 import {MembershipSettings} from './MembershipSettings';
-type Account = { id: string; email: string; role: 'admin'|'member'; displayName: string; avatar: string; preferences: Record<string,boolean>; signOutUrl?: '/auth/logout' };
+import {AccountDangerZone} from './AccountDangerZone';
+type Account = { id: string; email: string; role: 'admin'|'member'; displayName: string; avatar: string; preferences: Record<string,boolean>; signOutUrl?: '/auth/logout'; accountDeletionAvailable?:boolean };
 type User = { id: string|null; email: string; display_name: string; role: string; status: string; plan: string|null; expires_at: number|null; source?: string };
 async function api(path: string, method = 'GET', body?: unknown) {
   const {response:r,data} = await requestJson(path, { method, headers: body ? { 'Content-Type':'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
@@ -213,6 +214,7 @@ export function WebAccountDialog({open,onOpenChange,trigger}:{open:boolean;onOpe
                       className="rounded-md bg-[var(--settings-action)] px-2.5 py-1.5 font-semibold text-[var(--settings-action-text)] hover:brightness-110 disabled:opacity-60">Save changes</button>
                   </div>
                 </form>
+                <AccountDangerZone accountId={account.id} email={account.email} available={account.accountDeletionAvailable===true}/>
               </section>}
               {tab==='appearance'&&<>
                 <h2 className={heading}>Appearance</h2>

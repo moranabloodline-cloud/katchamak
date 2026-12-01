@@ -48,6 +48,12 @@ function enrollmentEmail(event, config) {
       !data) return null;
 
   const callback = config.origin + '/auth/callback';
+  if (data.email_action_type === 'magiclink' && data.redirect_to === callback + '?next=account' && /^\d{6,10}$/.test(data.token ?? '')) {
+    return {
+      to:[recipient],subject:'Confirm Draftopus account deletion',
+      text:`Your one-time Draftopus account deletion code is ${data.token}. It expires in five minutes. Enter it only in the account deletion confirmation you opened. If you did not request deletion, ignore this email.`,
+    };
+  }
   if (data.email_action_type === 'recovery' && data.redirect_to === callback && /^\d{6,10}$/.test(data.token ?? '')) {
     return {
       to: [recipient], subject: 'Reset your Draftopus password',
@@ -75,6 +81,13 @@ function enrollmentEmail(event, config) {
       'Draftopus',
     ].join('\n'),
   };
+}
+
+export async function deletionCodeDigest(env, challenge, token) {
+  const key = await crypto.subtle.importKey('raw',new TextEncoder().encode(env.DRAFTOPUS_ACCOUNT_DELETE_KEY),
+    {name:'HMAC',hash:'SHA-256'},false,['sign']);
+  return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(challenge+'\n'+token))),
+    byte=>byte.toString(16).padStart(2,'0')).join('');
 }
 
 export async function sendDraftopusAuthEmail(request, env, config) {
@@ -124,6 +137,19 @@ export async function sendDraftopusAuthEmail(request, env, config) {
   const email = enrollmentEmail(event, config);
   if (!email) return hookResponse(400, 'Unsupported email request.');
   try {
+    if (event.email_data.email_action_type === 'magiclink') {
+      if (env.DRAFTOPUS_ACCOUNT_DELETION_ENABLED!=='1' || !/^dad_[a-f0-9]{64}$/.test(env.DRAFTOPUS_ACCOUNT_DELETE_KEY || ''))
+        return hookResponse(400,'Unsupported email request.');
+      const challenge=await env.DB.prepare(`SELECT c.account_id,c.challenge FROM account_deletion_challenges c
+        JOIN draftopus_identity_accounts i ON i.account_id=c.account_id JOIN accounts a ON a.id=c.account_id
+        WHERE i.issuer=? AND i.subject=? AND a.email=? AND a.status='active' AND c.expires>?`)
+        .bind(config.providerOrigin,event.user.id,event.user.email.toLowerCase(),Date.now()).first();
+      if (!challenge) return hookResponse(400,'No active verification request.');
+      const digest=await deletionCodeDigest(env,challenge.challenge,event.email_data.token);
+      const update=await env.DB.prepare(`UPDATE account_deletion_challenges SET code_digest=? WHERE account_id=? AND challenge=?
+        AND (code_digest IS NULL OR code_digest=?)`).bind(digest,challenge.account_id,challenge.challenge,digest).run();
+      if(!update.meta.changes) throw new Error('Verification request changed.');
+    }
     const response = await fetch(providerEndpoint, {
       method: 'POST',
       headers: {

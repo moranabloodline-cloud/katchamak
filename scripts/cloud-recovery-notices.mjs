@@ -55,7 +55,7 @@ async function discover(env,now) {
   if(!lease)return;
   const {results}=await query(db,`SELECT o.id,o.account_id,a.email FROM commerce_cloud_acceptance p
     JOIN commerce_orders o ON o.id=p.order_id JOIN accounts a ON a.id=o.account_id
-    WHERE o.environment=? AND o.offer='cloud' AND p.policy_version=? AND o.id>?
+    WHERE o.environment=? AND o.offer='cloud' AND p.policy_version=? AND o.id>? AND a.status NOT IN ('deleting','deleted')
     AND (SELECT MAX(r.period_end) FROM commerce_receipts r WHERE r.environment=o.environment AND r.order_id=o.id)<=?
     ORDER BY o.id LIMIT 12`,mode,policy,lease.last_order,now).all();
   for(const row of results){
@@ -114,7 +114,7 @@ export async function maintainCloudRecoveryNotices(env,now=Date.now()){
   if(!env.RESEND_API_KEY||!env.KATCHAMAK_MAIL_FROM)return;
   const db=env.DB;
   const {results}=await query(db,`SELECT n.*,a.email AS current_email FROM cloud_recovery_notices n JOIN accounts a ON a.id=n.account_id
-    WHERE n.environment=? AND n.confirmed_at IS NULL AND n.next_attempt<=? ORDER BY n.next_attempt LIMIT 4`,
+    WHERE n.environment=? AND n.confirmed_at IS NULL AND n.next_attempt<=? AND a.status NOT IN ('deleting','deleted') ORDER BY n.next_attempt LIMIT 4`,
     env.PADDLE_ENVIRONMENT,now).all();
   for(const row of results){
     const claim=await query(db,`UPDATE cloud_recovery_notices SET next_attempt=? WHERE notice_id=? AND confirmed_at IS NULL AND next_attempt<=?`,

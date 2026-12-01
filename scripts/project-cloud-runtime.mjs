@@ -48,6 +48,36 @@ function configuration(env) {
   return { url: url.origin + (gatewayKey?'/functions/v1/draftopus-cloud':''), headers, keepVersions, requestLimit };
 }
 export function projectCloudConfigured(env) { return Boolean(configuration(env)); }
+export function deletionConfigured(env) {
+  return Boolean(configuration(env) && env.DRAFTOPUS_CLOUD_GATEWAY_KEY &&
+    /^dad_[a-f0-9]{64}$/.test(env.DRAFTOPUS_ACCOUNT_DELETE_KEY || ''));
+}
+
+export async function eraseAccountIdentity(env, issuer, subject) {
+  const config = configuration(env);
+  if (!deletionConfigured(env) || config.url !== issuer+'/functions/v1/draftopus-cloud' ||
+      (subject && !uuid.test(subject))) fail('unavailable');
+  const result = await fetch(config.url + (subject ? '/auth/v1/admin/users/'+subject : '/account-deletion'), {
+    method:subject?'DELETE':'HEAD',headers:{...config.headers,'X-Draftopus-Account-Delete-Key':env.DRAFTOPUS_ACCOUNT_DELETE_KEY},
+    redirect:'manual',signal:AbortSignal.timeout(30_000),
+  });
+  if (result.status!==204) fail('unavailable');
+}
+
+export async function eraseAccountCloud(env, accountId, freeze) {
+  const config = configuration(env);
+  if (!deletionConfigured(env) || (accountId===null ? freeze : !uuid.test(accountId))) fail('unavailable');
+  const paths = await rpc(config,'draftopus_erase_account',{owner_id:accountId,freeze_account:freeze});
+  if (freeze) return false;
+  if (!Array.isArray(paths) || !paths.every(path=>objectPath.test(path))) fail('unavailable');
+  if (!paths.length) return true;
+  const response = await fetch(config.url+'/storage/v1/object/'+bucket, {
+    method:'DELETE',headers:{...config.headers,'Content-Type':'application/json'},body:JSON.stringify({prefixes:paths}),
+    redirect:'manual',signal:AbortSignal.timeout(30_000),
+  });
+  if (!response.ok) fail('unavailable');
+  return false;
+}
 export async function readCloudCapacity(env) {
   const config=configuration(env);
   if (!config) return {configured:false};
@@ -232,11 +262,11 @@ export async function projectCloudApi(request, env, access) {
       }
     }
     if (group==='uploads' && parts.length===3 && request.method==='PUT' && uuid.test(id) && sha256.test(action)) {
-      const slot = await call('upload',{writeId:id,hash:action});
-      const bytes = await readBytes(request,Math.min(chunkLimit,slot.size));
-      if (bytes.length!==slot.size) fail('invalid');
+      const bytes = await readBytes(request,chunkLimit);
       const digest = await hexDigest(bytes);
       if (digest!==action) fail('invalid');
+      const slot = await call('upload',{writeId:id,hash:action});
+      if (bytes.length!==slot.size) fail('invalid');
       const stored = await fetch(storageUrl(config,slot.objectPath),{method:'POST',headers:{
         ...config.headers,'Content-Type':'application/octet-stream','x-upsert':'false',
       },body:bytes,redirect:'manual',signal:AbortSignal.timeout(45_000)});

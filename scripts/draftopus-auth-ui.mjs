@@ -248,7 +248,7 @@ export function draftopusAuthPage({ mode, next, googleEnabled, providerOrigin, e
     </footer>`, status, googleEnabled ? providerOrigin : undefined);
 }
 
-export function draftopusAccountPage({ email, active, licensePlan, billingAvailable, existingAccount, recoveryAccountId }) {
+export function draftopusAccountPage({ email, active, licensePlan, billingAvailable, existingAccount, recoveryAccountId, deletionAccountId }) {
   if (!email) return new Response(null, {
     status: 303, headers: { Location: '/auth/sign-in?next=account', 'Cache-Control': 'private, no-store' },
   });
@@ -271,5 +271,18 @@ export function draftopusAccountPage({ email, active, licensePlan, billingAvaila
       <p class="recovery-status" data-recovery-status role="status">Loading Cloud projects…</p>
       <ul data-recovery-projects></ul>
     </div><script src="/account-cloud-recovery.js" defer></script>` : ''}
-    <footer>${active ? '<p><a href="/?settings=membership">Manage license and Cloud billing</a></p>' : ''}<p><a href="/auth/forgot-password">Reset password</a></p><p><a href="/auth/logout">Sign out</a></p></footer>`, 200, undefined, recovery);
+    ${deletionAccountId ? `<details class="recovery"><summary>Delete account</summary>
+      <section data-account-deletion="${escapeHtml(deletionAccountId)}">
+        <h2>Danger Zone</h2><p>Permanent actions that cannot be undone.</p>
+        <ul data-consequences></ul>
+        <details><summary>Export projects before deleting</summary><h3>On this device</h3><ul data-export-device>Loading…</ul>
+          <h3>Cloud copies</h3><ul data-export-cloud>Loading…</ul></details>
+        <form method="post"><label>Type <strong>DELETE</strong> to confirm.<input name="confirmation" autocomplete="off" required></label>
+          <div data-code hidden><label>One-time code sent to ${escapeHtml(email)}<input name="code" autocomplete="one-time-code" inputmode="numeric" maxlength="10"></label>
+            <button type="button" class="action" data-resend>Send a new code</button></div>
+          <div class="actions"><button type="submit" class="action" disabled>Send verification code</button></div>
+        </form><p role="status" class="recovery-status"></p>
+      </section>
+    </details><script src="/account-deletion-page.js" defer></script>` : ''}
+    <footer>${active ? '<p><a href="/?settings=membership">Manage license and Cloud billing</a></p>' : ''}<p><a href="/auth/forgot-password">Reset password</a></p><p><a href="/auth/logout">Sign out</a></p></footer>`, 200, undefined, recovery||Boolean(deletionAccountId));
 }

@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-01 — Brisanje naloga.** Danger Zone ispod kartice profila nudi izvoz projekata, potvrdu i jednokratni kod. Posao brisanja čeka potvrdu otkazivanja pretplate, briše Cloud podatke i nalog za prijavu, te čuva lokalne fajlove i finansijske zapise. Samostalno brisanje je uslovljeno konfiguracijom okruženja i proverom na izolovanom nalogu.
+>
 > **2026-11-30 — Povlačenje Kanban prikaza.** Levi klik i povlačenje prazne površine pomeraju prikaz table. Kursor pokazuje kada je površina spremna za povlačenje.
 >
 > **2026-11-30 — Kanban je deo Planninga.** Planning nudi foldere, beleške i Kanban table u istom stablu. Izbor table otvara postojeći Kanban prikaz, sa komandom za podtable i istorijom izmena. Izbor beleške vraća editor i njegova podešavanja.
@@ -935,6 +937,10 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-01 — Brisanje naloga
+
+Lokalna provera pokriva pogrešan kod, drugi nalog, gubitak veze sa Paddleom, ponavljanje posla, ukidanje licence, očuvanje finansijskih zapisa i odbijanje stare prijave. PostgreSQL test potvrđuje da nestaju podaci jednog vlasnika, uključujući nedovršene Cloud prenose. U pregledaču su provereni svetla i tamna tema i preuzimanje TAR izvoza. Paddle Sandbox ključ u trenutku provere ima `subscription.read`. Za proveru otkazivanja preko stvarnog provajdera potrebna je i `subscription.write`.
 
 ### 2026-11-30 — Povlačenje Kanban prikaza
 

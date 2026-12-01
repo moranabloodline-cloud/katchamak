@@ -121,7 +121,7 @@ function sameOriginPath(value, origin) {
   return parsed.origin === origin && !parsed.pathname.startsWith('//') ? parsed.pathname + parsed.search + parsed.hash : '/';
 }
 
-async function readForm(request) {
+export async function readForm(request) {
   const type = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
   if (type !== 'application/x-www-form-urlencoded' || !request.body) return null;
   const decoder = new TextDecoder();

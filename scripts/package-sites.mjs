@@ -21,8 +21,8 @@ export async function packageSite(manifest) {
   const version = sourceVersion();
   await writeFile("out/app-version.json", JSON.stringify(version));
   await bundle({
-    entryPoints: ["src/lib/kachamak/account-cloud-recovery.ts"],
-    outfile: "out/account-cloud-recovery.js",
+    entryPoints: ["src/lib/kachamak/account-cloud-recovery.ts","src/lib/kachamak/account-deletion-page.ts"],
+    outdir: "out",
     bundle: true, minify: true, platform: "browser", target: "es2022",
   });
   const assets = {};
@@ -40,7 +40,7 @@ export async function packageSite(manifest) {
     ? "Object.assign(ASSETS," + JSON.stringify(fallbackAssets) + ");\n"
     : "";
   const runtime = (await readFile("scripts/sites-runtime.mjs", "utf8"))
-    .replace(/^import .*from "\.\/(?:draftopus-auth-session|draftopus-auth-email|draftopus-auth-ui|draftopus-identities|read-only-demo|paddle-commerce|project-cloud-runtime|cloud-recovery-notices|project-api-keys)\.mjs";\r?\n/gm, "");
+    .replace(/^import .*from "\.\/(?:draftopus-auth-session|draftopus-auth-email|draftopus-auth-ui|draftopus-identities|read-only-demo|paddle-commerce|project-cloud-runtime|cloud-recovery-notices|project-api-keys|account-deletion)\.mjs";\r?\n/gm, "");
   const requestTrace = await readFile("scripts/request-trace.mjs", "utf8");
   const accounts = await readFile("scripts/accounts-runtime.mjs", "utf8");
   const membershipSchema = await readFile("drizzle/0006_membership_purchases.sql", "utf8");
@@ -69,12 +69,13 @@ export {paddleCommerceWebhook, commerceAvailable, commerceBilling, commerceReadi
 export {projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell} from "./scripts/project-cloud-runtime.mjs";
 export {manageProjectApiKeys, readProjectWithApiKey} from "./scripts/project-api-keys.mjs";
 export {acknowledgeRecovery, cloudNoticeState, maintainCloudRecoveryNotices, notifyCloudCapacity, authorizeCloudMaintenance} from "./scripts/cloud-recovery-notices.mjs";
-export {demoWorkspaceData, readOnlyDemo} from "./scripts/read-only-demo.mjs";`,
+export {demoWorkspaceData, readOnlyDemo} from "./scripts/read-only-demo.mjs";
+export {accountDeletionApi, accountDeletionEnabled, maintainAccountDeletions} from "./scripts/account-deletion.mjs";`,
       resolveDir: process.cwd(),
     },
     bundle: true, write: false, format: "iife", globalName: "draftopusAccounts", platform: "browser", target: "es2022", loader:{".sql":"text"},
   });
-  const independentAccounts = accountsBundle.outputFiles[0].text + "\nconst {draftopusAuthConfig, openDraftopusAuth, handleDraftopusAuth, sendDraftopusAuthEmail, draftopusAccountPage, draftopusPublicHome, draftopusSupport, legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccount, demoWorkspaceData, readOnlyDemo, paddleCommerceWebhook, commerceAvailable, commerceBilling, commerceReadiness, readCloudEntitlement, readCommerceLifetime, projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell, manageProjectApiKeys, readProjectWithApiKey, acknowledgeRecovery, cloudNoticeState, maintainCloudRecoveryNotices, notifyCloudCapacity, authorizeCloudMaintenance} = draftopusAccounts;\n";
+  const independentAccounts = accountsBundle.outputFiles[0].text + "\nconst {draftopusAuthConfig, openDraftopusAuth, handleDraftopusAuth, sendDraftopusAuthEmail, draftopusAccountPage, draftopusPublicHome, draftopusSupport, legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccount, demoWorkspaceData, readOnlyDemo, paddleCommerceWebhook, commerceAvailable, commerceBilling, commerceReadiness, readCloudEntitlement, readCommerceLifetime, projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell, manageProjectApiKeys, readProjectWithApiKey, acknowledgeRecovery, cloudNoticeState, maintainCloudRecoveryNotices, notifyCloudCapacity, authorizeCloudMaintenance, accountDeletionApi, accountDeletionEnabled, maintainAccountDeletions} = draftopusAccounts;\n";
   const oidc = await readFile("scripts/github-oidc.mjs", "utf8");
   const store = await readFile("scripts/release-store.mjs", "utf8");
   const automation = JSON.parse(await readFile(".openai/automation.json", "utf8"));
@@ -85,7 +86,7 @@ export {demoWorkspaceData, readOnlyDemo} from "./scripts/read-only-demo.mjs";`,
   await mkdir("dist/.openai", { recursive: true });
   // Keep the previous build's extra immutable files out of the active build
   // fingerprint and GitHub manifest. They are available to open tabs only.
-  await writeFile("dist/server/index.js", "const ASSETS=" + JSON.stringify(assets) + ";\nconst APP_BUILD=" + JSON.stringify(build) + ";\nconst SOURCE_VERSION=" + JSON.stringify(version) + ";\nconst DEPLOY_CONFIG=" + JSON.stringify(deployConfig) + ";\n" + fallback + independentAccounts + modules.replace(/^import .*(?:paddle-billing|paddle-commerce|project-cloud-runtime)[^\r\n]*(?:\r?\n|$)/gm, "") + "\n" + billingModule + "\n" + runtime);
+  await writeFile("dist/server/index.js", "const ASSETS=" + JSON.stringify(assets) + ";\nconst APP_BUILD=" + JSON.stringify(build) + ";\nconst SOURCE_VERSION=" + JSON.stringify(version) + ";\nconst DEPLOY_CONFIG=" + JSON.stringify(deployConfig) + ";\n" + fallback + independentAccounts + modules.replace(/^import .*(?:paddle-billing|paddle-commerce|project-cloud-runtime|account-deletion)[^\r\n]*(?:\r?\n|$)/gm, "") + "\n" + billingModule + "\n" + runtime);
   const syntax = spawnSync(process.execPath, ["--check", "dist/server/index.js"], { stdio: "inherit" });
   if (syntax.status !== 0) throw new Error("Sites Worker syntax validation failed.");
   await cp(".openai/hosting.json", "dist/.openai/hosting.json");
