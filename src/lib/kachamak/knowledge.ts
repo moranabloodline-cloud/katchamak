@@ -6,7 +6,7 @@ export function searchNoteTitles(index:IndexedNote[],query:string):IndexedNote[]
   const name=query.trim().normalize('NFC').toLocaleLowerCase();
   return name?index.filter(entry=>entry.node.title.normalize('NFC').toLocaleLowerCase().startsWith(name)):index;
 }
-type NoteLocation = Omit<IndexedNote, 'text'>;
+export type NoteLocation = Omit<IndexedNote, 'text'>;
 function* noteLocations(novel: Novel): Generator<NoteLocation> {
   for (const section of SECTION_KEYS) {
     const visit = function* (nodes: NoteNode[], path: string): Generator<NoteLocation> {
@@ -18,9 +18,26 @@ function* noteLocations(novel: Novel): Generator<NoteLocation> {
     yield* visit(novel.sections[section] ?? [], TABS.find(tab=>tab.key===section)?.label??section);
   }
 }
+export function findNoteLocation(novel: Novel, id: string): NoteLocation | undefined {
+  for (const location of noteLocations(novel)) {
+    if (location.node.id === id) return location;
+  }
+}
+const searchText = new WeakMap<NoteNode, Pick<NoteNode, 'content' | 'synopsis' | 'notes'> & { text: string }>();
+
 function indexedNote(location: NoteLocation): IndexedNote {
-  const {content,synopsis,notes}=location.node;
-  return {...location,text:stripHtml([content,synopsis,notes].join(' '))};
+  const { node } = location;
+  const { content, synopsis, notes } = node;
+  return {
+    ...location,
+    get text() {
+      const cached = searchText.get(node);
+      if (cached && cached.content === content && cached.synopsis === synopsis && cached.notes === notes) return cached.text;
+      const text = stripHtml([content, synopsis, notes].join(' '));
+      searchText.set(node, { content, synopsis, notes, text });
+      return text;
+    },
+  };
 }
 export function indexNotes(novel: Novel): IndexedNote[] {
   return Array.from(noteLocations(novel),indexedNote);
@@ -104,8 +121,10 @@ export function searchNotes(index: IndexedNote[], query: string, excludeId?: str
   const terms=q.split(/\s+/);
   return index.filter(n=>n.node.id!==excludeId).map(entry=> {
     const title=entry.node.title.toLocaleLowerCase(), aliases=(entry.node.aliases??[]).join(' ').toLocaleLowerCase();
+    const titleScore=title===q?100:title.startsWith(q)?80:title.includes(q)?60:aliases.includes(q)?50:0;
+    if (titleScore) return {entry, score: titleScore};
     const hay=[title,aliases,entry.path.toLocaleLowerCase(),entry.text.toLocaleLowerCase()].join(' ');
-    const score=title===q?100:title.startsWith(q)?80:title.includes(q)?60:aliases.includes(q)?50:terms.every(t=>hay.includes(t))?10:0;
+    const score=terms.every(t=>hay.includes(t))?10:0;
     return {entry,score};
   }).filter(n=>n.score>0).sort((a,b)=>b.score-a.score||a.entry.node.title.localeCompare(b.entry.node.title)).map(n=>n.entry);
 }

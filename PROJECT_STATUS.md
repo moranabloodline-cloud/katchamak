@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-01 — Performanse pretrage i linkova.** Pregled i umetanje linka do poznate beleške koriste samo lokaciju te beleške. Pretraga izvlači običan tekst po potrebi i ponovo ga koristi za neizmenjene beleške. Na probnom projektu sa 400 beležaka 12 pretraga je trajalo oko 73 ms, ranije 239 ms.
+
 > **2026-12-01 — Statusna traka radnog prostora.** Traka prikazuje zoom panela sleva nadesno, uključujući oba editora u Split režimu. Target i brojač reči čine jednu grupu koja prati sredinu radnog prostora. Kada nema dovoljno mesta, raspored se zbija i komande prikaza mogu da se skroluju vodoravno.
 >
 > **2026-12-01 — Administration.** Overview, Members, Cloud, Demo i Activity imaju zasebne prikaze u Settings panelu. Statistika obuhvata celu evidenciju. Oznaka testnog naloga se čuva na serveru, a detalji Cloud zauzeća učitavaju se pri izboru člana. Administratorsko uklanjanje traži potvrdu vlasnika vezanu za ciljni nalog i preskače naloge sa komercijalnim evidencijama ili nerešenom naplatom.
@@ -952,6 +954,16 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-01 — Prvi prolaz kroz performanse
+
+1. Pregled linka i povezivanje novog Codex unosa više ne prave puni tekstualni indeks. Putanja i identitet odredišta dolaze iz istog obilaska stabla kao i u glavnoj pretrazi.
+2. Tekst za pretragu se izračunava po potrebi. Keš se osvežava kad se promene sadržaj, Synopsis ili Notes. Redosled rezultata i pretraga preko više polja su provereni.
+3. Za merenje ostaje rad levog stabla tokom kucanja, sa velikim brojem proširenih grana.
+4. Obradu HTML-a editora i serijalizaciju biblioteke za Local Recovery treba profilisati odvojeno. Postojeći test zahteva meri dva upita za proveru naloga i tri za nepromenjenu reviziju biblioteke, po jedan više od očekivanja. Provera revizije i dalje čita 47 bajtova bez pristupa snimku u R2.
+5. U početnom učitavanju treba izmeriti udeo Publish, Maps i Kanban modula pre razdvajanja aplikacionih paketa.
+
+Regresije za pretragu, povezivanje, uređivanje teksta i navigaciju prolaze, kao i TypeScript i lokalni build. U Chrome-u je potvrđena pretraga po tekstu i otvaranje rezultata iz druge sekcije na izdvojenom projektu.
 
 ### 2026-12-01 — Zoom i centriranje statusne trake
 

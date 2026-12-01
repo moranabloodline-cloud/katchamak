@@ -1,13 +1,13 @@
 'use client';
 import {useKachamak} from '@/lib/kachamak/store';
-import {indexNotes} from '@/lib/kachamak/knowledge';
+import {findNoteLocation} from '@/lib/kachamak/knowledge';
 import {openProjectNote} from '@/lib/kachamak/note-navigation';
 import {stripHtml} from '@/lib/kachamak/utils';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 
 export function NotePreview({noteId,onClose}:{noteId:string|null;onClose:()=>void}) {
   const novel=useKachamak(s=>s.novels.find(n=>n.id===s.activeNovelId));
-  const entry=novel&&noteId?indexNotes(novel).find(n=>n.node.id===noteId):null;
+  const entry=novel&&noteId?findNoteLocation(novel,noteId):null;
   return <Dialog open={!!noteId} onOpenChange={open=>{if(!open)onClose();}}><DialogContent className="max-h-[80vh] overflow-auto border-white/15 bg-background text-foreground"><DialogHeader><DialogTitle className="min-w-0 px-4 text-center [overflow-wrap:anywhere]" style={{color:entry?.node.color || undefined}}>{entry?.node.title||'Unavailable note'}</DialogTitle><DialogDescription className="sr-only">Preview a linked note while keeping your current text open.</DialogDescription></DialogHeader>{entry?<>
     <p className="text-xs text-muted-foreground">{entry.path}</p>
     {!!entry.node.aliases?.length&&<p className="text-xs text-muted-foreground">Also known as: {entry.node.aliases.join(' · ')}</p>}

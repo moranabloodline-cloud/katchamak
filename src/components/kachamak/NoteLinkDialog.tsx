@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {useKachamak} from '@/lib/kachamak/store';
-import {indexNotes,searchNotes,type IndexedNote} from '@/lib/kachamak/knowledge';
+import {findNoteLocation,indexNotes,searchNotes,type NoteLocation} from '@/lib/kachamak/knowledge';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {createLinkedCodexNote} from '@/lib/kachamak/create-linked-note';
 import {toast} from 'sonner';
@@ -87,7 +87,7 @@ export function NoteLinkDialog() {
     return null;
   };
 
-  const insert = (active: LinkSource, href: string, target?: IndexedNote) => {
+  const insert = (active: LinkSource, href: string, target?: NoteLocation) => {
     const { editor, range } = active;
     restoreSelection(active);
     const link = document.createElement('a');
@@ -128,7 +128,7 @@ export function NoteLinkDialog() {
     apply?.();
   }, [open]);
 
-  const choose = (href: string, target?: IndexedNote) => {
+  const choose = (href: string, target?: NoteLocation) => {
     if (!target && !isWebsiteLink(href)) {
       toast.error('Use an https://, http:// or mailto: link.');
       return;
@@ -150,7 +150,7 @@ export function NoteLinkDialog() {
         return;
       }
       const current = useKachamak.getState().novels.find(n => n.id === active.projectId);
-      const entry = current ? indexNotes(current).find(n => n.node.id === id) : null;
+      const entry = current ? findNoteLocation(current,id) : null;
       if (entry && insert(active, '#note/' + id, entry)) toast.success('Codex note created and linked. Continue writing or click its link to open it.');
       else toast.info('The new note is in Codex and linked in Details. Insert its text link again when ready.');
     };
