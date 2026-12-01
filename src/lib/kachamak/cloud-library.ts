@@ -13,7 +13,7 @@ import { legacyKanbanSelection, migratePlanningKanban } from './planning-kanban'
 import { revealWorkspaceTab } from './workspace-tabs';
 import { useLibraryPreferences } from './library-preferences';
 import { newNovel } from './seed';
-import type { Novel, ViewMode, TabKey, WorkspaceTabKey } from './types';
+import type { NoteNode, Novel, ViewMode, TabKey, WorkspaceTabKey } from './types';
 import { isWebSession, registerFolderStorage } from './session-storage';
 import { useAppearancePreferences } from './appearance-preferences';
 import { useAccountPreferences } from './account-preferences';
@@ -23,6 +23,7 @@ import { draftStorage, lockLocalRecovery, recoveryStorageError, useLocalRecovery
 import {runWorkspaceAction,setHistoryOwner,historyStoreChanged,flushBookHistories,discardBookHistory} from './workspace-history';
 import { cloneWorkspaceTab } from './clone-workspace-tab';
 import { cloneLayout, withExistingTexts } from './clone-text-recovery';
+import { mergeLibraryVersions, sameLibraryValue } from './library-reconciliation';
 import {deviceLibrary, deviceRevision, initializeDevice, saveDevice, deviceFiles, storeDeviceFiles, syncJobs, updateJob, enableSync, disableSync, acceptRemote, LocalConflict, type DeviceFile} from './device-library';
 import {cloudStatus, projectHistory, restoreProject, drainSync, resumeCloudSync, deleteCloudCopy, acknowledgeCloudRecoveryNotice} from './project-sync';
 
@@ -30,7 +31,7 @@ type Navigation = Pick<ReturnType<typeof useKachamak.getState>, 'activeNovelId' 
 type LibraryLocation = { selectedCollection: string | null; expanded: string[] };
 type LibraryContent = { novels: Novel[]; collections: Collection[]; editorAppearance?: EditorAppearance };
 type Snapshot = LibraryContent & { view?: ViewMode; navigation?: Navigation; location?: LibraryLocation };
-export const useWebLibrary = create<{ email: string; onDevice:boolean; ready: boolean; busy: boolean; pending: boolean; retrying: boolean; error: string | null; conflict: boolean }>(() => ({ email: '', onDevice:false, ready: false, busy: false, pending: false, retrying: false, error: null, conflict: false }));
+export const useWebLibrary = create<{ email: string; onDevice:boolean; ready: boolean; busy: boolean; pending: boolean; retrying: boolean; error: string | null; conflict: boolean; needsReview: boolean }>(() => ({ email: '', onDevice:false, ready: false, busy: false, pending: false, retrying: false, error: null, conflict: false, needsReview: false }));
 let revision = 0, saved = '', applying = false, subscribed = false;
 let initializing: Promise<void> | null = null, running: Promise<void> | null = null, refreshing: Promise<void> | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -39,6 +40,7 @@ let retryDelay = 1000;
 type WriteReceipt = { payload: string } | { writeId: string };
 type PendingWrite = WriteReceipt & { value: string; draft: LocalDraft | null };
 let unconfirmedWrite: PendingWrite | null = null;
+let reviewingConflict = false;
 let accountId='';
 let deviceMode=false,hasSyncJobs=false,lastSessionCheck=0;
 let cloudRetryAt=0,cloudRetryDelay=1500;
@@ -153,7 +155,7 @@ function lockAccount() {
   unconfirmedWrite = null;
   if (timer) { clearTimeout(timer); timer = null; }
   lockLocalRecovery();
-  useWebLibrary.setState({ ready: false, busy: false, retrying: false, email: '', error: 'Sign in again to access your library and local recovery drafts.' });
+  useWebLibrary.setState({ ready: false, busy: false, retrying: false, needsReview: false, email: '', error: 'Sign in again to access your library and local recovery drafts.' });
 }
 type ConfirmedLibrary = { revision: number; snapshot: Snapshot };
 async function checkClone(draft: LocalDraft, source: Snapshot, remote: ConfirmedLibrary) {
@@ -215,6 +217,10 @@ async function removeAcknowledgedDraft(draft: LocalDraft | null, value: string) 
   catch (error) { if (useLocalRecovery.getState().owner === draft.owner) recoveryStorageError(error); }
 }
 class LibraryConflictError extends Error {}
+function requireSaveReview(message: string): never {
+  useWebLibrary.setState({conflict: true, needsReview: true, retrying: false});
+  throw new LibraryConflictError(message);
+}
 class TemporaryCloudError extends Error {}
 class UnsupportedLibraryEncodingError extends Error {}
 class UnsupportedNotePatchError extends Error {}
@@ -328,18 +334,28 @@ async function openLibraryWithDemo(): Promise<LibraryResponse> {
   }
 }
 
-function apply(data: LibraryResponse,keepAppearance=false) {
+function prepareStoredLibrary(data: LibraryResponse) {
   if (!Number.isSafeInteger(data.revision) || data.revision < 0 || !Array.isArray(data.snapshot?.novels) || !data.snapshot.novels.every(isUsableBackup) || !Array.isArray(data.snapshot.collections)) throw new Error('The saved library could not be read.');
+  if (data.snapshot.editorAppearance!==undefined && !validEditorAppearance(data.snapshot.editorAppearance)) throw new Error('The saved page format could not be read.');
   const serverBaseline = serializeLibrary(data.snapshot);
   data.snapshot.novels.forEach(normalizeNovelSections);
+  const { font, size, spacing, page, spellCheck } = data.snapshot.editorAppearance ?? DEFAULT_EDITOR_APPEARANCE;
+  const value: LibraryContent = {
+    novels: data.snapshot.novels, collections: data.snapshot.collections,
+    editorAppearance: { font, size, spacing, page: {...page}, spellCheck: spellCheck ?? true },
+  };
+  return { value, serverBaseline };
+}
+
+function apply(data: LibraryResponse, resolved?: {stored: ReturnType<typeof prepareStoredLibrary>; value: LibraryContent}) {
+  const stored = resolved?.stored ?? prepareStoredLibrary(data);
   const active = useKachamak.getState().activeNovelId;
   const route = !useWebLibrary.getState().ready ? readWorkspaceRoute() : null;
   const legacyKanban = (route?.navigation ?? data.snapshot.navigation)?.activeTab === 'kanban';
   const preferredView = legacyKanban ? 'write' : route?.view ?? data.snapshot.view;
   const restoredView = !useWebLibrary.getState().ready && ['write','split','corkboard','list','continuous','timeline','family','homepage'].includes(preferredView ?? '') ? { view: preferredView! } : {};
-  if(data.snapshot.editorAppearance!==undefined&&!validEditorAppearance(data.snapshot.editorAppearance))throw new Error('The saved page format could not be read.');
-  const appearance=data.snapshot.editorAppearance??DEFAULT_EDITOR_APPEARANCE;
-  const restoredAppearance=keepAppearance?{}:{editorFont:appearance.font,editorSize:appearance.size,editorSpacing:appearance.spacing,pageFormat:{...appearance.page},editorSpellCheck:appearance.spellCheck??true};
+  const appearance=resolved?.value.editorAppearance??stored.value.editorAppearance??DEFAULT_EDITOR_APPEARANCE;
+  const restoredAppearance={editorFont:appearance.font,editorSize:appearance.size,editorSpacing:appearance.spacing,pageFormat:{...appearance.page},editorSpellCheck:appearance.spellCheck??true};
   const navigation: Partial<Navigation> = {};
   if (!useWebLibrary.getState().ready && (route || data.snapshot.navigation)) {
     const saved = route?.navigation ?? data.snapshot.navigation!;
@@ -368,24 +384,26 @@ function apply(data: LibraryResponse,keepAppearance=false) {
     const exists = (id: string) => data.snapshot.collections.some(c => c.id === id);
     useLibraryPreferences.setState({selectedCollection: location.selectedCollection && exists(location.selectedCollection) ? location.selectedCollection : null, expanded: Array.isArray(location.expanded) ? location.expanded.filter(exists) : []});
   }
+  const next = resolved?.value ?? data.snapshot;
   applying = true;
-  try { useKachamak.setState({ ...restoredView,...restoredAppearance, novels: data.snapshot.novels, activeNovelId: data.snapshot.novels.some(n => n.id === active) ? active : null, ...navigation }); useCollections.setState({ collections: data.snapshot.collections }); }
+  try { useKachamak.setState({ ...restoredView,...restoredAppearance, novels: next.novels, activeNovelId: next.novels.some(n => n.id === active) ? active : null, ...navigation }); useCollections.setState({ collections: next.collections }); }
   finally { applying = false; }
   snapshotDirty=true;
-  revision = data.revision; saved = snapshot();
-  if(keepAppearance){const acknowledged=JSON.parse(saved);acknowledged.editorAppearance=appearance;saved=JSON.stringify(acknowledged);}
-  exactServerBaseline = serverBaseline === saved;
-  useWebLibrary.setState({ ready: true, busy: false, pending: snapshot()!==saved, error: null, conflict: false });
+  revision = data.revision;
+  saved = resolved ? serializeLibrary(stored.value) : snapshot();
+  exactServerBaseline = stored.serverBaseline === saved;
+  useWebLibrary.setState({ ready: true, busy: false, pending: snapshot()!==saved, error: null, conflict: false, needsReview: false });
   // Retain the acknowledged snapshot as the CAS baseline. This change then uses
   // the same autosave, offline draft and retry path as edits in the workspace.
-  const novels = migrateLibraryArtwork(data.snapshot.novels);
-  if (novels !== data.snapshot.novels) {
+  const acknowledgedNovels = migrateLibraryArtwork(data.snapshot.novels);
+  if (acknowledgedNovels !== data.snapshot.novels) {
     // The upgrade can be replayed from the server after an offline reload. Only
     // subsequent changes by the writer need a separate local recovery copy.
     recoveryBase = saved;
-    recoveryBasePayload = JSON.stringify({ novels, collections: data.snapshot.collections });
-    useKachamak.setState({ novels });
+    recoveryBasePayload = JSON.stringify({ novels: acknowledgedNovels, collections: data.snapshot.collections });
   }
+  const novels = next.novels===data.snapshot.novels ? acknowledgedNovels : migrateLibraryArtwork(next.novels);
+  if (novels !== next.novels) useKachamak.setState({ novels });
 }
 export async function initializeWebLibrary() {
   if (initializing) return initializing;
@@ -424,7 +442,7 @@ export async function initializeWebLibrary() {
       setHistoryOwner(account.id);
       historyStoreChanged(useKachamak.getState());
       // Reauthentication retains this window's text, but never silently uploads it.
-      useWebLibrary.setState({ready:true,busy:false,conflict:true,error:'Unsaved changes were kept after sign-in. Choose Retry save to save them, or export backups.'});
+      useWebLibrary.setState({ready:true,busy:false,conflict:true,needsReview:false,error:'Unsaved changes were kept after sign-in. Choose Retry save to save them, or export backups.'});
       return;
     }
     let confirmed:LibraryResponse;
@@ -472,6 +490,7 @@ export async function initializeWebLibrary() {
   return initializing;
 }
 export async function flushWebLibrary() {
+  if (reviewingConflict) throw new Error('Wait for the save conflict review to finish.');
   if (timer) { clearTimeout(timer); timer = null; }
   if (running) return running;
   clearSaveRetry();
@@ -481,6 +500,8 @@ export async function flushWebLibrary() {
     if (refreshing) { refreshController?.abort(); await refreshing.catch(() => {}); }
     if (!useWebLibrary.getState().ready) throw new Error('Open your account library before saving.');
     let retries=0;
+    const state=useWebLibrary.getState();
+    if (state.needsReview) throw new LibraryConflictError(state.error ?? 'Review this save conflict before continuing.');
     if(useWebLibrary.getState().conflict)await reconcileRevision();
     if (unconfirmedWrite) {
       const attempt = unconfirmedWrite;
@@ -544,7 +565,7 @@ export async function flushWebLibrary() {
       catch(error){
         if (receipt && error instanceof TemporaryCloudError && useWebLibrary.getState().ready) unconfirmedWrite = { ...receipt, value, draft: checkpoint };
         if(!(error instanceof LibraryConflictError))throw error;
-        if(retries++>=2){useWebLibrary.setState({conflict:true});throw error;}
+        if(retries++>=2)requireSaveReview('The saved library kept changing during the save. Your edits are still open.');
         await reconcileRevision();continue;
       }
       revision = data.revision; saved = value;
@@ -553,7 +574,7 @@ export async function flushWebLibrary() {
       await removeAcknowledgedDraft(checkpoint, value);
     }
     retryDelay = 1000;
-    useWebLibrary.setState({ busy: false, pending: false, retrying: false, error: null });
+    useWebLibrary.setState({ busy: false, pending: false, retrying: false, error: null, conflict: false, needsReview: false });
     if(hasSyncJobs)void runProjectSync();
   })().catch(error => {
     fail(error);
@@ -589,66 +610,88 @@ export function saveWorkspaceClone(source: Novel, sourceTab: WorkspaceTabKey, de
   void checkpointLocalDraft(clean ? {key, base: destination} : undefined);
   return {count: result.count, saving: flushWebLibrary()};
 }
-// Keep navigation window-local. A clone and disjoint text edits can be retried
-// together. Competing edits to the same prose still require a user decision.
-async function reconcileRevision(){
-  const remote=await api('/api/library');
-  if(!Array.isArray(remote.snapshot?.novels)||!remote.snapshot.novels.every(isUsableBackup)||!Array.isArray(remote.snapshot.collections)||!Number.isSafeInteger(remote.revision))throw new Error('The saved library could not be read.');
-  const local=JSON.parse(snapshot()) as Snapshot,base=JSON.parse(saved) as Snapshot;
-  if(remote.snapshot.editorAppearance!==undefined&&!validEditorAppearance(remote.snapshot.editorAppearance))throw new Error('The saved page format could not be read.');
-  const keepAppearance=JSON.stringify(local.editorAppearance??DEFAULT_EDITOR_APPEARANCE)!==JSON.stringify(base.editorAppearance??DEFAULT_EDITOR_APPEARANCE);
-  const content=(value:Snapshot)=>JSON.stringify([value.novels,value.collections]);
-  const upgradedRemote = {...remote.snapshot, novels: (remote.snapshot.novels as Novel[]).map(novel => migratePlanningKanban(novel))};
-  const localContent=content(local),remoteContent=content(upgradedRemote),baseContent=content(base);
-  const migrationOnly = () => {
-    const novels = migrateLibraryArtwork(base.novels);
-    return novels !== base.novels && content({ ...base, novels }) === localContent;
+function validReconciledLibrary(value: LibraryContent, local: LibraryContent, stored: LibraryContent) {
+  if (!validCloudLibrary(value)) return false;
+  return value.novels.every(book => {
+    if (local.novels.includes(book) || stored.novels.includes(book)) return true;
+    const alsoInTree = (node:NoteNode):boolean =>
+      Boolean(findNodeInNovel(book,node.id)) || node.children.some(alsoInTree);
+    return !(book.trash ?? []).some(entry => alsoInTree(entry.node));
+  });
+}
+
+async function reconcileRevision(keepDraft = false) {
+  const owner = accountId, epoch = accountEpoch, expected = revision;
+  const remote: LibraryResponse = await api('/api/library');
+  if (remote.revision < expected) throw new TemporaryCloudError('The server returned an older library revision. Your edits are still open.');
+  const stored = prepareStoredLibrary(remote);
+  const value = snapshot(), checkpoint = activeDraft;
+  const assertCurrent = () => {
+    if (epoch !== accountEpoch || expected !== revision || value !== snapshot() || !useWebLibrary.getState().ready)
+      throw new Error('Your edits changed during the save review. The latest edits are still open.');
   };
-  if(localContent===remoteContent||localContent===baseContent||migrationOnly()){
-    const checkpoint = activeDraft;
-    apply(remote,keepAppearance);
-    if (localContent === remoteContent) await removeAcknowledgedDraft(checkpoint, saved);
-    return;
+  const local = JSON.parse(value) as LibraryContent;
+  const base = JSON.parse(saved) as LibraryContent;
+  let mine = local, before = base;
+
+  // Rebase the artwork upgrade against the latest version instead of treating it as a manual edit.
+  const upgradedArtwork = migrateLibraryArtwork(base.novels);
+  if (upgradedArtwork !== base.novels && sameLibraryValue(upgradedArtwork, local.novels))
+    mine = {...local,novels:base.novels};
+
+  const clone = checkpoint?.snapshot === projectPayload(value) ? checkpoint.clone : undefined;
+  let cloneBase: Novel | undefined, unverifiedClone = false;
+  if (checkpoint && clone && !sameLibraryValue(stored.value.novels, base.novels) &&
+      !sameLibraryValue(stored.value.novels, local.novels)) {
+    const result = await checkClone(checkpoint, local, remote);
+    assertCurrent();
+    const copy = result.copy && migratePlanningKanban(result.copy);
+    cloneBase = copy && stored.value.novels.find(n => n.id === copy.id);
+    unverifiedClone = !result.committed && !cloneBase;
+    before = {...base,novels:stored.value.novels,collections:stored.value.collections};
+    mine = {...local,novels:stored.value.novels.map(n => n.id===copy?.id ? copy : n),
+      collections:stored.value.collections};
   }
-  if(remoteContent!==baseContent){
-    const value = snapshot(), checkpoint = activeDraft, epoch = accountEpoch;
-    const clone = checkpoint?.snapshot === projectPayload(value) ? checkpoint.clone : undefined;
-    let merged: Novel | undefined;
-    if (checkpoint && clone) {
-      const result = await checkClone(checkpoint, local, remote);
-      if (epoch !== accountEpoch || value !== snapshot()) throw new Error('The library changed while checking this clone. Retry saving.');
-      if (result.committed) {
-        apply(remote, keepAppearance);
-        await removeAcknowledgedDraft(checkpoint, value);
-        return;
-      }
-      merged = result.copy;
-    } else if (JSON.stringify(local.collections) === JSON.stringify(base.collections) &&
-        local.novels.length === base.novels.length && local.novels.every((n,i) => n.id === base.novels[i].id)) {
-      const edits = local.novels.filter((n,i) => JSON.stringify(n) !== JSON.stringify(base.novels[i]));
-      if (edits.length === 1) {
-        const latest = upgradedRemote.novels.find(n => n.id === edits[0].id);
-        if (latest) merged = withExistingTexts(latest, edits[0], base.novels.find(n => n.id === latest.id)!);
-      }
+
+  const result = mergeLibraryVersions(before, mine, stored.value);
+  const alreadySaved = sameLibraryValue(result.value, stored.value);
+  const valid = alreadySaved || validReconciledLibrary(result.value, local, stored.value);
+  const needsReview = result.needsReview || !valid || unverifiedClone;
+  if (needsReview && !keepDraft)
+    requireSaveReview('Some edits could not be combined with the saved library. Your edits are still open.');
+
+  if (needsReview) {
+    // A separate generation survives applying the saved library and later acknowledgements.
+    const draft: LocalDraft = {version:1,owner,id:crypto.randomUUID(),generation:crypto.randomUUID(),
+      updatedAt:Date.now(),revision:expected,snapshot:value};
+    try { await draftStorage.put(draft); }
+    catch (error) {
+      recoveryStorageError(error);
+      throw new Error('Could not keep a recoverable draft. Your edits are still open. Export a backup before continuing.');
     }
-    if (merged) {
-      const next = migratePlanningKanban(merged);
-      apply(remote, keepAppearance);
-      useKachamak.setState(s => ({novels:s.novels.map(n => n.id === next.id ? next : n)}));
-      if (clone) void checkpointLocalDraft({key:clone.key, base:remote.snapshot.novels.find((n: Novel) => n.id === next.id)!});
-      return;
-    }
-    useWebLibrary.setState({conflict:true});
-    throw new LibraryConflictError('Another window changed project content too. Your unsaved edits are kept in this window. Export backups before reloading.');
+    void loadLocalDrafts();
   }
-  revision=remote.revision;saved=serializeLibrary(upgradedRemote);
-  exactServerBaseline=saved===serializeLibrary(remote.snapshot);
-  if(!keepAppearance){const appearance=remote.snapshot.editorAppearance??DEFAULT_EDITOR_APPEARANCE;applying=true;try{useKachamak.setState({editorFont:appearance.font,editorSize:appearance.size,editorSpacing:appearance.spacing,pageFormat:{...appearance.page},editorSpellCheck:appearance.spellCheck??true});}finally{applying=false;}snapshotDirty=true;}
-  useWebLibrary.setState({conflict:false,error:null});
+  assertCurrent();
+  const next = alreadySaved || !valid ? stored.value : result.value;
+  apply(remote, {stored,value:next});
+  unconfirmedWrite = null;
+  if (needsReview || alreadySaved) await removeAcknowledgedDraft(checkpoint, value);
+  if (clone && cloneBase && !needsReview) void checkpointLocalDraft({key:clone.key,base:cloneBase});
+}
+
+export async function keepLibraryConflictDraft() {
+  if (reviewingConflict || running || !useWebLibrary.getState().needsReview)
+    throw new Error('The save conflict is no longer available for review.');
+  reviewingConflict = true;
+  try {
+    await verifyRecoveryOwner();
+    await reconcileRevision(true);
+  } finally { reviewingConflict = false; }
+  await flushWebLibrary();
 }
 export async function refreshWebLibrary() {
   if (refreshing) return refreshing;
-  if (running) return;
+  if (running || reviewingConflict) return;
   if (!useWebLibrary.getState().ready) { if (useLocalRecovery.getState().owner) await verifyRecoveryOwner(); return; }
   if(deviceMode && Date.now()-lastSessionCheck>30000){lastSessionCheck=Date.now();await verifyRecoveryOwner();}
   if(hasSyncJobs)void runProjectSync();
@@ -681,7 +724,7 @@ async function selectedDraft(summary: DraftSummary) {
   const owner = await verifyRecoveryOwner(), epoch = accountEpoch;
   const draft = await draftStorage.get(owner, summary.id);
   if (epoch !== accountEpoch || useLocalRecovery.getState().owner !== owner) throw new Error('Sign in again to access local recovery.');
-  if (!draft || draft.generation !== summary.generation) { await refreshLocalDrafts(); throw new Error('This draft changed in another window. Choose its latest version.'); }
+  if (!draft || draft.generation !== summary.generation) { await refreshLocalDrafts(); throw new Error('This local draft changed. Select its latest version.'); }
   return draft;
 }
 function readDraft(draft: LocalDraft): Snapshot {
@@ -1014,7 +1057,7 @@ export async function keepBothCloudVersions(id:string){
   const before=snapshot(),base=revision,restored=await restoreProject(owner,id,head.revision);
   sameOwner(owner);if(snapshot()!==before)throw new Error('The editor changed during recovery. Save and retry.');
   const next=await acceptRemote(owner,id,base,job.revision,head.revision,head.updatedAt,normalizeDownloadedProject(restored.novel),restored.files,crypto.randomUUID());
-  if(!next)throw new Error('Another window changed this project. Refresh the library and retry.');
+  if(!next)throw new Error('This project changed during recovery. Refresh the library and retry.');
   sameOwner(owner);
   if(snapshot()===before)apply(next);
   else throw new Error('Both versions were saved while the editor changed. Export open edits before reloading.');

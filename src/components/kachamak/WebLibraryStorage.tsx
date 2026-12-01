@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { initializeWebLibrary, useWebLibrary, saveWebLibrary, reloadWebLibrary, refreshWebLibrary, projectAttachments, addProjectAttachment, downloadAttachment } from '@/lib/kachamak/cloud-library';
+import { initializeWebLibrary, useWebLibrary, saveWebLibrary, reloadWebLibrary, refreshWebLibrary, projectAttachments, addProjectAttachment, downloadAttachment, keepLibraryConflictDraft } from '@/lib/kachamak/cloud-library';
 import { ProjectCloudPanel } from './ProjectCloudPanel';
 import { useKachamak } from '@/lib/kachamak/store';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { DraftopusLoading } from './DraftopusLoading';
 import { LocalRecovery, LocalRecoveryNotice } from './LocalRecovery';
@@ -11,7 +11,18 @@ import { useLocalRecovery } from '@/lib/kachamak/local-recovery';
 import { checkpointLocalDraft, exportPendingBackups } from '@/lib/kachamak/cloud-library';
 export function WebLibraryStorage({ children }: { children: ReactNode }) {
   const state = useWebLibrary();
+  const [reviewOpen,setReviewOpen] = useState(false);
+  const [reviewing,setReviewing] = useState(false);
+  const [reviewError,setReviewError] = useState('');
   const hasRecoveryIssue = useLocalRecovery(s => !!s.owner && (s.drafts.length > 0 || !!s.error));
+  async function keepDraft() {
+    if (reviewing) return;
+    setReviewing(true);
+    setReviewError('');
+    try { await keepLibraryConflictDraft(); setReviewOpen(false); }
+    catch (error) { setReviewError(error instanceof Error ? error.message : String(error)); }
+    finally { setReviewing(false); }
+  }
   useEffect(() => { void initializeWebLibrary().catch(() => {}); }, []);
   useEffect(() => {
     const refresh = () => { if (document.visibilityState === 'visible') void refreshWebLibrary().catch(() => {}); };
@@ -43,11 +54,27 @@ export function WebLibraryStorage({ children }: { children: ReactNode }) {
     {state.error && <div role={state.retrying ? "status" : "alert"} className={`fixed inset-x-0 bottom-8 z-[100] flex max-h-[50dvh] flex-wrap items-center gap-3 overflow-auto p-3 text-sm ${state.retrying ? "bg-amber-950 text-amber-100" : "bg-red-950 text-red-100"}`}>
       <span className="min-w-0 flex-[1_1_18rem] break-words">{state.retrying ? "Save interrupted. Retrying automatically..." : state.error}</span>
       <div className="flex flex-wrap gap-x-4 gap-y-2">
-        <button onClick={() => void saveWebLibrary().catch(e => toast.error(String(e)))} className="underline">Retry save</button>
+        {state.needsReview
+          ? <button onClick={() => {setReviewError('');setReviewOpen(true);}} className="underline">Review save conflict</button>
+          : <button onClick={() => void saveWebLibrary().catch(e => toast.error(String(e)))} className="underline">Retry save</button>}
         <button onClick={() => void exportPendingBackups().catch(e => toast.error(String(e)))} className="underline">Export backups</button>
-        {state.conflict && <button className="underline" onClick={() => { if (window.confirm('Reload the saved library and discard unsaved edits? Export backups first to keep them.')) void reloadWebLibrary(true).catch(e => toast.error(String(e))); }}>Reload saved library</button>}
       </div>
     </div>}
+    <Dialog open={reviewOpen && state.needsReview} onOpenChange={open => {if(!reviewing)setReviewOpen(open);}}>
+      <DialogContent aria-busy={reviewing}>
+        <DialogHeader>
+          <DialogTitle>Review save conflict</DialogTitle>
+          <DialogDescription>Keep a copy of your current edits in Local recovery on this browser. Continue with the saved library and apply changes that can be combined safely.</DialogDescription>
+        </DialogHeader>
+        {reviewError && <p role="alert" className="break-words text-sm text-destructive">{reviewError}</p>}
+        <DialogFooter className="flex-wrap">
+          <button type="button" disabled={reviewing} className="rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50"
+            onClick={() => void exportPendingBackups().catch(e => setReviewError(String(e)))}>Export backups</button>
+          <button type="button" disabled={reviewing} className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-50"
+            onClick={() => void keepDraft()}>{reviewing ? 'Keeping draft…' : 'Keep draft and continue'}</button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </>;
 }
 export function CloudStorageControls() {

@@ -292,18 +292,62 @@ assert.equal(useKachamak.getState().view,'split');assert.equal(cloud.useWebLibra
 useKachamak.setState(s=>({novels:s.novels.map((n,i)=>i===0?{...n,title:'Already saved edit'}:n)}));
 const sameRemote=await (await call(a)).json();sameRemote.snapshot.novels[0].title='Already saved edit';await call(a,'/api/library','POST',sameRemote);
 await cloud.saveWebLibrary();assert.equal(cloud.useWebLibrary.getState().conflict,false);
+
+// A deployment can serve a new client while the old editor keeps working.
+// Creating another project advances the library revision even during a template edit.
+const templateId=useKachamak.getState().addNode('templates',null,'doc','Editable template');
+const discardedTemplate=useKachamak.getState().addNode('templates',null,'doc','Template to trash');
+await cloud.saveWebLibrary();
+const beforeQa=await (await call(a)).json();
+useKachamak.getState().updateNode('templates',templateId,{content:'<p>Unsaved template layout</p>', label:'Template'});
+useKachamak.getState().deleteNode('templates',discardedTemplate);
+const qaProject=newNovel('Isolated QA project','Test author');
+assert.equal((await call(a,'/api/library','POST',{revision:beforeQa.revision,
+  snapshot:{...beforeQa.snapshot,novels:[...beforeQa.snapshot.novels,qaProject]}})).status,200);
+await cloud.saveWebLibrary();
+const afterQa=await (await call(a)).json();
+assert.ok(afterQa.snapshot.novels.some(n=>n.id===qaProject.id));
+assert.equal(afterQa.snapshot.novels[0].sections.templates.find(n=>n.id===templateId).content,'<p>Unsaved template layout</p>');
+assert.ok(afterQa.snapshot.novels[0].trash.some(entry=>entry.node.id===discardedTemplate));
+assert.equal((await call(a,'/api/library','POST',{revision:afterQa.revision,
+  snapshot:{...afterQa.snapshot,novels:afterQa.snapshot.novels.filter(n=>n.id!==qaProject.id)}})).status,200);
+await cloud.reloadWebLibrary();
+
+// The same notebook can receive separate edits, including additions in each writer's note tree.
+const beforeDisjoint=await (await call(a)).json();
+useKachamak.getState().updateNode('templates',templateId,{synopsis:'Local synopsis'});
+const localAddition=useKachamak.getState().addNode('templates',null,'doc','Local addition');
+const remoteTemplates=beforeDisjoint.snapshot.novels[0].sections.templates;
+remoteTemplates.find(n=>n.id===templateId).notes='Saved inspector note';
+remoteTemplates.push({...remoteTemplates[0],id:'remote-template-addition',title:'Saved addition',children:[]});
+assert.equal((await call(a,'/api/library','POST',beforeDisjoint)).status,200);
+await cloud.saveWebLibrary();
+const reconciledTemplates=(await (await call(a)).json()).snapshot.novels[0].sections.templates;
+assert.equal(reconciledTemplates.find(n=>n.id===templateId).synopsis,'Local synopsis');
+assert.equal(reconciledTemplates.find(n=>n.id===templateId).notes,'Saved inspector note');
+assert.ok(reconciledTemplates.some(n=>n.id===localAddition));
+assert.ok(reconciledTemplates.some(n=>n.id==='remote-template-addition'));
+
 // Unsaved text must survive a concurrent remote save and an attempted conflicting write.
 useKachamak.setState(s=>({novels:s.novels.map((n,i)=>i===0?{...n,title:'Unsaved local edit'}:n)}));
 const other=await (await call(a)).json();other.snapshot.novels[0].title='Newer browser edit';await call(a,'/api/library','POST',other);
 await cloud.refreshWebLibrary();assert.equal(useKachamak.getState().novels[0].title,'Unsaved local edit');
-await assert.rejects(()=>cloud.saveWebLibrary(),/Another window/);
+await assert.rejects(()=>cloud.saveWebLibrary(),/could not be combined/);
 assert.equal(useKachamak.getState().novels[0].title,'Unsaved local edit');assert.ok(cloud.useWebLibrary.getState().conflict);
 assert.equal((await (await call(a)).json()).snapshot.novels[0].title,'Newer browser edit');
-await assert.rejects(()=>cloud.saveWebLibrary(),/Another window/,'Retry rechecks a genuine conflict without overwriting either edit');
+const overlapFetch = globalThis.fetch;
+let repeatedConflictRequests=0;
+globalThis.fetch = (path,init) => { if (path.startsWith('/api/library')) repeatedConflictRequests++; return overlapFetch(path,init); };
+try {
+  for(let i=0;i<3;i++)await assert.rejects(()=>cloud.saveWebLibrary(),/could not be combined/);
+} finally { globalThis.fetch=overlapFetch; }
+assert.equal(repeatedConflictRequests,0,'Save does not repeat the same unresolved conflict');
 assert.equal(useKachamak.getState().novels[0].title,'Unsaved local edit');
-// Retry can recover if the other window subsequently contains the same content.
+await assert.rejects(()=>cloud.keepLibraryConflictDraft(),/Could not keep a recoverable draft/);
+assert.equal(useKachamak.getState().novels[0].title,'Unsaved local edit','An unavailable local checkpoint leaves the editor intact');
+// Review rechecks the latest saved content before changing the open library.
 const resolved=await (await call(a)).json();resolved.snapshot.novels[0].title='Unsaved local edit';await call(a,'/api/library','POST',resolved);
-await cloud.saveWebLibrary();assert.equal(cloud.useWebLibrary.getState().conflict,false);assert.equal(cloud.useWebLibrary.getState().error,null);
+await cloud.keepLibraryConflictDraft();assert.equal(cloud.useWebLibrary.getState().conflict,false);assert.equal(cloud.useWebLibrary.getState().error,null);
 const restoredRemote=await (await call(a)).json();restoredRemote.snapshot.novels[0].title='Newer browser edit';await call(a,'/api/library','POST',restoredRemote);
 await cloud.reloadWebLibrary(true);assert.equal(useKachamak.getState().novels[0].title,'Newer browser edit');
 // Deletion is transactional: a failed cloud write restores the project and memberships.
@@ -424,11 +468,21 @@ const competing=await (await call(a)).json();competing.snapshot.novels[0].sectio
 await call(a,'/api/library','POST',competing);
 browserUser=a;await cloud.initializeWebLibrary();
 assert.equal((await (await call(a)).json()).snapshot.novels[0].sections.binder[0].content,'<p>Text saved in another window</p>','Reauthentication does not automatically save pending changes');
-await assert.rejects(()=>cloud.saveWebLibrary(),/Another window/);
+await assert.rejects(()=>cloud.saveWebLibrary(),/could not be combined/);
 assert.equal(useKachamak.getState().novels[0].sections.binder[0].content,'<p>Local manuscript kept through reauthentication</p>');
 assert.equal((await (await call(a)).json()).snapshot.novels[0].sections.binder[0].content,'<p>Text saved in another window</p>');
 assert.equal(cloud.useWebLibrary.getState().ready,true);assert.equal(cloud.useWebLibrary.getState().pending,true);assert.equal(cloud.useWebLibrary.getState().conflict,true);
-await cloud.reloadWebLibrary(true); // Only this explicit discard may replace the pending version.
+useKachamak.getState().updateNode('templates',templateId,{synopsis:'Independent changes survive review'});
+await cloud.keepLibraryConflictDraft();
+const afterReview = (await (await call(a)).json()).snapshot.novels[0];
+assert.equal(afterReview.sections.binder[0].content,'<p>Text saved in another window</p>');
+assert.equal(afterReview.sections.templates.find(n=>n.id===templateId).synopsis,'Independent changes survive review');
+assert.equal(cloud.useWebLibrary.getState().needsReview,false);
+const recoveryCopies = await draftStorage.list(a);
+const preservedDraft = recoveryCopies.find(draft=>draft.snapshot.includes('Local manuscript kept through reauthentication'));
+assert.ok(preservedDraft,'Conflicting edits remain durable after applying the saved project');
+assert.equal(JSON.parse(preservedDraft.snapshot).novels[0].sections.templates.find(n=>n.id===templateId).synopsis,
+  'Independent changes survive review');
 const originalBook = JSON.stringify(useKachamak.getState().novels[0]);
 let finishReading;
 const delayedFile = {text:() => new Promise(resolve => { finishReading=resolve; })};

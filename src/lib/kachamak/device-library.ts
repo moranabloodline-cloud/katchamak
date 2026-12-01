@@ -67,7 +67,7 @@ export async function saveDevice(owner: string, revision: number, snapshot: Devi
   return transact(['libraries','revisions','jobs','files'],'readwrite',async tx => {
     const libs = tx.objectStore('libraries'), jobs = tx.objectStore('jobs');
     const prior: DeviceLibrary | undefined = await value(libs.get(owner));
-    if (!prior || prior.revision !== revision) throw new LocalConflict('Another window saved changes on this device. Export your edits or reload the saved library.');
+    if (!prior || prior.revision !== revision) throw new LocalConflict('A newer library revision is available on this device.');
     const tracked: SyncJob[] = await value(jobs.index('owner').getAll(owner));
     for (const job of tracked) {
       if (!job.enabled) continue;

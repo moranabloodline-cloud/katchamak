@@ -138,7 +138,7 @@ export async function cloudLibraryApi(request, env, measure, principal) {
       }
       if (!Number.isSafeInteger(body?.revision) || body.revision < 0) return invalidLibrary();
       if (noteSave ? !validNoteWriteId(body.writeId) || !validLibraryNotePatch(body.notePatch) : !validCloudLibrary(body.snapshot)) return invalidLibrary();
-      if (body.revision !== revision) return json({ error: 'Another window saved newer changes. Export your unsaved edits, then reload the library.', conflict: true }, 409);
+      if (body.revision !== revision) return json({ error: 'A newer library revision is available.', conflict: true }, 409);
       let value = body.snapshot;
       if (noteSave) {
         value = applyLibraryNotePatch(await readSnapshot(), body.notePatch);
@@ -155,7 +155,7 @@ export async function cloudLibraryApi(request, env, measure, principal) {
         value = serialized;
       }
       const saved = await writeSnapshot(value, body.revision, compressed, noteSave ? body.writeId : undefined);
-      return saved?json(saved):json({error:'Another window saved newer changes. Export your edits before reloading.',conflict:true},409);
+      return saved?json(saved):json({error:'A newer library revision is available.',conflict:true},409);
     }
     const match = url.pathname.match(/^\/api\/library\/files\/([a-zA-Z0-9_-]{1,128})(?:\/([a-zA-Z0-9_-]{1,128}))?$/);
     if (!match) return json({ error: 'Not found.' }, 404);

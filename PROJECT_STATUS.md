@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-01 — Usklađivanje revizija pri čuvanju.** Različite izmene projekata, beležaka i njihovih polja automatski se spajaju nakon promene revizije. Za preklapanje, Review save conflict čuva lokalni nacrt pre nastavka. Ponavljanje čuvanja istog nerešenog konflikta je zaustavljeno.
+>
 > **2026-12-01 — Membership & License.** Kartica Membership support vodi na postojeću stranicu podrške. Draftopus Cloud čita trajno pravo vlasnika sa servera, vezano za tačan ID naloga i njegovu potvrđenu adresu. Vlasnik koristi 10 GB po istoj kvoti kao korisnici sa pretplatom, bez Paddle naplate ili datuma isteka.
 >
 > **2026-12-01 — Promena lozinke u Settings.** Red Password u kartici Account credentials otvara postojeći obrazac za resetovanje. Vidljiv je samostalnim nalozima sa potvrđenim identitetom za prijavu mejlom i lozinkom.
@@ -944,6 +946,10 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-01 — Usklađivanje čuvanja biblioteke
+
+Čuvanje novog projekta pomera zajedničku reviziju biblioteke. Prethodni pokušaj usklađivanja pokrivao je samo posebne slučajeve kloniranja. Nova provera poredi početnu, lokalnu i sačuvanu verziju. Povezane izmene HTML-a i izbora linkova razmatra zajedno. Ako izmene ne mogu da se spoje, korisnik može da ih izveze ili sačuva kao zaseban nacrt u Local recovery i nastavi sa sačuvanom verzijom. Nastavak čeka potvrđen lokalni upis nacrta. Serverska provera revizije i zaštita tokom osvežavanja ostaju aktivne.
 
 ### 2026-12-01 — Trajan vlasnički Cloud i Membership support
 

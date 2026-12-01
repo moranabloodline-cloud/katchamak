@@ -213,7 +213,7 @@ await third.flushWebLibrary();
 second.useKachamak.setState({activeNovelId:destination.id});
 second.useKachamak.getState().updateNode('research','child',{content:'<p>Competing text</p>'});
 const beforeConflict = structuredClone(remote);
-await assert.rejects(second.flushWebLibrary(),/Another window changed/);
+await assert.rejects(second.flushWebLibrary(),/could not be combined/);
 assert.deepEqual(remote,beforeConflict);
 assert.equal(books(second)[1].sections.research[0].content,'<p>Competing text</p>');
 reset('other-local-edits');
