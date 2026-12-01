@@ -87,6 +87,17 @@ try {
   assert.equal((await accountApi(adminCheck,env,undefined,{id:'writer',email:'writer@test.local'})).status,403);
   const readiness=await accountApi(adminCheck,{...env,PADDLE_BILLING_ENABLED:'0'},undefined,{id:'admin',email:'admin@test.local'});
   assert.deepEqual(await readiness.json(),{authenticated:true,requiredPermissions:true});
+  const ownerEnv={...env,DRAFTOPUS_CLOUD_OWNER_ACCOUNT_ID:'admin'};
+  const ownerBilling=action=>accountApi(new Request(origin+'/api/account/billing?offer=cloud',{
+    method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
+    body:JSON.stringify({action,edition:'cloud',acceptedCloudPolicy:'cloud-2026-11-v1'}),
+  }),ownerEnv,undefined,{id:'admin',email:'admin@test.local'});
+  const callsBeforeOwner=requests.length;
+  assert.deepEqual(await (await ownerBilling('start')).json(),{state:'subscribed',edition:'cloud'});
+  assert.equal((await ownerBilling('portal')).status,404);
+  assert.equal(requests.length,callsBeforeOwner);
+  assert.equal(db.query('SELECT COUNT(*) n FROM commerce_orders').get().n,0);
+
   const unpaid=await profile('writer');
   assert.equal(unpaid.applicationAccess,false);assert.equal(unpaid.libraryPersistence,'local');
   assert.equal((await call('writer','cloud','start')).state,'requires-license');

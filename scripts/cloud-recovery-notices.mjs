@@ -1,4 +1,4 @@
-import { readCloudEntitlement } from './paddle-commerce.mjs';
+import { readAccountCloudEntitlement } from './paddle-commerce.mjs';
 
 const day=86400000;
 const policy='cloud-2026-11-v1';
@@ -59,7 +59,7 @@ async function discover(env,now) {
     AND (SELECT MAX(r.period_end) FROM commerce_receipts r WHERE r.environment=o.environment AND r.order_id=o.id)<=?
     ORDER BY o.id LIMIT 12`,mode,policy,lease.last_order,now).all();
   for(const row of results){
-    const state=await readCloudEntitlement(db,row.account_id,env,now);
+    const state=await readAccountCloudEntitlement(env,{id:row.account_id,email:row.email},now);
     if(state.policyOrderId===row.id)await queue(env,row.account_id,row.email,state,now);
   }
   await query(db,'UPDATE cloud_notice_cursor SET last_order=?,next_scan=? WHERE environment=? AND last_order=?',
@@ -67,7 +67,7 @@ async function discover(env,now) {
 }
 async function deliver(env,row,now){
   const db=env.DB;
-  const state=await readCloudEntitlement(db,row.account_id,env,now);
+  const state=await readAccountCloudEntitlement(env,{id:row.account_id,email:row.current_email},now);
   if(!eligible(state,now)||state.policyOrderId!==row.order_id||row.paid_through!==state.paidThrough||row.recipient.toLowerCase()!==row.current_email.toLowerCase()){
     await query(db,'UPDATE cloud_recovery_notices SET next_attempt=? WHERE notice_id=?',now+7*day,row.notice_id).run();return;
   }

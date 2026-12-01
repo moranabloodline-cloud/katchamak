@@ -1,7 +1,7 @@
 import { measuredQuery, measuredBatch } from './request-trace.mjs';
 import membershipMigration from '../drizzle/0006_membership_purchases.sql' with { type: 'text' };
 import {paddleBilling} from './paddle-billing.mjs';
-import {commerceAvailable, commerceBilling, commerceReadiness, readCloudEntitlement, readCommerceLifetime} from './paddle-commerce.mjs';
+import {commerceAvailable, commerceBilling, commerceReadiness, readAccountCloudEntitlement, readCommerceLifetime} from './paddle-commerce.mjs';
 import {cloudCapacityCanSell} from './project-cloud-runtime.mjs';
 import {accountDeletionEnabled} from './account-deletion.mjs';
 const accountJson = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' } });
@@ -74,7 +74,7 @@ export async function accountApi(request, env, measure, principal, readOnlyProfi
       // invite stays attached to its original email until its first sign-in.
       const purchase = identityPurchase;
       const billingAvailable=commerceAvailable(env,'lifetime',request) && await cloudCapacityCanSell(env);
-      const cloud=await readCloudEntitlement(db,id,env,now,request);
+      const cloud=await readAccountCloudEntitlement(env,{id,email},now,request);
       const cloudPurchaseAvailable=billingAvailable && account.applicationAccess && !cloud.active && !['active','past_due','paused'].includes(cloud.status);
       const state = license?.plan === 'none' ? 'revoked' : active ? 'active' : license ? 'expired' : 'none';
       const paddlePurchase = purchase?.payment_ref.startsWith('paddle:');

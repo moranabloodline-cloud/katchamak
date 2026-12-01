@@ -1,6 +1,6 @@
 # Draftopus project storage
 
-Draftopus Cloud stores selected projects in a private Supabase Storage bucket. An authenticated Worker supplies the permanent Draftopus account ID and checks the paid entitlement for every request. Grants for the private schema and inventory RPCs are limited to the backend. A restrictive storage policy protects this bucket from unrelated public or signed-in policies.
+Draftopus Cloud stores selected projects in a private Supabase Storage bucket. An authenticated Worker supplies the permanent Draftopus account ID and checks the Cloud entitlement for every request. The configured owner account has a permanent grant and uses the same 10 GB quota as paid accounts. Grants for the private schema and inventory RPCs are limited to the backend. A restrictive storage policy protects this bucket from unrelated public or signed-in policies.
 
 ## Runtime settings
 
@@ -9,6 +9,7 @@ Draftopus Cloud stores selected projects in a private Supabase Storage bucket. A
 | `SUPABASE_URL` | HTTPS origin of the approved Supabase project |
 | `DRAFTOPUS_CLOUD_GATEWAY_KEY` | Revocable random Cloud-only token for the `draftopus-cloud` Edge Function |
 | `DRAFTOPUS_CLOUD_STORAGE_ENABLED` | `1` enables the private storage service behind existing entitlement checks |
+| `DRAFTOPUS_CLOUD_OWNER_ACCOUNT_ID` | Internal account ID for the permanent owner grant. The authenticated email must also match `KATCHAMAK_ADMIN_EMAIL`. Leave unset in environments without an owner grant. |
 | `DRAFTOPUS_CLOUD_HISTORY_VERSIONS` | `10` total snapshots per project including the current one |
 | `DRAFTOPUS_CLOUD_CAPACITY_BYTES` | Verified available project storage budget. Free is 1,000,000,000. Update only after checking organization billing, other projects and remaining capacity. |
 | `DRAFTOPUS_CLOUD_EGRESS_BYTES` | Operator transfer warning budget. Free is 5,000,000,000. |

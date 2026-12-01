@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useState} from 'react';
-import {Award, Check, Crown, Ticket} from 'lucide-react';
+import {Award, Check, Cloud, Crown, Headset, Ticket} from 'lucide-react';
 import {requestJson} from '@/lib/kachamak/request-json';
 
 type Membership = {
@@ -15,6 +15,8 @@ type Membership = {
 };
 
 const card = 'rounded-xl border border-border bg-card/60 p-3.5 text-xs';
+const statusBadge = 'rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold';
+const activeBadge = 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
 const statuses = {active:'Active', expired:'Expired', refunded:'Refunded', revoked:'Revoked', none:'No license'};
 const dateLabel = (timestamp:number) => new Intl.DateTimeFormat(undefined,{dateStyle:'medium'}).format(timestamp);
 
@@ -24,7 +26,28 @@ type CloudMembership = {
   paidThrough: number | null;
   scheduledCancelAt: number | null;
   manageAvailable: boolean;
-};
+} & ({accessType:'owner'; quotaBytes:number} | {accessType?:never});
+
+function OwnerCloudCard({quotaBytes}:{quotaBytes:number}) {
+  const capacity = new Intl.NumberFormat(undefined, {maximumFractionDigits:3}).format(quotaBytes/1e9);
+  const details = [
+    ['Access type','Owner access'],
+    ['Storage capacity',capacity+' GB'],
+    ['Expiration','Never'],
+  ];
+  return <div className={card}>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h3 className="flex items-center gap-2 font-semibold"><Cloud aria-hidden="true" className="size-4 shrink-0 text-muted-foreground"/>Draftopus Cloud</h3>
+      <span className={`${statusBadge} ${activeBadge}`}>{statuses.active}</span>
+    </div>
+    <p className="mt-1 text-muted-foreground">Permanent Cloud access through your owner account.</p>
+    <dl className="mt-3 divide-y divide-border border-t border-border">
+      {details.map(([label,value])=><div key={label} className="settings-content-row flex items-baseline justify-between gap-3 py-2 last:pb-0">
+        <dt className="text-muted-foreground">{label}</dt><dd className="min-w-0 break-words text-right font-medium">{value}</dd>
+      </div>)}
+    </dl>
+  </div>;
+}
 
 function CloudBilling({cloud,canPurchase}:{cloud:CloudMembership;canPurchase:boolean}) {
   const [opening,setOpening]=useState(false);
@@ -100,7 +123,9 @@ export function MembershipSettings() {
     </header>
     {record ? <>
       <MembershipCards record={record}/>
-      {cloud&&<CloudBilling cloud={cloud} canPurchase={cloudPurchaseAvailable}/>}
+      {cloud&&(cloud.accessType==='owner'
+        ? <OwnerCloudCard quotaBytes={cloud.quotaBytes}/>
+        : <CloudBilling cloud={cloud} canPurchase={cloudPurchaseAvailable}/>)}
       {billingAvailable&&!record.purchase&&['none','expired','revoked'].includes(record.status)&&
         <a href="/checkout" target="_blank" rel="noopener noreferrer" className="inline-flex rounded-md bg-[var(--settings-action)] px-3 py-2 text-xs font-semibold text-[var(--settings-action-text)]">View lifetime license</a>}
       {record.invoiceAvailable&&<div className={card}>
@@ -111,6 +136,15 @@ export function MembershipSettings() {
       <p role="alert">Could not load your membership information.</p>
       <button type="button" className="mt-2 rounded-md border border-border bg-muted px-2.5 py-1.5 hover:bg-card" onClick={()=>{setError(false);setAttempt(n=>n+1);}}>Retry</button>
     </div> : <p role="status" className={card}>Loading membership…</p>}
+    <div className={card}>
+      <h3 className="font-semibold">Membership support</h3>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 flex-[1_1_15rem] text-muted-foreground">Need help with your license, payment or subscription?</p>
+        <a href="/support" className="ml-auto inline-flex max-w-full items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 font-medium hover:bg-muted">
+          <Headset aria-hidden="true" className="size-3.5 shrink-0"/>Contact support
+        </a>
+      </div>
+    </div>
   </section>;
 }
 
@@ -146,7 +180,7 @@ function MembershipCards({record}:{record:Membership}) {
     <div className={`${card} ${founder?'border-[color-mix(in_srgb,var(--settings-accent)_35%,transparent)] bg-[var(--settings-selection)]':''}`}>
       <div className="flex items-center justify-between gap-2">
         <Icon aria-hidden="true" className={`size-5 ${founder?'text-[var(--settings-accent)]':'text-muted-foreground'}`}/>
-        <span className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold ${active?'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300':'bg-muted text-muted-foreground'}`}>{statuses[status]}</span>
+        <span className={`${statusBadge} ${active?activeBadge:'bg-muted text-muted-foreground'}`}>{statuses[status]}</span>
       </div>
       <h3 className={`mt-2 text-base font-semibold ${founder?'text-[var(--settings-accent)]':''}`}>{title}</h3>
       {subtitle&&<p className="mt-1 text-muted-foreground">{subtitle}</p>}

@@ -65,7 +65,7 @@ export {applyLibraryNotePatch, validLibraryNotePatch} from "./src/lib/kachamak/c
 export {sendDraftopusAuthEmail} from "./scripts/draftopus-auth-email.mjs";
 export {draftopusAccountPage, draftopusPublicHome, draftopusSupport} from "./scripts/draftopus-auth-ui.mjs";
 export {legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccount} from "./scripts/draftopus-identities.mjs";
-export {paddleCommerceWebhook, commerceAvailable, commerceBilling, commerceReadiness, readCloudEntitlement, readCommerceLifetime} from "./scripts/paddle-commerce.mjs";
+export {paddleCommerceWebhook, commerceAvailable, commerceBilling, commerceReadiness, readAccountCloudEntitlement, readCloudEntitlement, readCommerceLifetime} from "./scripts/paddle-commerce.mjs";
 export {projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell} from "./scripts/project-cloud-runtime.mjs";
 export {manageProjectApiKeys, readProjectWithApiKey} from "./scripts/project-api-keys.mjs";
 export {acknowledgeRecovery, cloudNoticeState, maintainCloudRecoveryNotices, notifyCloudCapacity, authorizeCloudMaintenance} from "./scripts/cloud-recovery-notices.mjs";

@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-01 — Membership & License.** Kartica Membership support vodi na postojeću stranicu podrške. Draftopus Cloud čita trajno pravo vlasnika sa servera, vezano za tačan ID naloga i njegovu potvrđenu adresu. Vlasnik koristi 10 GB po istoj kvoti kao korisnici sa pretplatom, bez Paddle naplate ili datuma isteka.
+>
 > **2026-12-01 — Promena lozinke u Settings.** Red Password u kartici Account credentials otvara postojeći obrazac za resetovanje. Vidljiv je samostalnim nalozima sa potvrđenim identitetom za prijavu mejlom i lozinkom.
 >
 > **2026-12-01 — Širina Settings panela.** Leva ivica menja širinu panela uz fiksnu desnu ivicu. Širina se pamti na uređaju. Desna navigacija drži 13 rem, a sadržaj koristi raspoloživi prostor.
@@ -942,6 +944,12 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-01 — Trajan vlasnički Cloud i Membership support
+
+Pravo vlasnika koriste Membership prikaz, Cloud API i serverska provera projektnih ključeva. Podešava se kroz zaštićenu Sites promenljivu sa internim ID-jem vlasnika. Provera tačnog identiteta pokriva čitanje, upis, raspoloživu kvotu i odbijanje prava drugom ID-ju i drugoj adresi. Paddle test pokriva postojeći tok naplate i potvrđuje da vlasnički pristup ne kreira narudžbu.
+
+Provera u pregledaču obuhvata vlasničku karticu u tamnoj temi, pretplatnički prikaz sa računom u svetloj temi i prelazak dugmeta Contact support u novi red pri sužavanju panela.
 
 ### 2026-12-01 — Change password u Sign-in & security
 

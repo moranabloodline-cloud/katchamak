@@ -128,3 +128,47 @@ try {
   }
 } finally { globalThis.fetch = originalFetch; }
 console.log('Public offer, account actions, private routes and verified demo/workspace entry passed.');
+
+// Use the legacy Sites identity on a separate fixture origin. No Paddle credentials are configured.
+const ownerId = 'owner-canonical';
+const cloudEnv = {...env,DRAFTOPUS_CLOUD_OWNER_ACCOUNT_ID:ownerId,
+  SUPABASE_URL:issuer,DRAFTOPUS_CLOUD_STORAGE_ENABLED:'1',DRAFTOPUS_CLOUD_HISTORY_VERSIONS:'10',DRAFTOPUS_CLOUD_SERVICE_KEY:'fixture'};
+const alias = 'https://legacy.example.test';
+const ownerRequest = (path, id, email) => app.fetch(new Request(alias+path, {
+  headers:{'oai-authenticated-user-id':id,'oai-authenticated-user-email':email},
+}),cloudEnv);
+try {
+  const reads = [];
+  globalThis.fetch = async (url, init) => {
+    assert.equal(url, issuer+'/rest/v1/rpc/draftopus_cloud_op');
+    const input=JSON.parse(init.body);
+    reads.push(input.owner_id);
+    assert.equal(input.operation,'status');
+    return Response.json({usedBytes:1024,historyBytes:0,projects:[]});
+  };
+  const membership = await (await ownerRequest('/api/account?include=membership', ownerId, 'owner@example.test')).json();
+  assert.equal(membership.membership.edition,'administrator');
+  assert.equal(membership.cloud.active,true);
+  assert.equal(membership.cloud.accessType,'owner');
+  assert.equal(membership.cloud.quotaBytes,10_000_000_000);
+  assert.equal(membership.cloud.paidThrough,null);
+  assert.equal(membership.cloud.manageAvailable,false);
+  assert.equal(membership.cloudPurchaseAvailable,false);
+  const storage = await (await ownerRequest('/api/project-cloud', ownerId, 'owner@example.test')).json();
+  assert.equal(storage.canRead,true);
+  assert.equal(storage.canWrite,true);
+  assert.equal(storage.quotaBytes,membership.cloud.quotaBytes);
+  assert.equal(storage.remainingBytes,storage.quotaBytes-1024);
+
+  // A different internal ID with administrator status, or the same ID with a different email, has no owner grant.
+  for (const [id,email] of [['another-administrator','owner@example.test'], [ownerId,'member@example.test']]) {
+    const cloud = await (await ownerRequest('/api/project-cloud', id, email)).json();
+    assert.equal(cloud.canRead,false);
+    assert.equal(cloud.canWrite,false);
+  }
+  assert.deepEqual(reads,[ownerId]);
+  assert.equal(sql.query('SELECT snapshot_key FROM cloud_libraries WHERE account_id=?').get(legacy.id).snapshot_key,'original-snapshot');
+} finally {
+  globalThis.fetch = originalFetch;
+}
+console.log('The exact owner account has 10 GB of noncommercial Cloud access with no Paddle configuration.');

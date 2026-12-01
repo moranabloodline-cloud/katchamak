@@ -1,4 +1,4 @@
-import {cloudCapacityCanSell,projectCloudConfigured} from './project-cloud-runtime.mjs';
+import {cloudCapacityCanSell,cloudQuotaBytes,projectCloudConfigured} from './project-cloud-runtime.mjs';
 
 const cloudPolicyVersion = 'cloud-2026-11-v1';
 const cloudRecoveryPeriod = 30 * 86400000;
@@ -152,11 +152,24 @@ export async function readCommerceLifetime(db,account,env,request) {
     ORDER BY entitled DESC,paid_at DESC LIMIT 1`,mode,account).first();
 }
 
+const noCloudEntitlement=Object.freeze({
+  active:false,status:'none',paidThrough:null,scheduledCancelAt:null,nextBilledAt:null,manageAvailable:false,recoveryAccess:false,
+  prospectivePolicy:null,policyOrderId:null,policyAcceptedAt:null,recoveryUntil:null,
+});
+
+export async function readAccountCloudEntitlement(env,principal,now=Date.now(),request) {
+  const ownerId=env.DRAFTOPUS_CLOUD_OWNER_ACCOUNT_ID;
+  const ownerEmail=env.KATCHAMAK_ADMIN_EMAIL?.trim().toLowerCase();
+  if(ownerId && ownerEmail && principal.id===ownerId && principal.email===ownerEmail) {
+    // Use the same account quota as paid Cloud, with no billing or expiry data.
+    return {...noCloudEntitlement,active:true,status:'active',accessType:'owner',quotaBytes:cloudQuotaBytes};
+  }
+  return readCloudEntitlement(env.DB,principal.id,env,now,request);
+}
+
 export async function readCloudEntitlement(db,account,env,now=Date.now(),request) {
-  const none={active:false,status:'none',paidThrough:null,scheduledCancelAt:null,nextBilledAt:null,manageAvailable:false,recoveryAccess:false,
-    prospectivePolicy:null,policyOrderId:null,policyAcceptedAt:null,recoveryUntil:null};
   const mode=environment(env,request);
-  if(!mode)return none;
+  if(!mode)return noCloudEntitlement;
   const state=await sql(db,`SELECT s.*,o.created_at,a.policy_version,a.accepted_at,
     (SELECT MAX(t.period_end) FROM (${receiptSelect}) t WHERE t.order_id=o.id AND t.period_start<=?
       AND ${grantsAccess}) AS paid_through,
@@ -165,7 +178,7 @@ export async function readCloudEntitlement(db,account,env,now=Date.now(),request
     FROM commerce_subscriptions s JOIN commerce_orders o ON s.order_id=o.id
     LEFT JOIN commerce_cloud_acceptance a ON a.order_id=o.id WHERE s.environment=? AND o.account_id=?
     ORDER BY (s.status IN ('active','past_due','paused')) DESC,o.created_at DESC LIMIT 1`,now,mode,account).first();
-  if(!state)return none;
+  if(!state)return noCloudEntitlement;
   const ends=state.scheduled_action==='cancel'?state.scheduled_at:null;
   const active=Number(state.paid_through)>now && ['active','past_due'].includes(state.status) &&
     (!ends||ends>now) && (!state.ended_at||state.ended_at>now);
@@ -435,7 +448,7 @@ export async function commerceBilling({request,env,account,email,hasAccess,body,
     if(link.protocol!=='https:'||link.username||link.password)throw new Error('Invalid invoice link.');
     return new Response(null,{status:303,headers:{Location:link.href,'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'}});
   }
-  const cloud=offer==='cloud'?await readCloudEntitlement(db,account,env):null;
+  const cloud=offer==='cloud'?await readAccountCloudEntitlement(env,{id:account,email}):null;
   if(request.method==='POST'&&body.action==='portal'){
     if(!cloud?.manageAvailable)return reply({error:'No Cloud subscription to manage.'},404);
     const sub=await sql(db,`SELECT s.subscription_id,s.customer_id FROM commerce_subscriptions s JOIN commerce_orders o ON s.order_id=o.id

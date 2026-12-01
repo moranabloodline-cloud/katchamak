@@ -3,7 +3,7 @@ import {sendDraftopusAuthEmail} from "./draftopus-auth-email.mjs";
 import {draftopusAccountPage, draftopusPublicHome, draftopusSupport} from "./draftopus-auth-ui.mjs";
 import {legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccount} from "./draftopus-identities.mjs";
 import {demoWorkspaceData, readOnlyDemo} from "./read-only-demo.mjs";
-import {paddleCommerceWebhook, commerceAvailable, readCloudEntitlement} from "./paddle-commerce.mjs";
+import {paddleCommerceWebhook, commerceAvailable, readAccountCloudEntitlement} from "./paddle-commerce.mjs";
 import {projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell} from "./project-cloud-runtime.mjs";
 import {manageProjectApiKeys, readProjectWithApiKey} from "./project-api-keys.mjs";
 import {acknowledgeRecovery, cloudNoticeState, maintainCloudRecoveryNotices, notifyCloudCapacity, authorizeCloudMaintenance} from "./cloud-recovery-notices.mjs";
@@ -77,7 +77,7 @@ export default {
       }
       const profile = await profileResponse.json();
       const cloudAccess = checkCloud && profile.applicationAccess &&
-        (await readCloudEntitlement(env.DB, principal.id, env, Date.now(), request)).active;
+        (await readAccountCloudEntitlement(env, principal, Date.now(), request)).active;
       return { accountId: principal.id, applicationAccess: profile.applicationAccess, libraryPersistence: profile.libraryPersistence, cloudAccess };
     };
     if (url.pathname.startsWith("/api/v1/projects/")) {
@@ -168,7 +168,7 @@ export default {
       try {
         const exists = await env.DB.prepare("SELECT id,email FROM accounts WHERE id=?").bind(target).first();
         if (!exists) return new Response(null, {status:404, headers:privateHeaders});
-        const cloud = await readCloudEntitlement(env.DB, target, env, Date.now(), request);
+        const cloud = await readAccountCloudEntitlement(env, exists, Date.now(), request);
         const usage = await projectCloudUsage(env, target);
         return withSession(Response.json({subscriptionStatus:cloud.status,paidThrough:cloud.paidThrough,recoveryUntil:cloud.recoveryUntil,
           prospectivePolicy:cloud.prospectivePolicy,policyAcceptedAt:cloud.policyAcceptedAt,...await cloudNoticeState(env,exists,cloud),...usage}, {headers:privateHeaders}));
@@ -188,7 +188,7 @@ export default {
           request.headers.get("X-Draftopus-Account")===account.id) {
         return withSession(await projectCloudApi(request,env,{accountId:account.id,recoveryAccess:true}));
       }
-      const cloud = await readCloudEntitlement(env.DB, account.id, env, Date.now(), request);
+      const cloud = await readAccountCloudEntitlement(env, account, Date.now(), request);
       if(url.pathname==="/api/project-cloud/recovery-notice")return withSession(await acknowledgeRecovery(request,env,account,cloud));
       const notice=url.pathname==="/api/project-cloud"&&request.method==="GET"?await cloudNoticeState(env,account,cloud):{};
       return withSession(await projectCloudApi(request, env, {
@@ -229,7 +229,7 @@ export default {
         if (url.pathname === "/account") {
           if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
           const recoveryAccountId = !profile.applicationAccess &&
-            (await readCloudEntitlement(env.DB, account.id, env, Date.now(), request)).recoveryAccess ? account.id : undefined;
+            (await readAccountCloudEntitlement(env, account, Date.now(), request)).recoveryAccess ? account.id : undefined;
           return withSession(draftopusAccountPage({ email: profile.email, active: profile.applicationAccess, licensePlan: profile.license.plan,
             billingAvailable: commerceAvailable(env, "lifetime", request), recoveryAccountId,
             deletionAccountId: profile.accountDeletionAvailable ? account.id : undefined }));
