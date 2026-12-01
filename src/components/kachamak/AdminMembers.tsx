@@ -108,7 +108,7 @@ export function AdminMembers({accountId,revision,onChanged,onScrollTop}:{account
       </button>
     </header>
     <div className="flex flex-wrap items-center gap-2">
-      <label className="relative min-w-[min(15rem,100%)] flex-1">
+      <label className="relative flex-[1_1_15rem]">
         <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true"/>
         <Input className="h-8 pl-8 text-xs" aria-label="Search members by name or email" placeholder="Search members by name or email" value={search} onChange={e=>setSearch(e.target.value)}/>
       </label>
