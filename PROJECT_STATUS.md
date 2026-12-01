@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-02 — Prijava postojećeg korisnika u checkoutu.** Ako trenutna prijava nije povezana sa postojećim Draftopus nalogom, checkout prikazuje obrazac za prijavu i čuva Lifetime ili Cloud izbor. Potvrđen i povezan nalog nastavlja na izabranu ponudu. Obrazac podrške traži korake i podatke potrebne za prijavu problema.
+
 > **2026-12-01 — Performanse pretrage i linkova.** Pregled i umetanje linka do poznate beleške koriste samo lokaciju te beleške. Pretraga izvlači običan tekst po potrebi i ponovo ga koristi za neizmenjene beleške. Na probnom projektu sa 400 beležaka 12 pretraga je trajalo oko 73 ms, ranije 239 ms.
 
 > **2026-12-01 — Statusna traka radnog prostora.** Traka prikazuje zoom panela sleva nadesno, uključujući oba editora u Split režimu. Target i brojač reči čine jednu grupu koja prati sredinu radnog prostora. Kada nema dovoljno mesta, raspored se zbija i komande prikaza mogu da se skroluju vodoravno.
@@ -954,6 +956,10 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-02 — Prijava postojećeg korisnika u checkoutu
+
+Postojeća provera identiteta vezuje pristup za potvrđeni nalog. Ako ta veza nedostaje, korisnik može da ponovi prijavu ili otvori podršku direktno iz obrasca. Pregledač čuva samo izbor ponude i formatno proverenu referencu eventualne transakcije, čije vlasništvo i dalje proverava naplata. Izolovani testovi pokrivaju obe ponude, ponovnu prijavu i očuvanje postojećih naloga, licenci i kupovina.
 
 ### 2026-12-01 — Prvi prolaz kroz performanse
 

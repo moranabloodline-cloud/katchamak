@@ -129,6 +129,52 @@ try {
 } finally { globalThis.fetch = originalFetch; }
 console.log('Public offer, account actions, private routes and verified demo/workspace entry passed.');
 
+const conflictingUser = { id: crypto.randomUUID(), email: legacy.email };
+const token = user => user === conflictingUser ? 'legacy-session' : 'mapped-session';
+const authCookie = user => '__Host-draftopus-auth-test-project=base64-' + Buffer.from(JSON.stringify({
+  access_token: token(user), refresh_token: 'test-refresh', expires_at: Math.floor(Date.now() / 1000) + 3600,
+})).toString('base64url');
+const protectedTables = ['accounts', 'draftopus_identity_accounts', 'licenses', 'membership_purchases'];
+const snapshot = () => protectedTables.map(table => sql.query(`SELECT * FROM ${table}`).all());
+const before = snapshot();
+const transaction = 'txn_' + 't'.repeat(26);
+try {
+  globalThis.fetch = async (url, init) => {
+    assert.equal(String(url), issuer + '/auth/v1/user');
+    const authorization = new Headers(init.headers).get('Authorization');
+    const user = authorization === 'Bearer ' + token(conflictingUser) ? conflictingUser : verified;
+    assert.equal(authorization, 'Bearer ' + token(user));
+    return Response.json({ ...user, email_confirmed_at: new Date().toISOString() });
+  };
+  for (const [offer, reference, saved] of [['lifetime', 'invalid', ''], ['cloud', transaction, '.' + transaction]]) {
+    const initial = await request('/checkout?offer=' + offer + '&_ptxn=' + reference, { headers: { Cookie: authCookie(conflictingUser) } });
+    assert.equal(initial.status, 200);
+    const offerCookie = '__Host-draftopus-checkout=' + offer + saved;
+    assert.equal(initial.headers.get('Set-Cookie'), offerCookie + '; Max-Age=86400; Path=/; Secure; HttpOnly; SameSite=Lax');
+    const form = await initial.text();
+    assert.match(form, /<h1 id="auth-title">Sign in to continue checkout<\/h1>/);
+    assert.match(form, /method="post" action="\/auth\/sign-in\?next=membership"/);
+    assert.match(form, /href="\/auth\/forgot-password\?next=membership"/);
+    assert.doesNotMatch(form, /href="\/auth\/sign-up/);
+    const continuePath = '/auth/continue?next=membership';
+    const unresolved = await request(continuePath, { headers: { Cookie: authCookie(conflictingUser) + '; ' + offerCookie } });
+    assert.equal(unresolved.status, 200);
+    assert.equal(unresolved.headers.get('Location'), null);
+    assert.equal(unresolved.headers.get('Set-Cookie'), null);
+    assert.match(await unresolved.text(), /href="\/support"/);
+    const resumed = await request(continuePath, { headers: { Cookie: authCookie(verified) + '; ' + offerCookie } });
+    assert.equal(resumed.status, 303);
+    assert.equal(resumed.headers.get('Location'), '/checkout?offer=' + offer + (saved ? '&_ptxn=' + transaction : ''));
+    assert.match(resumed.headers.get('Set-Cookie'), /draftopus-checkout=; Max-Age=0/);
+  }
+  assert.equal((await request('/account', { headers: { Cookie: authCookie(conflictingUser) } })).status, 409);
+  assert.deepEqual(snapshot(), before);
+} finally { globalThis.fetch = originalFetch; }
+const support = await request('/support');
+assert.equal(support.status, 200);
+assert.match(await support.text(), /aria-describedby="support-message-help"/);
+console.log('Returning checkout retains its offer, resolves verified accounts, and provides contextual support.');
+
 // Use the legacy Sites identity on a separate fixture origin. No Paddle credentials are configured.
 const ownerId = 'owner-canonical';
 const cloudEnv = {...env,DRAFTOPUS_CLOUD_OWNER_ACCOUNT_ID:ownerId,

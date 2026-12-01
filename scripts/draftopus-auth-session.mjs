@@ -158,7 +158,7 @@ function providerAuthorizeUrl(value, config) {
   }
 }
 
-export async function handleDraftopusAuth(request, session, { signedInDestination } = {}) {
+export async function handleDraftopusAuth(request, session, { signedInDestination, checkoutPending } = {}) {
   const url = new URL(request.url);
   const { config, client } = session;
   if (url.origin !== config.origin || !authPaths.has(url.pathname)) return null;
@@ -168,8 +168,9 @@ export async function handleDraftopusAuth(request, session, { signedInDestinatio
   const signIn = '/auth/sign-in' + query;
   const onward = '/auth/continue' + query;
   const callback = config.origin + '/auth/callback' + query;
+  const checkoutSignIn = checkoutPending && next === 'membership';
   const page = (type, error, status) => draftopusAuthPage({
-    mode: type, next, googleEnabled: config.googleEnabled, providerOrigin: config.providerOrigin, error, status,
+    mode: type, next, googleEnabled: config.googleEnabled, providerOrigin: config.providerOrigin, error, status, checkoutSignIn,
   });
   const busy = (type, error) => error?.status === 429
     ? page(type, 'Too many attempts. Wait a moment and try again.', 429)
@@ -188,7 +189,8 @@ export async function handleDraftopusAuth(request, session, { signedInDestinatio
   if (mode === 'continue') {
     const user = await session.getVerifiedUser();
     if (!user) return redirect(signIn);
-    return redirect(sameOriginPath(await signedInDestination?.(next, user), config.origin));
+    const destination = await signedInDestination?.(next, user);
+    return destination instanceof Response ? destination : redirect(sameOriginPath(destination, config.origin));
   }
   if (mode === 'callback') {
     const code = url.searchParams.get('code');
@@ -217,7 +219,8 @@ export async function handleDraftopusAuth(request, session, { signedInDestinatio
     if (!config.googleEnabled) return page('sign-in', 'Google sign-in is currently unavailable.', 503);
     try {
       const { data, error } = await client.auth.signInWithOAuth({
-        provider: 'google', options: { redirectTo: callback, skipBrowserRedirect: true },
+        provider: 'google',
+        options: { redirectTo: callback, skipBrowserRedirect: true, ...(checkoutSignIn && { queryParams: { prompt: 'select_account' } }) },
       });
       const authorize = providerAuthorizeUrl(data?.url, config);
       return !error && authorize ? redirect(authorize) : busy('sign-in', error);
@@ -234,7 +237,7 @@ export async function handleDraftopusAuth(request, session, { signedInDestinatio
     try {
       const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: config.origin + '/auth/callback' });
       if (error?.status === 429 || error?.status >= 500) return busy(mode, error);
-      return redirect('/auth/reset-password');
+      return redirect('/auth/reset-password' + query);
     } catch { return busy(mode); }
   }
   if (mode === 'reset-password') {

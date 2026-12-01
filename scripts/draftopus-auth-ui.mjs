@@ -17,6 +17,7 @@ const styles = `
   p{margin:0;overflow-wrap:anywhere}.muted{color:var(--muted)}
   form{margin:0}.fields{display:grid;gap:14px;margin-top:19px}
   textarea{width:100%;min-height:8rem;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--field);color:var(--ink);font:inherit}
+  .support-message{display:grid;gap:5px}.support-message p{font-size:.9rem}
   label{display:grid;gap:5px;font-weight:600;font-size:.9rem}
   label span{font-weight:400;color:var(--muted)}
   input:not([type=hidden]){width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;
@@ -164,7 +165,11 @@ export async function draftopusSupport(request, env) {
     ${message ? '<p class="message" role="status">'+escapeHtml(message)+'</p>' : ''}
     <form class="fields" method="post" action="/support">
       <label>Your email<input required type="email" maxlength="254" name="email" autocomplete="email"></label>
-      <label>Message<textarea required minlength="10" maxlength="3000" name="message"></textarea></label>
+      <div class="support-message">
+        <label for="support-message">Message</label>
+        <p class="muted" id="support-message-help">Describe what happened, what you expected, and the steps to reproduce it. Include your device and browser. For a checkout issue, include the offer and order reference if you have one. Keep passwords, verification codes, and card details out of the message.</p>
+        <textarea id="support-message" required minlength="10" maxlength="3000" name="message" aria-describedby="support-message-help"></textarea>
+      </div>
       <button class="action primary" type="submit">Send message</button></form>`,status);
   if(request.method==='GET')return page();
   if(request.method!=='POST')return new Response(null,{status:405,headers:{Allow:'GET, POST'}});
@@ -198,7 +203,9 @@ export async function draftopusSupport(request, env) {
   } catch {return page('We could not confirm delivery. Please try again later.',503);}
 }
 
-export function draftopusAuthPage({ mode, next, googleEnabled, providerOrigin, error, status = 200 }) {
+const originalWorkspace = 'https://nikola-novel-studio.morana-bloodline.chatgpt.site/#library';
+
+export function draftopusAuthPage({ mode, next, googleEnabled, providerOrigin, error, status = 200, checkoutSignIn }) {
   const destination = readAuthDestination(next);
   const query = authDestinationQuery(destination);
   if (mode === 'forgot-password' || mode === 'reset-password') {
@@ -207,13 +214,13 @@ export function draftopusAuthPage({ mode, next, googleEnabled, providerOrigin, e
       ? 'If your address has a Draftopus account, check your email for a one-time code.'
       : 'Enter the email address you use for Draftopus. We’ll send you a recovery code.'}</p>
       ${error ? `<p class="message" role="alert">${escapeHtml(error)}</p>` : ''}
-      <form class="fields" method="post" action="/auth/${mode}">
+      <form class="fields" method="post" action="/auth/${mode}${query}">
         <label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
         ${resetting ? '<label>Recovery code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></label><label>New password<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>' : ''}
         <button class="action primary full" type="submit">${resetting ? 'Save new password' : 'Send recovery code'}</button></form>
-      <footer>${resetting ? '<p><a href="/auth/forgot-password">Request a new code</a></p>' : ''}<a href="/auth/sign-in">Back to sign in</a></footer>`, status);
+      <footer>${resetting ? `<p><a href="/auth/forgot-password${query}">Request a new code</a></p>` : ''}<a href="/auth/sign-in${query}">Back to sign in</a></footer>`, status);
   }
-  if (mode === 'password-updated') return renderPage('Password updated', '<p>Sign in with your new password to reopen your account.</p><div class="actions"><a class="action primary" href="/auth/sign-in">Sign in</a></div>', status);
+  if (mode === 'password-updated') return renderPage('Password updated', `<p>Sign in with your new password to reopen your account.</p><div class="actions"><a class="action primary" href="/auth/sign-in${query}">Sign in</a></div>`, status);
   if (mode === 'check-email') {
     return renderPage('Check your email', `<p class="muted">If registration can proceed, you’ll receive a confirmation link. Open it in this browser to finish creating your account.</p>
       <div class="actions"><a class="action primary" href="/auth/sign-in${query}">Back to sign in</a></div>`, status);
@@ -227,8 +234,9 @@ export function draftopusAuthPage({ mode, next, googleEnabled, providerOrigin, e
   const submitQuery = authDestinationQuery(destination || (newAccount ? 'demo' : ''));
   const label = newAccount ? 'Create account' : 'Sign in';
   const route = newAccount ? 'sign-up' : 'sign-in';
-  const title = newAccount ? 'Create your Draftopus account' : 'Sign in to Draftopus';
+  const title = newAccount ? 'Create your Draftopus account' : checkoutSignIn ? 'Sign in to continue checkout' : 'Sign in to Draftopus';
   const intro = newAccount ? 'Create a free account to explore the read-only demo. A lifetime license unlocks project editing.'
+    : checkoutSignIn ? 'Use the sign-in method for your existing Draftopus account. We’ll keep your selected offer and check your existing access after you sign in.'
     : 'Open your account, writing workspace, and license.';
   return renderPage(title, `<p class="muted">${intro}</p>
     ${error ? `<p class="message" role="alert">${escapeHtml(error)}</p>` : ''}
@@ -241,8 +249,9 @@ export function draftopusAuthPage({ mode, next, googleEnabled, providerOrigin, e
       <button class="action primary full" type="submit">${label}</button>
     </form>
     <footer>
-      ${newAccount ? '' : '<p><a href="/auth/forgot-password">Forgot password?</a></p>'}
+      ${newAccount ? '' : `<p><a href="/auth/forgot-password${query}">Forgot password?</a></p>`}
       <p>${newAccount ? `Already have an account? <a href="/auth/sign-in${query}">Sign in</a>`
+        : checkoutSignIn ? `If you only used a <a href="${originalWorkspace}">previous hosted workspace</a> or your sign-in still needs linking, <a href="/support">contact Draftopus support</a> and mention your offer and original workspace.`
         : `New to Draftopus? <a href="/auth/sign-up${query}">Create an account</a>`}</p>
       <p><a href="https://draftopus.com/reader">Read an excerpt</a></p>
     </footer>`, status, googleEnabled ? providerOrigin : undefined);
@@ -255,7 +264,7 @@ export function draftopusAccountPage({ email, active, licensePlan, billingAvaila
   if (existingAccount) {
     return renderPage('Your Draftopus account', `<p class="muted">${escapeHtml(email)}</p>
       <p class="message" role="status">This email belongs to an existing account. Use your original Draftopus workspace or contact support to link your sign-in.</p>
-      <div class="actions"><a class="action primary" href="https://nikola-novel-studio.morana-bloodline.chatgpt.site/#library">Open your original workspace</a></div>
+      <div class="actions"><a class="action primary" href="${originalWorkspace}">Open your original workspace</a></div>
       <footer><a href="/auth/logout">Sign out</a></footer>`, 409);
   }
   const action = active ? '<a class="action primary" href="/">Open Draftopus</a>'

@@ -1,6 +1,6 @@
 import {draftopusAuthConfig, openDraftopusAuth, handleDraftopusAuth} from "./draftopus-auth-session.mjs";
 import {sendDraftopusAuthEmail} from "./draftopus-auth-email.mjs";
-import {draftopusAccountPage, draftopusPublicHome, draftopusSupport} from "./draftopus-auth-ui.mjs";
+import {draftopusAccountPage, draftopusAuthPage, draftopusPublicHome, draftopusSupport} from "./draftopus-auth-ui.mjs";
 import {legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccount} from "./draftopus-identities.mjs";
 import {demoWorkspaceData, readOnlyDemo} from "./read-only-demo.mjs";
 import {paddleCommerceWebhook, commerceAvailable, readAccountCloudEntitlement} from "./paddle-commerce.mjs";
@@ -109,17 +109,20 @@ export default {
       const response = await accountApi(new Request(new URL("/api/account", url)), env, undefined, principal);
       return response.ok ? { profile: await response.json() } : { error: response };
     };
+    const checkoutSignInPage = () => draftopusAuthPage({
+      mode: "sign-in", next: "membership", checkoutSignIn: true,
+      googleEnabled: config.googleEnabled, providerOrigin: config.providerOrigin,
+    });
 
     if (session && url.pathname.startsWith("/auth/")) {
+      const pendingCheckout = checkoutAfterSignIn(request);
       const response = await handleDraftopusAuth(request, session, {
+        checkoutPending: Boolean(pendingCheckout),
         async signedInDestination(next, user) {
           const account = await independentDraftopusAccount(env.DB, config.providerOrigin, user, legacyEmails, accountDeletionEnabled(env));
+          if (next === "membership" && pendingCheckout) return account ? pendingCheckout : checkoutSignInPage();
           if (!account) return "/account";
           if (next === "demo") return "/demo";
-          if (next === "membership") {
-            const checkout = checkoutAfterSignIn(request);
-            if (checkout) return checkout;
-          }
           if (next === "account" || next === "membership") return "/account";
           const { profile } = await getProfile(account);
           return profile?.applicationAccess ? "/" : "/demo";
@@ -204,18 +207,18 @@ export default {
 
     if (config && !publicProtocol && !publicAsset) {
       if (!account) {
+        if (url.pathname === "/checkout" && (!user || readPage)) {
+          const offer = url.searchParams.get("offer")==="cloud" ? "cloud" : "lifetime";
+          const transaction = url.searchParams.get("_ptxn");
+          const result = user ? checkoutSignInPage() : toPage("/auth/sign-up?next=membership");
+          // Only the selected offer and a Paddle reference checked for ownership at checkout survive sign-in.
+          result.headers.append("Set-Cookie", checkoutCookie+"="+offer+(/^txn_[a-z0-9]{26}$/.test(transaction || "") ? "."+transaction : "")+"; Max-Age=86400"+checkoutCookieOptions);
+          return withSession(result);
+        }
         if (user) return withSession(draftopusAccountPage({ email: user.email, existingAccount: true }));
         if (appOrigin && readPage && (url.pathname === "/" || url.pathname === "/index.html")) {
           const authenticatedLink = ["settings", "folder-access", "project", "offer", "_ptxn"].some(key => url.searchParams.has(key));
           if (!authenticatedLink) return withSession(draftopusPublicHome(request));
-        }
-        if (url.pathname === "/checkout") {
-          const offer = url.searchParams.get("offer")==="cloud" ? "cloud" : "lifetime";
-          const transaction = url.searchParams.get("_ptxn");
-          const result = toPage("/auth/sign-up?next=membership");
-          // Only the offer and an ownership-checked Paddle reference survive authentication.
-          result.headers.append("Set-Cookie", checkoutCookie+"="+offer+(/^txn_[a-z0-9]{26}$/.test(transaction || "") ? "."+transaction : "")+"; Max-Age=86400"+checkoutCookieOptions);
-          return withSession(result);
         }
         const next = url.pathname === "/demo" ? "?next=demo" : url.pathname === "/account" ? "?next=account" : "";
         return withSession(toPage("/auth/sign-up" + next));
