@@ -33,7 +33,7 @@ useKachamak.setState({ novels: [book], activeNovelId: book.id, activeTab: 'binde
 const root = createRoot(document.body.appendChild(document.createElement('div')));
 await React.act(async () => root.render(React.createElement(NotesSection, { section: 'binder' })));
 const editor = side => document.querySelector(`[data-pane="${side}"] [contenteditable="true"]`);
-const count = () => document.querySelector('[aria-label="View mode"]').parentElement.querySelector(':scope > span').textContent.trim();
+const count = () => document.querySelector('.workspace-status-bar span[title^="Words in this document"], .workspace-status-bar span[title="No document in the active pane"]').textContent.trim();
 async function clickPane(side, expected) {
   await React.act(async () => editor(side).dispatchEvent(new dom.MouseEvent('pointerdown', { bubbles: true })));
   assert.equal(useKachamak.getState().activePane, side);
