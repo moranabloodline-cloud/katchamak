@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-02 — Poetry u Publishu.** Fabrički stil za zbirke poezije koristi format 5,5 × 8,5 in, EB Garamond 11,5/15,18 pt za stihove i kurziv od 17 pt za naslove. Prelom čuva ručne prelome stihova i prazne redove. Katalog v16 ažurira fabrički stil uz iste ID-jeve i veze. Prilagođeni stilovi zadržavaju sačuvana podešavanja.
+
 > **2026-12-02 — Short Stories u Publishu.** Fabrički stil za zbirke priča koristi format 5,5 × 8,5 in, ugrađeni Source Serif 4 za tekst 11,5/15,64 pt i Oswald od 22 pt za naslove. Svaka priča počinje na novoj strani i ima stavku u sadržaju. Katalog v15 ažurira fabrički stil uz iste ID-jeve i veze. Prilagođeni stilovi čuvaju podešavanja.
 
 > **2026-12-02 — Historical Fiction u Publishu.** Fabrički stil koristi format 6 × 9 in, ugrađeni EB Garamond za tekst 12/15,96 pt i Forum od 24 pt za naslove. Katalog v14 ažurira fabrički stil uz iste ID-jeve i veze. Prilagođeni stilovi čuvaju sačuvana podešavanja.
@@ -1002,6 +1004,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-12-02 — Podešavanja za Poetry.** [Selected Poems Mary Oliver](https://cdn.penguin.co.uk/dam-assets/books/9780241810187/9780241810187-sample.pdf) koristi Dante za stihove i Dante Italic za naslove, uz belinu širine reda između strofa. [100 Queer Poems](https://cdn.penguin.co.uk/dam-assets/books/9781529115338/9781529115338-sample.pdf) koristi Sabon, a [Poems from an Attic](https://cdn.penguin.co.uk/dam-assets/books/9781784746124/9781784746124-sample.pdf) Minion Pro. Fabrički Poetry koristi EB Garamond, levo poravnate stihove bez automatske podele reči i nenumerisane naslove. Uzastopne strofe sa prelomima stihova odvaja jedan red beline. Margine su 23 mm unutra, 17 mm spolja, 22 mm gore i 30 mm dole. Uključene su naslovna i autorskopravna strana i sadržaj. Svaka pesma počinje na novoj strani.
 
 - **2026-12-02 — Numeracija u pregledu štampe.** Folija u donjoj margini koristi broj iz preloma, pa pri prikazu jedne strane odgovara broju u sadržaju. Naslovna i druge strane za koje je folija isključena ostaju bez prikazanog broja.
 

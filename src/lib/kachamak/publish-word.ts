@@ -134,7 +134,12 @@ export async function wordEdition(book:Publication,s:BookStyle){
       const h=/^H[1-6]$/.test(tag),chapter=tag==='H1',open=node.classList.contains('opening');
       const block=h&&!chapter?s.blocks.Subheading:node.closest('blockquote')?s.blocks.Quote:node.closest('pre,.verse')?s.blocks.Verse:node.closest('.letter')?s.blocks.Letter:node.closest('aside,.aside')?s.blocks.Aside:undefined;
       const decoration=['ornament','number','scene'].includes(cls);
-      const format:IRunOptions={font:h?s.headingFont:s.bodyFont,color:h?s.heading.slice(1):decoration?accent:ink,bold:h||!!node.closest('th'),italics:block?.italic,size:Math.round(2*(chapter?s.headingSize:s.size*(block?.size??1)))};
+      const italicTitle=chapter&&node.parentElement?.classList.contains('chapter-head')&&s.chapterItalic;
+      const poetry=s.sampleGenre==='Poetry';
+      const stanza=poetry&&node.matches('pre,.verse');
+      const startsStanza=stanza&&node.previousElementSibling?.matches('pre,.verse');
+      const emptyVerseLine=poetry&&tag==='P'&&node.childNodes.length===1&&node.firstElementChild?.tagName==='BR';
+      const format:IRunOptions={font:h?s.headingFont:s.bodyFont,color:h?s.heading.slice(1):decoration?accent:ink,bold:(h&&!italicTitle)||!!node.closest('th'),italics:italicTitle||block?.italic,size:Math.round(2*(chapter?s.headingSize:s.size*(block?.size??1)))};
       let lead:TextRun|undefined;
       if(open && s.initial!=='Normal'){
         // Match the opening punctuation and the first letter with its combining marks as a single initial.
@@ -149,7 +154,7 @@ export async function wordEdition(book:Publication,s:BookStyle){
           lead=new TextRun({text:first[1],font:s.headingFont,color:accent,size:Math.round(s.size*(s.initial==='Drop cap'?5:3.5))});
         }
       }
-      const content=await inline(node,format);
+      const content=emptyVerseLine?[]:await inline(node,format);
       if(lead){
         if(s.initial==='Drop cap')result.push(new Paragraph({frame:{type:'alignment',alignment:{x:'left',y:'top'},anchor:{horizontal:'text',vertical:'text'},lines:3,dropCap:'drop',space:{horizontal:55,vertical:0}},children:[lead]}));
         else content.unshift(lead);
@@ -165,10 +170,10 @@ export async function wordEdition(book:Publication,s:BookStyle){
       const nextInFigure=header?.tagName==='FIGURE'?node.nextElementSibling:null;
       const keepWithCaption=nextInFigure!==null&&(tag==='FIGCAPTION'||nextInFigure.tagName==='FIGCAPTION');
       const settings:IParagraphOptions={
-        heading:h?headingLevels[Number(tag[1])-1]:undefined,keepNext:h||chapterHeader||keepWithCaption,
+        heading:h?headingLevels[Number(tag[1])-1]:undefined,keepNext:h||chapterHeader||keepWithCaption,keepLines:stanza||undefined,
         alignment:decorated?AlignmentType.CENTER:opts.alignment??alignment[block?.align??s.align],
         indent:opts.indent??{firstLine:tag==='P'&&!node.closest('td,th')&&!block&&!opts.alignment&&(!open||s.firstIndent)?Math.round(s.indent*space):0},
-        spacing:{line:Math.round(240*s.leading),before:headerStart?mm(height*(titlePage ? .19 : s.sink/100)):decorated?Math.round(space*s.dividerGap):undefined,after:Math.round(space*(titleEnd?s.chapterGap:decorated?s.dividerGap:s.paragraphGap))},
+        spacing:{line:Math.round(240*s.leading),before:headerStart?mm(height*(titlePage ? .19 : s.sink/100)):decorated?Math.round(space*s.dividerGap):startsStanza?Math.round(space*(s.paragraphGap||s.leading)):undefined,after:Math.round(space*(titleEnd?s.chapterGap:decorated?s.dividerGap:stanza?0:s.paragraphGap))},
         border:block?.rule?{left:{style:BorderStyle.SINGLE,color:accent,size:8,space:6}}:undefined,
         children:content
       };

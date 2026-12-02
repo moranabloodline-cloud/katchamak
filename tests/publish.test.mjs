@@ -488,13 +488,61 @@ for(const entry of storyEntries){
 }
 const shortStoriesHtml=htmlEdition(shortStoriesEdition,shortStoriesStyle);
 assert.ok(shortStoriesHtml.includes('.scene+p{text-indent:0}')&&shortStoriesHtml.includes('article.chapter{break-before:page}'));
+const poetryNode=house().children[11];
+const legacyPoetry={...legacy,sampleGenre:'Poetry',trim:'5.5 × 8.5 in',
+  size:12,leading:1.4,headingSize:18,indent:0,align:'left',hyphens:false,
+  chapterAlign:'left',numbering:'None',sink:5,chapterGap:2,running:false,divider:'None',
+  top:23,bottom:24,inner:22,outer:17};
+const stockPoetry={...poetryNode,bookStyle:legacyPoetry,links:[shortStories.id]};
+const customPoetry={...stockPoetry,id:'custom-poetry',bookStyle:{...legacyPoetry,headingSize:19}};
+const catalogV15={...shortStoriesUpgrade,publishStyleCatalogVersion:15,sections:{...shortStoriesUpgrade.sections,
+  publish:[{...house(),children:[shortStories,stockPoetry,customPoetry]}]
+}};
+const poetryUpgrade=refreshHouseStyles(catalogV15);
+assert.deepEqual(poetryUpgrade.sections.publish[0].children,[
+  shortStories,{...stockPoetry,bookStyle:poetryNode.bookStyle},customPoetry,
+]);
+assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV15]},99).novels,[poetryUpgrade]);
+assert.equal(refreshHouseStyles(poetryUpgrade),poetryUpgrade);
+const poetryStyle=poetryNode.bookStyle;
+assert.deepEqual([poetryStyle.trim,poetryStyle.bodyFont,poetryStyle.headingFont,poetryStyle.size,poetryStyle.leading,poetryStyle.headingSize],
+  ['5.5 × 8.5 in','EB Garamond','EB Garamond',11.5,1.32,17]);
+assert.deepEqual([poetryStyle.chapterItalic,poetryStyle.chapterAlign,poetryStyle.numbering,poetryStyle.divider,poetryStyle.recto],
+  [true,'left','None','None',false]);
+const poem={...book().sections.binder[0],id:'poem-1',title:'Low tide in Čačak',
+  content:'<p>Even the tide was slow.<br>    A bell rang twice.</p><pre>Први стих\nДруги стих</pre><p><br></p><p>A line by itself.</p><p>Another separate line.</p>'};
+const poetryBook={...book(),sections:{...book().sections,binder:[poem]},publishManuscript:undefined};
+const poetryEdition=publication(poetryBook,poetryStyle);
+const poetryBody=poetryEdition.sections.find(section=>section.kind==='chapter').html;
+assert.match(poetryBody,/<p class="verse">Even the tide was slow\.<br>    A bell rang twice\.<\/p><pre>Први стих\nДруги стих<\/pre><p><br><\/p>/);
+assert.match(poetryBody,/<p class="opening"><span class="lead">A line by itself\.<\/span><\/p><p>Another separate line\.<\/p>/);
+const poetryHtml=htmlEdition(poetryEdition,poetryStyle);
+assert.match(poetryHtml,/chapter-head h1\{[^}]*font-style:italic;font-weight:400/);
+assert.match(poetryHtml,/article\.chapter pre\+pre\{margin-top:1\.32em\}/);
+assert.ok(!publication(poetryBook,shortStoriesStyle).sections.find(section=>section.kind==='chapter').html.includes('class="verse"'));
+const poetryEpub=unzipSync(new Uint8Array(await epubEdition(poetryEdition,poetryStyle).arrayBuffer()));
+const poemXhtml=strFromU8(poetryEpub['Book/section-4.xhtml']);
+assert.match(poemXhtml,/class="verse"/);
+assert.match(poemXhtml,/A bell rang twice\./);
+assert.match(strFromU8(poetryEpub['Book/style.css']),/white-space:pre-wrap/);
+const poetryWord=unzipSync(new Uint8Array(await (await wordEdition(poetryEdition,poetryStyle)).arrayBuffer()));
+const wordPoem=xml(strFromU8(poetryWord['word/document.xml']));
+const poemParagraphs=[...wordPoem.getElementsByTagName('w:p')];
+const wordTitle=poemParagraphs.find(p=>p.textContent==='Low tide in Čačak'&&p.getElementsByTagName('w:i').length);
+assert.ok(wordTitle);
+const wordStanza=poemParagraphs.find(p=>p.textContent.includes('Други стих'));
+assert.equal(wordStanza.getElementsByTagName('w:br').length,1);
+assert.equal(wordStanza.getElementsByTagName('w:spacing')[0].getAttribute('w:before'),String(Math.round(11.5*20*1.32)));
+assert.equal(wordStanza.getElementsByTagName('w:keepLines').length,1);
+assert.equal(wordStanza.nextElementSibling.getElementsByTagName('w:br').length,0);
 const {bookFontCss,bookFontAssets}=await import('../src/lib/kachamak/publish-fonts.ts');
 const {readFileSync}=await import('node:fs');
 const fontVariants={forum:['roman'],oswald:['roman'],tinos:['roman','italic','bold','bold-italic'],'ibm-plex-mono':['roman','italic','bold','bold-italic']};
 for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif-4','cormorant-garamond']],
   [science,['eb-garamond','source-sans-3']],[mystery,['source-serif-4']],[thriller,['tinos','source-sans-3']],
   [suspense,['eb-garamond']],[horror,['alegreya','ibm-plex-mono']],[romance,['eb-garamond','nunito']],
-  [adventure,['eb-garamond','cormorant-garamond']],[historical,['eb-garamond','forum']],[shortStories,['source-serif-4','oswald']]]){
+  [adventure,['eb-garamond','cormorant-garamond']],[historical,['eb-garamond','forum']],[shortStories,['source-serif-4','oswald']],
+  [poetryNode,['eb-garamond']]]){
   const s=node.bookStyle,assets=bookFontAssets(s);
   assert.deepEqual(assets.licenses,expected.map(prefix=>prefix+'-LICENSE.txt'));
   assert.deepEqual(assets.faces.map(({file})=>file),expected.flatMap(prefix=>

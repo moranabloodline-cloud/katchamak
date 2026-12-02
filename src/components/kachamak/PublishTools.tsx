@@ -50,6 +50,7 @@ export function PublishTools({novel,name,style:s,change,save,inspect,print}:{nov
     <Group title="Chapter design">
       <Pick label="Numbering" options={['Arabic','Roman','None']} value={s.numbering} change={v=>patch('numbering',v)}/>
       <Pick label="Title alignment" options={['left','center','right']} value={s.chapterAlign} change={v=>patch('chapterAlign',v)}/>
+      {s.sampleGenre==='Poetry'&&<Check label="Italic titles" value={s.chapterItalic??false} change={v=>patch('chapterItalic',v||undefined)}/>}
       <Amount label="Title offset (%)" min={0} max={30} step={1} value={s.sink} change={v=>patch('sink',v)}/>
       <Pick label="Chapter ornament" options={ornaments} value={s.ornament} change={v=>patch('ornament',v)}/>
       <Amount label="After title (em)" min={.3} max={4} value={s.chapterGap} change={v=>patch('chapterGap',v)}/>

@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 15;
+export const houseStyleCatalogVersion = 16;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -195,6 +195,23 @@ const shortStories = preset('Short Stories', paperbackFiction, {
   pages:['Title page','Copyright','Contents'],
 });
 
+const legacyPoetry = preset('Poetry', fiction, {
+  trim:'5.5 × 8.5 in', bodyFont:'Palatino Linotype', headingFont:'Palatino Linotype',
+  size:12, leading:1.4, indent:0, align:'left', hyphens:false, headingSize:18,
+  chapterAlign:'left', numbering:'None', sink:5, chapterGap:2, running:false, divider:'None',
+  top:23, bottom:24, inner:22, outer:17,
+  blocks:{...fiction.blocks,Verse:{italic:false,size:1,align:'left',rule:false}},
+});
+// Oliver's Selected Poems uses Dante Roman and Italic with a full blank line between stanzas.
+// The Garamond tradition is also represented by Sabon in 100 Queer Poems.
+const poetry = preset('Poetry', paperbackFiction, {
+  trim:'5.5 × 8.5 in', size:11.5, leading:1.32, headingSize:17,
+  indent:0, align:'left', hyphens:false, numbering:'None', chapterItalic:true,
+  chapterAlign:'left', sink:4, chapterGap:1.8, divider:'None', dividerGap:.5,
+  top:22, bottom:30, outer:17, recto:false,
+  pages:['Title page','Copyright','Contents'],
+});
+
 export const houseStyles = [
   literaryFiction,
   fantasy,
@@ -208,13 +225,7 @@ export const houseStyles = [
   historicalFiction,
   shortStories,
   // https://www.ingramspark.com/blog/what-to-consider-when-publishing-poetry
-  preset('Poetry', fiction, {
-    trim:'5.5 × 8.5 in', bodyFont:'Palatino Linotype', headingFont:'Palatino Linotype',
-    size:12, leading:1.4, indent:0, align:'left', hyphens:false, headingSize:18,
-    chapterAlign:'left', numbering:'None', sink:5, chapterGap:2, running:false, divider:'None',
-    top:23, bottom:24, inner:22, outer:17,
-    blocks:{...fiction.blocks,Verse:{italic:false,size:1,align:'left',rule:false}}
-  }),
+  poetry,
   // Sizes below are for live captions and prose; lettering inside artwork stays in the image.
   preset('Comics', illustrated, {
     headingFont:'Arial', headingSize:18, size:10.5, chapterGap:.45, pages:['Title page','Copyright']
@@ -289,6 +300,7 @@ const revisions = [
   {version:13, previous:legacyAdventure, replacement:adventure},
   {version:14, previous:legacyHistoricalFiction, replacement:historicalFiction},
   {version:15, previous:legacyShortStories, replacement:shortStories},
+  {version:16, previous:legacyPoetry, replacement:poetry},
 ].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
 const originalGenres=new Map([...houseStyles.map(p=>[settingsKey(p.style),p.name] as const),
   ...revisions.map(p=>[p.originalKey,p.name] as const)]);
