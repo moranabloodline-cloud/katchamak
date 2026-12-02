@@ -22,6 +22,7 @@ import './canvas.css';
 import {CanvasBoard} from './CanvasBoard';
 import {CanvasPagePreview} from './CanvasPagePreview';
 import {CanvasStoryBoard} from './CanvasStoryBoard';
+import {findPlanningStoryBoard} from '@/lib/kachamak/planning-story-boards';
 import type {CanvasFile} from '@/lib/kachamak/canvas-file';
 import {canvasToolLabel,toolsByKind} from './CanvasTools';
 import {CanvasItemEditor,newCanvasBlock} from './CanvasItemEditor';
@@ -119,7 +120,7 @@ export function ProjectHomepage({novel,pageId=HOME_ROOT,onShowPages,toolsHost,on
     else setEditor({original,cell:original?.cell??cell});};
   const preview=page.blocks.find(block=>block.id===previewId);
   const details=preview&&blockDisplay(preview,byId,titles,novel.gallery);
-  const describe=(target:HomeTarget)=>target.kind==='page'?(titles.get(target.id)??'Unavailable page'):target.kind==='note'?(byId.get(target.id)?.title||'Unavailable note'):target.kind==='web'?new URL(target.url).hostname:(TABS.find(t=>t.key===target.tab)?.label??target.tab);
+  const describe=(target:HomeTarget)=>target.kind==='page'?(titles.get(target.id)??findPlanningStoryBoard(novel,target.id)?.title??'Unavailable page'):target.kind==='note'?(byId.get(target.id)?.title||'Unavailable note'):target.kind==='web'?new URL(target.url).hostname:(TABS.find(t=>t.key===target.tab)?.label??target.tab);
   const openTarget=(target:HomeTarget)=>{
     setMessage('');
     if(target.kind==='page'){

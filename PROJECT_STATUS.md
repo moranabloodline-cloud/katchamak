@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-02 — Story Boards u Planningu.** Migracija v86 premešta postojeće Story Boards u folder sa istim nazivom u Planningu. Čuva scene, tokove radnje, veze i stare Canvas adrese. Levi panel prikazuje komande za aktivan tab i cilj desnog klika. Obične beleške i folderi mogu da promene tip uz isti sadržaj i podstavke.
+
 > **2026-12-02 — Statički fajlovi tokom objave i React provere.** Produkcijski build koristi arhivu prethodne verzije da već otvoreni tabovi i dalje dobiju verzionisane fajlove. Provera Workera poredi njihov sadržaj sa prethodnom arhivom. Ispravljene su React provere i Page Format test. GitHub workflow proverava lint za izvorni kod i build skripte.
 
 > **2026-12-02 — Proširene automatske provere.** GitHub workflow uključuje Administration, brisanje naloga, naplatu sa simuliranim transakcijama, Cloud i dodatne provere editora. Cloud integracioni test dobija izdvojeno PostgreSQL okruženje. Cloud skripte imaju eksplicitnu razvojnu zavisnost od tsx. README dokumentuje stare API i folder putanje.
@@ -972,6 +974,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-12-02 — Planning, kontekstni meniji i konverzija.** Story Boards koriste postojeći pregled i uređivanje iz Planninga. Broj verzije šeme je 86. Stari linkovi do tabli otvaraju Planning. Red i prazna površina levog panela nude odgovarajuće komande u svakom tabu. Obična beleška i folder dele editor. Konverzija čuva ID, formatiranje, linkove, boju i podstavke, a koristi standardnu popunjenu ikonu foldera.
 
 ### 2026-12-02 — Kontinuitet otvorenih tabova i održavanje React koda
 

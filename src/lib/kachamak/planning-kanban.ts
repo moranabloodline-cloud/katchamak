@@ -2,10 +2,6 @@ import {v5 as namedUuid} from 'uuid';
 import type {NoteNode, Novel, TabKey, ViewMode} from './types';
 import {findNode, forEachNode} from './utils';
 
-export function containsKanbanBoard(node: NoteNode): boolean {
-  return !!node.kanban || node.children.some(containsKanbanBoard);
-}
-
 const migrationSources = new WeakMap<NoteNode[], {book: Novel; folderId: string}>();
 
 export function kanbanMigrationSource(book: Novel) {
@@ -69,12 +65,16 @@ type BoardSelection = {
   novels?: Novel[];
 };
 
-export function selectedPlanningBoard(state: BoardSelection): (NoteNode & Required<Pick<NoteNode, 'kanban'>>) | null {
+export function selectedPlanningNote(state: BoardSelection): NoteNode | null {
   const {activeTab, selectedNodeId, view} = state;
   if (!selectedNodeId || view === 'homepage' || (activeTab !== 'planning' && !activeTab.startsWith('note:'))) return null;
   const roots = state.novels?.find(book => book.id === state.activeNovelId)?.sections.planning ?? [];
   const scoped = activeTab.startsWith('note:') ? findNode(roots, activeTab.slice(5)) : null;
   if (activeTab !== 'planning' && !scoped) return null;
-  const node = findNode(scoped ? [scoped] : roots, selectedNodeId);
+  return findNode(scoped ? [scoped] : roots, selectedNodeId) ?? null;
+}
+
+export function selectedPlanningBoard(state: BoardSelection): (NoteNode & Required<Pick<NoteNode, 'kanban'>>) | null {
+  const node = selectedPlanningNote(state);
   return node?.kanban ? node as NoteNode & Required<Pick<NoteNode, 'kanban'>> : null;
 }

@@ -4,7 +4,7 @@ import { v5 as namedUuid } from 'uuid';
 import { TABS, type NoteNode, type Novel, type SectionKey, type WorkspaceTabKey } from './types';
 import { ancestorIds, cloudNoteLevels, findNodeInNovel, forEachNode, uid } from './utils';
 import { isWorkspaceTabHidden, workspaceTabs } from './workspace-tabs';
-import {containsKanbanBoard} from './planning-kanban';
+import {containsPlanningBoard, findPlanningStoryBoard} from './planning-story-boards';
 import { removeUnavailableNoteLinks } from './link-review';
 import { noteLinkInstructions, noteLinkTitle } from './note-links';
 import { HOME_ROOT, homepageEntry, type HomePageEntry, type HomeTarget } from './homepage';
@@ -35,7 +35,7 @@ export function cloneDestinationTabs(source:Novel, sourceTab:WorkspaceTabKey, de
   const kind=tabKind(source,sourceTab);
   if(kind==='canvas'||kind==='gallery')return [{key:kind,label:kind==='canvas'?'Canvas':'Gallery'}];
   const location=noteLocation(source,sourceTab);
-  if (location && (location.node ? [location.node] : source.sections[location.section] ?? []).some(containsKanbanBoard)) {
+  if (location && (location.node ? [location.node] : source.sections[location.section] ?? []).some(containsPlanningBoard)) {
     const planning = workspaceTabs(destination).filter(tab => noteLocation(destination, tab.key)?.section === 'planning');
     return planning.some(tab => tab.key === 'planning') ? planning : [{key:'planning',label:'Planning'}, ...planning];
   }
@@ -238,6 +238,26 @@ export function cloneWorkspaceTab(source: Novel, sourceTab: WorkspaceTabKey, des
     if(node.noteMap?.kind==='gallery')node.noteMap={...node.noteMap,image:transferImage(node.noteMap.image)!};
     if(node.bookStyle?.chapterImage)node.bookStyle={...node.bookStyle,chapterImage:transferImage(node.bookStyle.chapterImage)};
     if(node.kanban)node.kanban={...node.kanban,columns:node.kanban.columns.map(column=>({...column,cards:column.cards.map(card=>({...card,cover:transferImage(card.cover)}))}))};
+    if (node.storyBoardPage) {
+      const page = node.storyBoardPage;
+      delete page.legacyPageId;
+      for (const scene of page.storyBoard.scenes) {
+        scene.noteId = scene.noteId ? mapping.get(scene.noteId)?.id : undefined;
+      }
+      const remapTarget = (target?: HomeTarget): HomeTarget | undefined => {
+        if (target?.kind === 'note' || target?.kind === 'page') {
+          const sourceId = target.kind === 'page' ? findPlanningStoryBoard(source, target.id)?.id : target.id;
+          const id = sourceId && mapping.get(sourceId)?.id;
+          return id ? {kind:'note', id} : undefined;
+        }
+        return target;
+      };
+      page.blocks = page.blocks.map(block => ({...block, image:transferImage(block.image),
+        mapId:block.mapId ? copyMap(block.mapId)?.id : undefined, target:remapTarget(block.target),
+        text:mapEditorImageRefs(remapHtml(block.text, mapping, true), transferImage),
+        links:block.links?.flatMap(link => {const target = remapTarget(link.target); return target ? [{...link, target}] : [];}),
+      }));
+    }
     for (const block of node.promptBlocks ?? []) {
       if (typeof block.componentId === 'string') block.componentId = mapping.get(block.componentId)?.id ?? null;
       if (block.kind !== 'context') continue;

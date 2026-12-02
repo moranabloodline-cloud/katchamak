@@ -45,9 +45,10 @@ import { familyDeletionImpact } from "@/lib/kachamak/family-tree";
 import { WorkspaceNavigation } from "./WorkspaceNavigation";
 import { TemplatePicker } from "./TemplatePicker";
 import {workspaceTabNameTaken} from '@/lib/kachamak/workspace-tabs';
-import {containsKanbanBoard} from '@/lib/kachamak/planning-kanban';
+import {containsPlanningBoard, isPlanningBoard} from '@/lib/kachamak/planning-story-boards';
+import {canConvertNote} from '@/lib/kachamak/note-kind';
 import { toast } from "sonner";
-import {ContextMenu,ContextMenuTrigger,ContextMenuContent,ContextMenuItem,ContextMenuSeparator} from "@/components/ui/context-menu";
+import {ContextMenu,ContextMenuTrigger,ContextMenuContent,ContextMenuItem,ContextMenuCheckboxItem,ContextMenuSeparator} from "@/components/ui/context-menu";
 
 import {branchSources,insideBranches,noteParents,type BranchSource} from '@/lib/kachamak/tree-move';
 import {useTreeSelection} from './useTreeSelection';
@@ -101,7 +102,7 @@ interface TreeDnd {
 }
 
 interface TreeRowProps {
-  onTemplate: (parentId: string) => void;
+  onTemplate: (parentId: string | null) => void;
   node: NoteNode;
   section: SectionKey;
   depth: number;
@@ -111,10 +112,78 @@ interface TreeRowProps {
   onDismissReveal?: () => void;
 }
 
+type TreeMenuItem = typeof DropdownMenuItem | typeof ContextMenuItem;
+
+function CreateTreeItems({Item, section, parent, onTemplate}: {
+  Item: TreeMenuItem;
+  section: SectionKey;
+  parent: NoteNode | null;
+  onTemplate: (id: string | null) => void;
+}) {
+  const id = parent?.id ?? null;
+  const create = (kind: Parameters<ReturnType<typeof useKachamak.getState>['addNode']>[2], title?: string) =>
+    useKachamak.getState().addNode(section, id, kind, title);
+  const folder = <Item onSelect={() => create('folder', 'New folder')}>New folder</Item>;
+
+  if (section === 'maps' || section === 'publish') {
+    const label = section === 'maps' ? 'New map' : 'New style';
+    return <><Item onSelect={() => create('doc', label)}>{label}</Item>{folder}</>;
+  }
+  if (section === 'finance') {
+    return <>
+      {folder}
+      <Item onSelect={() => addFinanceNote(id, 'income')}>+ Income</Item>
+      <Item onSelect={() => addFinanceNote(id, 'expense')}>+ Expense</Item>
+    </>;
+  }
+  if (section === 'family') {
+    return <>
+      <Item onSelect={() => create('doc', 'New family tree')}>New family tree</Item>
+      {folder}
+      <Item onSelect={() => onTemplate(id)}>Insert Template</Item>
+    </>;
+  }
+  const title = parent?.title;
+  return <>
+    {section === 'timeline' && <>
+      <Item onSelect={() => addTimelineNote(section, id, 'event')}><Zap className="mr-2 h-4 w-4"/>Add Event</Item>
+      <Item onSelect={() => addTimelineNote(section, id, 'period')}><Hourglass className="mr-2 h-4 w-4"/>Add Time Period</Item>
+    </>}
+    <Item onSelect={() => create('doc')}>{parent ? 'Create note' : 'Create top-level note'}</Item>
+    {folder}
+    {section === 'planning' && <>
+      <Item onSelect={() => create('kanban-board')}>{parent?.kanban ? 'New sub-board' : 'New Kanban board'}</Item>
+      <Item onSelect={() => create('story-board')}>New Story Board</Item>
+    </>}
+    {section === 'prompts' && <>
+      <Item onSelect={() => create('prompt')}>New prompt</Item>
+      <Item onSelect={() => create('scene-beat-prompt')}>New scene beat prompt</Item>
+      {title === 'Scene Summarizations' && <Item onSelect={() => create('scene-summary-prompt')}>New scene summary prompt</Item>}
+      {title === 'Text Replacements' && <>
+        <Item onSelect={() => create('expand-prompt')}>New Expand prompt</Item>
+        <Item onSelect={() => create('rephrase-prompt')}>New Rephrase prompt</Item>
+        <Item onSelect={() => create('shorten-prompt')}>New Shorten prompt</Item>
+      </>}
+      {title === 'Workshop Chats' && <>
+        <Item onSelect={() => create('developmental-editor-prompt')}>New Developmental Editor prompt</Item>
+        <Item onSelect={() => create('general-chat-prompt')}>New General Chat prompt</Item>
+        <Item onSelect={() => create('scene-beats-from-summary-prompt')}>New Scene Beats from Summary prompt</Item>
+      </>}
+      <Item onSelect={() => create('prompt-component')}>New prompt component</Item>
+    </>}
+    <Item onSelect={() => onTemplate(id)}>Insert Template</Item>
+  </>;
+}
+
+function canCreateChild(section: SectionKey, node: NoteNode) {
+  if (section === 'maps' || section === 'publish') return node.kind === 'folder';
+  return section !== 'finance' || !node.transaction;
+}
+
 function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissReveal, onTemplate }: TreeRowProps) {
   const selected = useKachamak((s) => s.selectedNodeId === node.id);
   const renaming = useKachamak((s) => s.renamingNodeId === node.id);
-  const { select: selectNode, updateNode, addNode, deleteNode, moveNodeTo, duplicateNode, sortChildren, setRenamingNode } = useKachamak.getState();
+  const { select: selectNode, updateNode, deleteNode, moveNodeTo, duplicateNode, sortChildren, setRenamingNode } = useKachamak.getState();
   const select=(id:string|null)=>{
     selectNode(id);
     dnd.onActivate?.();
@@ -124,7 +193,7 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
       const state = useKachamak.getState();
       if (state.view === 'corkboard' || state.view === 'list') {
         const target = findNode(state.novels.find(book => book.id === state.activeNovelId)?.sections.planning ?? [], id);
-        if (target && target.kind !== 'folder' && !target.kanban) state.setView('write');
+        if (target && !isPlanningBoard(target)) state.setView('write');
       }
     }
   };
@@ -133,9 +202,10 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
   const [pickerOpen, setPickerOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [contextOpen, setContextOpen] = useState(false);
 
   const [deleteInBook, setDeleteInBook] = useState<string | null>(null);
-  const needsBook = menuOpen || moveOpen || deleteInBook !== null;
+  const needsBook = menuOpen || contextOpen || moveOpen || deleteInBook !== null;
   const novel = useKachamak((s) => needsBook ? s.novels.find((n) => n.id === s.activeNovelId) : undefined);
   const impact = novel && section === 'family' && deleteInBook === novel.id
     ? familyDeletionImpact(novel, node.id) : null;
@@ -222,7 +292,7 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
     n.children.forEach(collectIds);
   };
   if (moveOpen) collectIds(node);
-  const boardBranch = moveOpen && containsKanbanBoard(node);
+  const boardBranch = moveOpen && containsPlanningBoard(node);
 
   const pickDestination = (destSection: SectionKey, destParentId: string | null) => {
     const label =
@@ -260,8 +330,97 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
     );
   };
 
+  const menuItems = (
+    Item: TreeMenuItem,
+    Checkbox: typeof DropdownMenuCheckboxItem | typeof ContextMenuCheckboxItem,
+    Separator: typeof DropdownMenuSeparator | typeof ContextMenuSeparator,
+  ) => <>
+      {canCreateChild(section, node) && <>
+        <CreateTreeItems Item={Item} section={section} parent={node} onTemplate={onTemplate}/>
+        <Separator className="bg-white/10" />
+      </>}
+      <Item onSelect={() => setRenamingNode(node.id)}>
+        Rename
+      </Item>
+      {canConvertNote(section, node) && <Item onSelect={() => useKachamak.getState().convertNote(section, node.id)}>
+        {node.kind === 'folder' ? 'Convert to Note' : 'Convert to Folder'}
+      </Item>}
+      <Item onSelect={() => {const error=useKachamak.getState().openNoteTab(node.id);if(error)toast.error(error);}}>Open as tab</Item>
+      <Item onSelect={() => duplicateNode(section, node.id)}>
+        Duplicate
+      </Item>
+      <Item onSelect={() => onExport(node.id)}>
+        Export
+      </Item>
+      <Item onSelect={() => setMoveOpen(true)}>
+        Move
+      </Item>
+      <Item
+        disabled={!novel || locateNode(novel.sections[section],node.id)?.parentId == null}
+        onSelect={() => {
+          moveNodeTo(section,node.id,section,null);
+          const state=useKachamak.getState();
+          if(state.activeTab.startsWith('note:'))state.setTab(section);
+          select(node.id);
+          toast.success(`Moved “${node.title}” to the top level.`);
+        }}
+      >
+        Move to top level
+      </Item>
+      <Item
+        onSelect={requestDelete}
+        className="text-red-400 focus:text-red-300"
+      >
+        Delete
+      </Item>
+      <Separator className="bg-white/10" />
+      <Item
+        disabled={!hasChildren}
+        onSelect={() => sortChildren(section, node.id, "title-asc")}
+      >
+        Sort sub-pages
+      </Item>
+      <Separator className="bg-white/10" />
+      <Item
+        onSelect={() => updateNode(section, node.id, { hidden: !node.hidden })}
+      >
+        {node.hidden ? "Show" : "Hide"}
+      </Item>
+      {section === 'codex' && <Checkbox
+        checked={node.ignoreAutoLinking === true}
+        onCheckedChange={checked => updateNode(section, node.id, { ignoreAutoLinking: checked === true })}
+      >
+        Ignore in auto-linking
+      </Checkbox>}
+      <Separator className="bg-white/10" />
+      <Item
+        disabled={!hasChildren}
+        onSelect={() => setCollapsed(true)}
+      >
+        Collapse
+      </Item>
+      <Item
+        disabled={!hasChildren}
+        onSelect={() => setCollapsed(false)}
+      >
+        Expand
+      </Item>
+      <Separator className="bg-white/10" />
+      <Item
+        onSelect={() =>
+          /* small delay: the closing dropdown menu dismisses a popover
+             opened in the same tick — wait for its cleanup to finish */
+          setTimeout(() => setPickerOpen(true), 100)
+        }
+      >
+        Change icon
+      </Item>
+  </>;
+
   return (
     <div>
+      <ContextMenu onOpenChange={setContextOpen}>
+      <ContextMenuTrigger asChild disabled={renaming}>
       <div
         role="treeitem"
         ref={rowRef}
@@ -277,9 +436,11 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
           e.currentTarget.focus();
         }}
         onContextMenu={(e) => {
-          if ((e.target as HTMLElement).closest('input,textarea,[contenteditable="true"]')) { e.stopPropagation(); return; }
-          e.preventDefault();e.stopPropagation();
-          select(node.id);e.currentTarget.focus();setMenuOpen(true);
+          e.stopPropagation();
+          if (renaming || !e.currentTarget.contains(e.target as Node)) return;
+          setMenuOpen(false);
+          select(node.id);
+          e.currentTarget.focus();
         }}
         onKeyDown={(e) => {
           if(e.target===e.currentTarget&&(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))){
@@ -385,7 +546,7 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
             documentation; the dots stay visible while a menu/picker is open */}
         <span
           className={`${
-            menuOpen || pickerOpen ? "flex" : "hidden group-hover:flex group-focus-within:flex"
+            menuOpen || contextOpen || pickerOpen ? "flex" : "hidden group-hover:flex group-focus-within:flex"
           } shrink-0 items-center`}
         >
           {menuOpen ? <DropdownMenu open onOpenChange={setMenuOpen}>
@@ -398,113 +559,17 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
                  icon picker that "Change icon" just opened */
               onCloseAutoFocus={(e) => e.preventDefault()}
             >
-              {section==="maps" ? node.kind==="folder" && <><DropdownMenuItem onSelect={()=>addNode(section,node.id,"doc","New map")}>New map</DropdownMenuItem><DropdownMenuItem onSelect={()=>addNode(section,node.id,"folder","New folder")}>New folder</DropdownMenuItem></> : section==="publish" ? node.kind==="folder" && <><DropdownMenuItem onSelect={()=>addNode(section,node.id,"doc","New style")}>New style</DropdownMenuItem><DropdownMenuItem onSelect={()=>addNode(section,node.id,"folder","New folder")}>New folder</DropdownMenuItem></> : section==="finance" ? !node.transaction && <>
-                <DropdownMenuItem onSelect={()=>addFinanceNote(node.id,'folder')}>New folder</DropdownMenuItem>
-                <DropdownMenuItem onSelect={()=>addFinanceNote(node.id,'income')}>+ Income</DropdownMenuItem>
-                <DropdownMenuItem onSelect={()=>addFinanceNote(node.id,'expense')}>+ Expense</DropdownMenuItem>
-              </> : <>{section==="planning" && <>
-                <DropdownMenuItem onSelect={()=>addNode(section,node.id,"folder","New folder")}>New folder</DropdownMenuItem>
-                <DropdownMenuItem onSelect={()=>addNode(section,node.id,"kanban-board")}>{node.kanban?"New sub-board":"New Kanban board"}</DropdownMenuItem>
-              </>}{section==="prompts" && <>
-                <DropdownMenuItem onSelect={() => addNode(section, node.id, "prompt")}>New prompt</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => addNode(section, node.id, "scene-beat-prompt")}>New scene beat prompt</DropdownMenuItem>
-                {node.title === 'Scene Summarizations' && <DropdownMenuItem
-                  onSelect={() => addNode(section, node.id, "scene-summary-prompt")}>New scene summary prompt</DropdownMenuItem>}
-                {node.title === 'Text Replacements' && <>
-                  <DropdownMenuItem onSelect={() => addNode(section, node.id, "expand-prompt")}>New Expand prompt</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => addNode(section, node.id, "rephrase-prompt")}>New Rephrase prompt</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => addNode(section, node.id, "shorten-prompt")}>New Shorten prompt</DropdownMenuItem>
-                </>}
-                {node.title === 'Workshop Chats' && <>
-                  <DropdownMenuItem onSelect={() => addNode(section, node.id, "developmental-editor-prompt")}>New Developmental Editor prompt</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => addNode(section, node.id, "general-chat-prompt")}>New General Chat prompt</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => addNode(section, node.id, "scene-beats-from-summary-prompt")}>New Scene Beats from Summary prompt</DropdownMenuItem>
-                </>}
-                <DropdownMenuItem onSelect={() => addNode(section, node.id, "prompt-component")}>New prompt component</DropdownMenuItem>
-              </>}
-              <DropdownMenuItem onSelect={() => addNode(section, node.id, "doc")}>
-                Create note
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => onTemplate(node.id)}>Insert Template</DropdownMenuItem></>}
-              <DropdownMenuSeparator className="bg-white/10" />
-              {section==="timeline"&&<><DropdownMenuItem onSelect={()=>addTimelineNote(section,node.id,"event")}><Zap className="mr-2 h-4 w-4"/>Add Event</DropdownMenuItem><DropdownMenuItem onSelect={()=>addTimelineNote(section,node.id,"period")}><Hourglass className="mr-2 h-4 w-4"/>Add Time Period</DropdownMenuItem><DropdownMenuSeparator/></>}
-              <DropdownMenuItem onSelect={() => setRenamingNode(node.id)}>
-                Rename
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => {const error=useKachamak.getState().openNoteTab(node.id);if(error)toast.error(error);}}>Open as tab</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => duplicateNode(section, node.id)}>
-                Duplicate
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => onExport(node.id)}>
-                Export
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setMoveOpen(true)}>
-                Move
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={!novel || locateNode(novel.sections[section],node.id)?.parentId == null}
-                onSelect={() => {
-                  moveNodeTo(section,node.id,section,null);
-                  const state=useKachamak.getState();
-                  if(state.activeTab.startsWith('note:'))state.setTab(section);
-                  select(node.id);
-                  toast.success(`Moved “${node.title}” to the top level.`);
-                }}
-              >
-                Move to top level
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={requestDelete}
-                className="text-red-400 focus:text-red-300"
-              >
-                Delete
-              </DropdownMenuItem>
-              <DropdownMenuSeparator className="bg-white/10" />
-              <DropdownMenuItem
-                disabled={!hasChildren}
-                onSelect={() => sortChildren(section, node.id, "title-asc")}
-              >
-                Sort sub-pages
-              </DropdownMenuItem>
-              <DropdownMenuSeparator className="bg-white/10" />
-              <DropdownMenuItem
-                onSelect={() => updateNode(section, node.id, { hidden: !node.hidden })}
-              >
-                {node.hidden ? "Show" : "Hide"}
-              </DropdownMenuItem>
-              <DropdownMenuCheckboxItem
-                checked={node.ignoreAutoLinking === true}
-                onCheckedChange={checked => updateNode(section, node.id, { ignoreAutoLinking: checked === true })}
-              >
-                Ignore in auto-linking
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuSeparator className="bg-white/10" />
-              <DropdownMenuItem
-                disabled={!hasChildren}
-                onSelect={() => setCollapsed(true)}
-              >
-                Collapse
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={!hasChildren}
-                onSelect={() => setCollapsed(false)}
-              >
-                Expand
-              </DropdownMenuItem>
-              <DropdownMenuSeparator className="bg-white/10" />
-              <DropdownMenuItem
-                onSelect={() =>
-                  /* small delay: the closing dropdown menu dismisses a popover
-                     opened in the same tick — wait for its cleanup to finish */
-                  setTimeout(() => setPickerOpen(true), 100)
-                }
-              >
-                Change icon
-              </DropdownMenuItem>
+              {menuItems(DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuSeparator)}
             </DropdownMenuContent>
           </DropdownMenu> : actionsButton}
         </span>
       </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent aria-label="Note actions" className="w-52 font-serif"
+        onContextMenu={event => event.stopPropagation()}>
+        {contextOpen && menuItems(ContextMenuItem, ContextMenuCheckboxItem, ContextMenuSeparator)}
+      </ContextMenuContent>
+      </ContextMenu>
       {open && hasChildren && (
         <div role="group">
           {node.children.map((c) => (
@@ -721,6 +786,7 @@ export const NoteTree = memo(function NoteTree({ section, rootId, reveal, onDism
         role="tree"
         aria-multiselectable="true"
         aria-label={capLabel}
+        tabIndex={0}
         onDragOver={e=>{if(drag){e.preventDefault();e.dataTransfer.dropEffect="move";}}}
         onDrop={handleDropRoot}
       >
@@ -729,29 +795,14 @@ export const NoteTree = memo(function NoteTree({ section, rootId, reveal, onDism
         ))}
         {visibleRoots.length === 0 && (
           <p className="px-2 py-4 text-xs text-muted-foreground">
-            {section==='maps'?'Right-click to add a map or folder.':section==='publish'?'Right-click to add a style or folder.':section==='planning'?'Right-click to add a note, folder or Kanban board.':'Empty. Right-click here to create your first note.'}
+            {section==='maps'?'Right-click to add a map or folder.':section==='publish'?'Right-click to add a style or folder.':section==='planning'?'Right-click to add a note, folder or board.':'Empty. Right-click here to create your first note.'}
           </p>
         )}
       </div>
       </ContextMenuTrigger>
-      <ContextMenuContent aria-label="Tree actions" className="w-56 border-white/10 bg-[#1b1b1b] font-serif">
-        {section==="timeline"&&<><ContextMenuItem onSelect={()=>addTimelineNote(section,rootId??null,"event")}><Zap className="mr-2 h-4 w-4"/>Add Event</ContextMenuItem><ContextMenuItem onSelect={()=>addTimelineNote(section,rootId??null,"period")}><Hourglass className="mr-2 h-4 w-4"/>Add Time Period</ContextMenuItem></>}
-              {section==="maps" ? <><ContextMenuItem onSelect={()=>addNode(section,rootId??null,"doc","New map")}>New map</ContextMenuItem><ContextMenuItem onSelect={()=>addNode(section,rootId??null,"folder","New folder")}>New folder</ContextMenuItem></> : section==="publish" ? <><ContextMenuItem onSelect={()=>addNode(section,rootId??null,"doc","New style")}>New style</ContextMenuItem><ContextMenuItem onSelect={()=>addNode(section,rootId??null,"folder","New folder")}>New folder</ContextMenuItem></> : section==="finance" ? <>
-                <ContextMenuItem onSelect={()=>addFinanceNote(rootId??null,'folder')}>New folder</ContextMenuItem>
-                <ContextMenuItem onSelect={()=>addFinanceNote(rootId??null,'income')}>+ Income</ContextMenuItem>
-                <ContextMenuItem onSelect={()=>addFinanceNote(rootId??null,'expense')}>+ Expense</ContextMenuItem>
-              </> : <>{section==="planning" && <>
-                <ContextMenuItem onSelect={()=>addNode(section,rootId??null,"folder","New folder")}>New folder</ContextMenuItem>
-                <ContextMenuItem onSelect={()=>addNode(section,rootId??null,"kanban-board")}>{scopedRoot?.kanban?"New sub-board":"New Kanban board"}</ContextMenuItem>
-              </>}{section==="prompts" && <>
-                <ContextMenuItem onSelect={() => addNode(section,rootId??null,'prompt')}>New prompt</ContextMenuItem>
-                <ContextMenuItem onSelect={() => addNode(section,rootId??null,'scene-beat-prompt')}>New scene beat prompt</ContextMenuItem>
-                <ContextMenuItem onSelect={() => addNode(section,rootId??null,'prompt-component')}>New prompt component</ContextMenuItem>
-              </>}
-              <ContextMenuItem onSelect={() => addNode(section,rootId??null,'doc')}>
-          {rootId?'Create note':'Create top-level note'}
-        </ContextMenuItem>
-        <ContextMenuItem onSelect={() => openTemplates(rootId ?? null)}>Insert Template</ContextMenuItem></>}
+      <ContextMenuContent aria-label="Tree actions" className="w-56 font-serif">
+        {(!scopedRoot || canCreateChild(section, scopedRoot)) &&
+          <CreateTreeItems Item={ContextMenuItem} section={section} parent={scopedRoot} onTemplate={openTemplates}/>}
         <ContextMenuSeparator className="bg-white/10" />
         <ContextMenuItem onSelect={() => rootId?useKachamak.getState().setSubtreeCollapsed(section,rootId,false):setAllNodesCollapsed(section,false)}>Expand all</ContextMenuItem>
         <ContextMenuItem onSelect={() => { onDismissReveal?.(); if (rootId) useKachamak.getState().setSubtreeCollapsed(section,rootId,true); else setAllNodesCollapsed(section,true); }}>Collapse all</ContextMenuItem>

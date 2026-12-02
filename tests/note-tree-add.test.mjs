@@ -193,5 +193,64 @@ assert.equal(dialog(),null);
 assert.equal(actions.addNode('binder',null,{templateId}),null);
 await openPicker(null);
 assert.match(dialog().textContent,/Add a note to the Templates tab/);
+// The pointer menu targets the row or the empty tree in every note section.
+const activeMenu = () => document.querySelector('[role="menu"][data-state="open"]');
+const menuNames = () => [...activeMenu().querySelectorAll('[role^="menuitem"]')].map(item=>item.textContent.trim());
+const rightClick = async target => {
+  assert.ok(target);
+  await React.act(async()=>target.dispatchEvent(new dom.MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:31,clientY:81})));
+  assert.equal(document.querySelectorAll('[role="menu"][data-state="open"]').length,1,'Exactly one menu opens');
+  assert.equal(activeMenu().dataset.slot,'context-menu-content','The menu opens where the pointer clicked');
+};
+const choose = async label => {
+  const item = [...activeMenu().querySelectorAll('[role="menuitem"]')].find(el => el.textContent.trim() === label);
+  assert.ok(item,label);
+  await React.act(async()=>item.click());
+};
+const closeMenu = async () => {
+  const menu = activeMenu();
+  if (menu) await React.act(async()=>menu.dispatchEvent(new dom.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true})));
+};
+const sectionExpectations = [
+  ['binder','doc','Create top-level note','Convert to Folder'],
+  ['codex','doc','Create top-level note','Ignore in auto-linking'],
+  ['planning','story-board','New Story Board','Rename'],
+  ['research','folder','Create top-level note','Convert to Note'],
+  ['templates','doc','Insert Template','Convert to Folder'],
+  ['prompts','prompt','New prompt','Rename'],
+  ['timeline','doc','Add Event','Add Time Period'],
+  ['family','doc','New family tree','New family tree'],
+  ['maps','doc','New map','Rename'],
+  ['publish','doc','New style','Rename'],
+  ['finance','income','+ Income','Rename'],
+];
+for (const [section,kind,rootChoice,rowChoice] of sectionExpectations) {
+  let id;
+  await React.act(async()=>{
+    actions.setTab(section);
+    id = actions.addNode(section,null,kind,'Context item');
+    actions.setRenamingNode(null);
+    root.render(React.createElement(NoteTree,{section, key:section}));
+  });
+  const tree = container.querySelector('[role="tree"]');
+  await rightClick(tree);
+  assert.ok(menuNames().includes(rootChoice),section + ' menu on empty space');
+  assert.ok(!menuNames().includes('Rename'),section + ' background does not act on the active row');
+  await closeMenu();
+  await rightClick(tree.querySelector('[data-note-id="' + id + '"]'));
+  assert.ok(menuNames().includes(rowChoice),section + ' menu for selected item');
+  assert.ok(!menuNames().includes('Create top-level note'));
+  if (['story-board','prompt','income'].includes(kind) || ['maps','publish','family','timeline'].includes(section)) {
+    assert.ok(!menuNames().some(name => name.startsWith('Convert')),section + ' item uses its own editor and cannot be converted');
+  }
+  if (['maps','publish','finance'].includes(section)) assert.ok(!menuNames().includes(rootChoice),section + ' leaf does not expose invalid child actions');
+  if (section === 'binder') {
+    await choose('Convert to Folder');
+    assert.equal(findNode(useKachamak.getState().novels.find(n => n.id === useKachamak.getState().activeNovelId).sections.binder,id).kind,'folder');
+    await rightClick(tree.querySelector('[data-note-id="' + id + '"]'));
+    await choose('Convert to Note');
+  }
+  await closeMenu();
+}
 await React.act(async()=>root.unmount());dom.close();
 console.log('Tree creation menus passed: append after the selected act’s last chapter, nested notes, expansion, blank content, root fallback and section isolation.');

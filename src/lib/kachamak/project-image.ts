@@ -125,6 +125,7 @@ export function* projectImageRefs(book:Novel, includeEmbedded = false) {
       if(isGalleryImageRef(note.bookStyle?.chapterImage))yield note.bookStyle.chapterImage;
       if(isGalleryImageRef(note.image))yield note.image;
       if(note.noteMap?.kind==='gallery')yield note.noteMap.image;
+      for (const block of note.storyBoardPage?.blocks ?? []) if (isGalleryImageRef(block.image)) yield block.image;
       for (const column of note.kanban?.columns ?? []) {
         for (const card of column.cards) if (isGalleryImageRef(card.cover)) yield card.cover;
       }

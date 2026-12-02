@@ -13,7 +13,8 @@ import { activeWritingEditor } from "./WorkspaceNavigation";
 import { PageFormatMenu } from "./PageFormatMenu";
 import { useOpenWorkspaceTab, WorkspaceTabs } from "./WorkspaceTabs";
 import { findNodeInNovel } from "@/lib/kachamak/utils";
-import { selectedPlanningBoard } from "@/lib/kachamak/planning-kanban";
+import { selectedPlanningNote } from "@/lib/kachamak/planning-kanban";
+import { isPlanningBoard } from "@/lib/kachamak/planning-story-boards";
 import { NoteLinkDialog } from "./NoteLinkDialog";
 import { NotesSection } from "./NotesSection";
 
@@ -79,7 +80,7 @@ export function Workspace() {
 
   const novel = novels.find((n) => n.id === activeNovelId);
   const pageView = useKachamak(s=>s.view);
-  const boardOpen = useKachamak(s => !!selectedPlanningBoard(s));
+  const boardOpen = useKachamak(s => isPlanningBoard(selectedPlanningNote(s)));
   const galleryOpen = activeTab==='gallery' && pageView!=='homepage';
   const trashOpen = activeTab==='trash' && pageView!=='homepage';
 

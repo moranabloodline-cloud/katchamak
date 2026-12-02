@@ -5,6 +5,7 @@ import { WorkspaceNavigation } from "./WorkspaceNavigation";
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { AlertTriangle, RotateCcw, Trash2, FileText } from "lucide-react";
 import { useKachamak } from "@/lib/kachamak/store";
 import type { Novel, SectionKey } from "@/lib/kachamak/types";
@@ -30,35 +31,50 @@ const SECTION_NAMES: Record<SectionKey, string> = {
   templates: "Templates",
   prompts: "Prompts",
   timeline: "Timeline",
-  family: "Family Tree",
+  family: "Relationships",
   finance: "Finance",
   publish: "Publish",
   kanban: "Planning",
   maps: "Maps",
 };
 
-export function TrashSections({novel}: {novel: Novel}) {
+export function TrashSections({novel, filterSection}: {novel: Novel; filterSection: (section: SectionKey | null) => void}) {
   const leftZoom=usePanelZoom("left");
   return (
     <div className="flex h-full flex-col">
       <WorkspaceNavigation />
-      <div style={{zoom:leftZoom}} className="min-h-0 flex-1 overflow-y-auto">
+      <ContextMenu>
+      <ContextMenuTrigger asChild>
+      <div tabIndex={0} aria-label="Trash sections" style={{zoom:leftZoom}} className="min-h-0 flex-1 overflow-y-auto">
         <div className="space-y-1 px-3 pb-3 pt-3">
           {(Object.keys(SECTION_NAMES) as SectionKey[]).filter(key=>key!=='kanban').map((k) => {
             const count = novel.trash.filter((t) => t.section === k).length;
             return (
-              <div
-                key={k}
+              <ContextMenu key={k}>
+              <ContextMenuTrigger asChild>
+              <div tabIndex={0} onContextMenu={event => event.stopPropagation()}
                 className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-foreground/80"
               >
                 <FileText className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="flex-1">{SECTION_NAMES[k]}</span>
                 <span className="text-[10px] text-muted-foreground">{count || ""}</span>
               </div>
+              </ContextMenuTrigger>
+              <ContextMenuContent aria-label="Trash section actions" onContextMenu={event => event.stopPropagation()}>
+                <ContextMenuItem onSelect={() => filterSection(k)}>Show deleted items from {SECTION_NAMES[k]}</ContextMenuItem>
+                <ContextMenuSeparator/>
+                <ContextMenuItem onSelect={() => filterSection(null)}>Show all deleted items</ContextMenuItem>
+              </ContextMenuContent>
+              </ContextMenu>
             );
           })}
         </div>
       </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent aria-label="Trash actions">
+        <ContextMenuItem onSelect={() => filterSection(null)}>Show all deleted items</ContextMenuItem>
+      </ContextMenuContent>
+      </ContextMenu>
     </div>
   );
 }
@@ -79,7 +95,7 @@ export function TrashInfo() {
   );
 }
 
-export function TrashView() {
+export function TrashView({section, clearSection}: {section?: SectionKey; clearSection: () => void}) {
   const novels = useKachamak((s) => s.novels);
   const activeNovelId = useKachamak((s) => s.activeNovelId);
   const restoreFromTrash = useKachamak((s) => s.restoreFromTrash);
@@ -93,7 +109,7 @@ export function TrashView() {
   if (!novel) return null;
 
   const items = novel.trash.filter((t) =>
-    t.node.title.toLowerCase().includes(filter.toLowerCase())
+    (!section || t.section === section) && t.node.title.toLowerCase().includes(filter.toLowerCase())
   );
 
   return (
@@ -112,6 +128,11 @@ export function TrashView() {
             aria-label="Filter trash by name"
             className="mt-4 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm outline-none transition-colors focus:border-amber-500/50"
           />
+
+          {section && <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span>Showing deleted items from {SECTION_NAMES[section]}</span>
+            <button type="button" className="underline hover:text-foreground" onClick={clearSection}>Show all</button>
+          </div>}
 
           <div className="mt-4 space-y-2">
             {items.map((t) => {

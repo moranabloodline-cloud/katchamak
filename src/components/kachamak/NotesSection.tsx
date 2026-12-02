@@ -13,7 +13,7 @@ import { Corkboard } from "./Corkboard";
 import {MapsWorkspace} from './MapsWorkspace';
 import {KanbanWorkspace} from './KanbanWorkspace';
 import { EditorToolbar, WriteArea } from "./WriteArea";
-import {GalleryCanvas, GalleryTree, type GalleryDrag} from './Gallery';
+import {GalleryCanvas, GalleryEditDialog, GalleryTree, type GalleryDrag, type GalleryEdit} from './Gallery';
 import {galleryPath} from '@/lib/kachamak/gallery';
 import {projectImageSrc} from '@/lib/kachamak/project-image';
 import {ProjectHomepage} from './ProjectHomepage';
@@ -41,6 +41,9 @@ import { useKachamak } from "@/lib/kachamak/store";
 import type { NoteNode, SectionKey, ViewMode } from "@/lib/kachamak/types";
 import { findNodeInNovel } from "@/lib/kachamak/utils";
 import { selectedPlanningBoard } from "@/lib/kachamak/planning-kanban";
+import { selectedPlanningStoryBoard } from "@/lib/kachamak/planning-story-boards";
+import { openProjectNote } from "@/lib/kachamak/note-navigation";
+import { CanvasStoryBoard } from "./CanvasStoryBoard";
 import {ColourPalette} from "./PresetColourPicker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -317,9 +320,10 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   const finance=section==='finance' && !trash && !gallery && storedView!=='homepage';
   const maps = section==='maps' && !trash && !gallery && storedView!=='homepage';
   const board = useKachamak(selectedPlanningBoard);
+  const storyBoard = useKachamak(selectedPlanningStoryBoard);
   const kanban = section === 'planning' && !trash && !gallery && !!board;
   const publish = section==='publish' && !trash && !gallery && storedView!=='homepage';
-  const view = maps ? 'maps' : publish ? 'publish' : kanban ? 'kanban' : finance ? (storedView==='list'?'finance-list':'finance-dashboard') : trash ? 'trash' : gallery ? 'gallery' : storedView==='family' && section!=='family' ? 'write' : storedView;
+  const view = maps ? 'maps' : publish ? 'publish' : kanban ? 'kanban' : storyBoard && !trash && !gallery ? 'story-board' : finance ? (storedView==='list'?'finance-list':'finance-dashboard') : trash ? 'trash' : gallery ? 'gallery' : storedView==='family' && section!=='family' ? 'write' : storedView;
   const selectedNodeId = useKachamak((s) => {
     if (section === "binder" && view === "split") {
       return s.activePane === "a" ? s.paneAId : s.paneBId;
@@ -330,6 +334,8 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   const wideCanvas = view==='homepage' || view==='gallery';
   const [galleryFolder,setGalleryFolder]=useState<{book:string;id:string|null}>();
   const [galleryDrag,setGalleryDrag]=useState<GalleryDrag|null>(null);
+  const [galleryEdit,setGalleryEdit]=useState<GalleryEdit|null>(null);
+  const [trashSection,setTrashSection]=useState<SectionKey>();
   const [closedFolders,setClosedFolders]=useState<Set<string>>(new Set());
   const [publishInspector,setPublishInspector]=useState<'tools'|'manuscript'>('tools');
   const [canvasToolsHost,setCanvasToolsHost]=useState<HTMLDivElement|null>(null);
@@ -396,7 +402,7 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   };
   const sectionOnly = (view==='timeline' && section==='timeline') || view==='family' || finance || publish || maps;
   const otherSpecialSection = hit?.section !== section && (hit?.section==='maps' || hit?.section==='publish' || hit?.section==='finance');
-  const selected = kanban ? board : wideCanvas || view==='trash' || otherSpecialSection || hit?.node.kanban ||
+  const selected = view === 'story-board' ? storyBoard : kanban ? board : wideCanvas || view==='trash' || otherSpecialSection || hit?.node.kanban || hit?.node.storyBoardPage ||
     (sectionOnly && hit?.section !== section) ? null : hit?.node ?? null;
   const familySettings=selected && novel && hit?.section==='family'
     ? <FamilyTreeEditor key={selected.id} novel={novel} tree={selected}/> : undefined;
@@ -431,6 +437,10 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   if(projectChanged||viewChanged||sectionChanged||selectionChanged||toolsChanged||promptChanged){
     setPreviousWorkspace({activeNovelId,view,section,selectedNodeId,publish,maps,hasPrompt:!!promptBlocks});
     if(projectChanged||sectionChanged)setPublishInspector('tools');
+    if(projectChanged || viewChanged){
+      setGalleryEdit(null);
+      setTrashSection(undefined);
+    }
     if(projectChanged||viewChanged){
       setTimelineToolsActive(true);
       setCompactTimeline(false);
@@ -480,7 +490,7 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
             {(section==='planning' || publish || maps) && mobilePages && <button type="button" className="self-end px-3 py-2 text-xs md:hidden" onClick={()=>setMobilePages(false)}>Close tree</button>}
             <CtrlZoom panel="left" targetRef={leftPanelRef} />
             <div className="min-h-0 flex-1">
-              {view==='gallery' && novel ? <GalleryTree key={novel.id} novel={novel} drag={galleryDrag} setDrag={setGalleryDrag} folderId={folderId} openFolder={openFolder} collapsed={closedFolders} setCollapsed={setClosedFolders}/> : view==='trash' && novel ? <TrashSections novel={novel}/> : view==='homepage' && novel ? <HomepageTree key={novel.id} novel={novel} selected={homeId} collapsed={collapsedPages} setCollapsed={setCollapsedPages} onDismiss={()=>setMobilePages(false)}/> :
+              {view==='gallery' && novel ? <GalleryTree key={novel.id} novel={novel} drag={galleryDrag} setDrag={setGalleryDrag} folderId={folderId} openFolder={openFolder} collapsed={closedFolders} setCollapsed={setClosedFolders} edit={setGalleryEdit}/> : view==='trash' && novel ? <TrashSections novel={novel} filterSection={next => setTrashSection(next ?? undefined)}/> : view==='homepage' && novel ? <HomepageTree key={novel.id} novel={novel} selected={homeId} collapsed={collapsedPages} setCollapsed={setCollapsedPages} onDismiss={()=>setMobilePages(false)}/> :
                 <NoteTree onActivate={publish ? activatePublishNote : undefined} key={treeScopeKey} section={section} rootId={rootId} reveal={reveal} onDismissReveal={dismissTreeReveal} />}
             </div>
             {/* dno levog panela: ⓘ levo (ostaje left align), Expand i
@@ -529,13 +539,23 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
 
       <main ref={mainRef} tabIndex={-1} style={{"--workspace-canvas-zoom":canvasZoom} as CSSProperties} className="flex min-w-0 flex-1 flex-col outline-none">
         <CtrlZoom panel="mid" targetRef={mainRef} />
-        {!promptBlocks && <EditorToolbar node={typeof window !== 'undefined' && window.location.pathname !== '/demo' && (view==='write' || view==='split') ? selected : null} inspectorId={homePage?.id ?? selected?.id} board={kanban} />}
-        {trash ? <TrashView key={activeNovelId}/> : view==='gallery' && novel ? <GalleryCanvas key={novel.id} novel={novel} setDrag={setGalleryDrag} folderId={folderId} openFolder={openFolder}
-          inspector={{preview:galleryPreviewHost,details:galleryDetailsHost,show:showWorkspaceInspector}}/> : view==='homepage' && novel ? (homePage ? <ProjectHomepage key={novel.id+':'+homeId} novel={novel} pageId={homeId} toolsHost={canvasToolsHost}
+        {!promptBlocks && <EditorToolbar node={typeof window !== 'undefined' && window.location.pathname !== '/demo' && (view==='write' || view==='split') ? selected : null} inspectorId={homePage?.id ?? selected?.id} board={kanban || view === 'story-board'} />}
+        {trash ? <TrashView key={activeNovelId} section={trashSection} clearSection={() => setTrashSection(undefined)}/> : view==='gallery' && novel ? <>
+          <GalleryCanvas key={novel.id} novel={novel} setDrag={setGalleryDrag} folderId={folderId} openFolder={openFolder} edit={setGalleryEdit}
+            inspector={{preview:galleryPreviewHost,details:galleryDetailsHost,show:showWorkspaceInspector}}/>
+          {galleryEdit && <GalleryEditDialog key={novel.id} novel={novel} editing={galleryEdit} close={() => setGalleryEdit(null)}/>}
+        </> : view==='homepage' && novel ? (homePage ? <ProjectHomepage key={novel.id+':'+homeId} novel={novel} pageId={homeId} toolsHost={canvasToolsHost}
           onShowInspector={()=>{setCompactCanvas(true);if(!rightPanelOpen)toggleRightPanel();}} onToolPicked={()=>setCompactCanvas(false)} onShowPages={()=>setMobilePages(true)} /> : <div className="grid flex-1 content-center justify-items-center gap-3 p-6 text-center">
           <p className="text-sm text-muted-foreground">No canvas pages. Right-click in the Canvas tree to create one.</p>
           <Button type="button" variant="outline" size="sm" onClick={()=>{if(!leftPanelOpen)toggleLeftPanel();setMobilePages(true);}}>Show canvas pages</Button>
-        </div>) : maps && novel ? <MapsWorkspace novel={novel} selected={selected} host={canvasToolsHost} featuresHost={mapFeaturesHost} showTree={()=>setMobilePages(true)} showTools={showWorkspaceInspector} onToolPicked={()=>setCompactCanvas(false)}/> : publish && novel ? <PublishWorkspace key={novel.id} novel={novel} selected={selected} rootId={rootId} zoom={canvasZoom} toolsHost={canvasToolsHost} inspector={publishInspector} onInspect={setPublishInspector} onShowTree={()=>setMobilePages(true)} onShowTools={()=>{setCompactCanvas(true);if(!rightPanelOpen)toggleRightPanel();}}/> : kanban && novel && board ? <KanbanWorkspace key={novel.id+':'+board.id} novel={novel} node={board} zoom={canvasZoom} onShowTree={()=>setMobilePages(true)} onShowInspector={showWorkspaceInspector} /> : <>
+        </div>) : maps && novel ? <MapsWorkspace novel={novel} selected={selected} host={canvasToolsHost} featuresHost={mapFeaturesHost} showTree={()=>setMobilePages(true)} showTools={showWorkspaceInspector} onToolPicked={()=>setCompactCanvas(false)}/> : publish && novel ? <PublishWorkspace key={novel.id} novel={novel} selected={selected} rootId={rootId} zoom={canvasZoom} toolsHost={canvasToolsHost} inspector={publishInspector} onInspect={setPublishInspector} onShowTree={()=>setMobilePages(true)} onShowTools={()=>{setCompactCanvas(true);if(!rightPanelOpen)toggleRightPanel();}}/> : kanban && novel && board ? <KanbanWorkspace key={novel.id+':'+board.id} novel={novel} node={board} zoom={canvasZoom} onShowTree={()=>setMobilePages(true)} onShowInspector={showWorkspaceInspector} /> : view === 'story-board' && novel && storyBoard ? (
+          <CanvasStoryBoard key={novel.id + ':' + storyBoard.id} novel={novel}
+            page={{id: storyBoard.id, title: storyBoard.title, locked: isDemoWorkspace() || storyBoard.storyBoardPage.locked}}
+            zoomId={storyBoard.storyBoardPage.legacyPageId} board={storyBoard.storyBoardPage.storyBoard}
+            change={(previous, next) => useKachamak.getState().changePlanningStoryBoard(novel.id, storyBoard.id, {type: 'storyBoard', previous, next})}
+            openNote={openProjectNote} treeLabel="Planning" onShowPages={() => {if (!leftPanelOpen) toggleLeftPanel(); setMobilePages(true);}}
+            toggleLock={isDemoWorkspace() ? undefined : () => useKachamak.getState().changePlanningStoryBoard(novel.id, storyBoard.id, {type: 'lock', locked: !storyBoard.storyBoardPage.locked})}/>
+        ) : <>
         {promptBlocks && selected && novel ? <PromptWorkspace key={novel.id+':'+selected.id}
           novel={novel} node={selected} section={selectedSection} blocks={promptBlocks} toolsHost={promptToolsHost}
           onShowTools={()=>{setPromptToolsActive(true);showWorkspaceInspector();}}/> :
@@ -597,7 +617,7 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
             data-workspace-chrome
             ref={rightPanelRef}
             style={{width: `var(--inspector-drag-width, ${rightPanelWidth}px)`}}
-            className={(homePage || publish || kanban || workspaceInspector || promptBlocks || noteInspector) && compactCanvas || view==='family' && compactFamily && familySettings || view==='timeline' && compactTimeline ? "absolute right-0 top-10 bottom-0 z-30 flex max-w-[95vw] flex-col border-l border-border bg-background lg:static lg:z-auto lg:shrink-0" : "hidden min-w-0 shrink-0 flex-col bg-black/20 lg:flex"}
+            className={(homePage || publish || kanban || view === 'story-board' || workspaceInspector || promptBlocks || noteInspector) && compactCanvas || view==='family' && compactFamily && familySettings || view==='timeline' && compactTimeline ? "absolute right-0 top-10 bottom-0 z-30 flex max-w-[95vw] flex-col border-l border-border bg-background lg:static lg:z-auto lg:shrink-0" : "hidden min-w-0 shrink-0 flex-col bg-black/20 lg:flex"}
           >
             <CtrlZoom panel="right" targetRef={rightPanelRef} />
             {novel && <div className="min-h-0 flex-1">

@@ -230,7 +230,7 @@ function hasPassage(html:string){
   return !!html.replace(/<[^>]+>|&nbsp;/g,'').trim()||/<img\b/i.test(html);
 }
 function isPart(node:NoteNode,content:string){
-  return node.kind==='folder'||node.kind==='act'||(node.kind!=='chapter'&&node.children.length>0&&!hasPassage(content));
+  return node.kind === 'act' || (node.kind !== 'chapter' && (node.kind === 'folder' || node.children.length > 0) && !hasPassage(content));
 }
 // Select an opening in export order. Child notes have their own inclusion flags.
 export function projectOpeningSample(book:Novel,entries:ManuscriptEntry[],choices:BinderChapterChoice[]){
@@ -238,7 +238,7 @@ export function projectOpeningSample(book:Novel,entries:ManuscriptEntry[],choice
   const targets=new Map<string,string>();
   let number=0;
   for(const {node,included} of entries){
-    if(!included||node.kind==='folder'||node.kind==='act')continue;
+    if(!included||node.kind==='act')continue;
     const content=cleanBody(node.content??'',book,'<hr>',targets);
     if(isPart(node,content))continue;
     number++;

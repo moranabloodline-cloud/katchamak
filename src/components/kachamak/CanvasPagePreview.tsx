@@ -7,6 +7,7 @@ import {Dialog, DialogContent, DialogDescription, DialogTitle} from '@/component
 import {unifiedCanvas, worldRows} from '@/lib/kachamak/canvas-layout';
 import {homepageEntry, homepageRows, isWebsite, type HomeBlock, type HomePageEntry, type HomeTarget} from '@/lib/kachamak/homepage';
 import {projectImageSrc} from '@/lib/kachamak/project-image';
+import {findPlanningStoryBoard} from '@/lib/kachamak/planning-story-boards';
 import type {NoteNode, Novel} from '@/lib/kachamak/types';
 import {CanvasItemFace} from './CanvasItemFace';
 import {HomeArtwork} from './HomeArtwork';
@@ -162,11 +163,11 @@ export function CanvasPagePreview({novel, initialPageId, notes, describe, onOpen
     setMessage('');
     if (target.kind === 'page') {
       const next = homepageEntry(novel, target.id);
-      if (!next) {
+      if (!next && !findPlanningStoryBoard(novel, target.id)) {
         setMessage('This page is unavailable.');
         return;
       }
-      if (!next.storyBoard) {
+      if (next && !next.storyBoard) {
         setTrail(previous => previous.at(-1) === next.id ? previous : [...previous, next.id]);
         return;
       }

@@ -5,6 +5,7 @@ import { DEFAULT_NOTE_ICON, type NoteNode } from "./types";
 import {
   createLucideIcon,
   SquareKanban,
+  AlignStartVertical,
   FlaskConical,
   Circle,
   Bomb,
@@ -185,6 +186,7 @@ export function MaterialFolder({
 /* everything a note can be — the user decides via name + icon + colour */
 export const NOTE_ICONS: { key: string; label: string; Cmp: IconCmp }[] = [
   { key: "kanban-board", label: "Kanban board", Cmp: SquareKanban },
+  { key: "story-board", label: "Story Board", Cmp: AlignStartVertical },
   { key: "folder", label: "Folder", Cmp: MaterialFolder },
   { key: "file", label: "Note", Cmp: FileText },
   { key: DEFAULT_NOTE_ICON, label: "File", Cmp: File },
@@ -304,8 +306,9 @@ export function iconByName(key: string | undefined): IconCmp | null {
 }
 
 /** An unset icon inherits File. Timeline items have their own contextual symbols. */
-export function noteIconKey(note: Pick<NoteNode, "icon" | "event" | "timelineKind" | "kanban">) {
-  return note.icon || (note.kanban ? 'kanban-board' : note.event || note.timelineKind ? undefined : DEFAULT_NOTE_ICON);
+export function noteIconKey(note: Pick<NoteNode, "icon" | "event" | "timelineKind" | "kanban" | "storyBoardPage"> & Partial<Pick<NoteNode, "kind">>) {
+  return note.icon || (note.kanban ? 'kanban-board' : note.storyBoardPage ? 'story-board' :
+    note.event || note.timelineKind ? undefined : note.kind === 'folder' ? 'folder' : DEFAULT_NOTE_ICON);
 }
 
 export function iconForNote(note: NoteNode): IconCmp | null {

@@ -1,5 +1,6 @@
 import {historyDigest,readBookHistory,writeBookHistory} from './history-storage';
 import {kanbanMigrationSource, migratePlanningKanban} from './planning-kanban';
+import {migratePlanningStoryBoards, storyBoardMigrationSource} from './planning-story-boards';
 import {toast} from 'sonner';
 import type {Novel,NoteNode,SectionKey} from './types';
 
@@ -49,19 +50,30 @@ function openJournal(book:Novel){
   if(owner&&typeof indexedDB==='undefined')warnStorage();
   if(owner&&typeof indexedDB!=='undefined'){
     const scope=owner,content=serializeBook(book);
-    const migration=kanbanMigrationSource(book);
-    const legacy=migration && structuredClone(migration.book);
+    const beforeStoryBoards = storyBoardMigrationSource(book);
+    const beforeKanban = kanbanMigrationSource(beforeStoryBoards ?? book);
+    const upgrades: {legacy: Novel; migrate: (book: Novel) => Novel}[] = [];
+    if (beforeStoryBoards) {
+      upgrades.push({legacy: structuredClone(beforeStoryBoards), migrate: migratePlanningStoryBoards});
+    }
+    if (beforeKanban) {
+      upgrades.push({legacy: structuredClone(beforeKanban.book), migrate: legacy => {
+        const planning = migratePlanningKanban(legacy, beforeKanban.folderId);
+        return beforeStoryBoards ? migratePlanningStoryBoards(planning) : planning;
+      }});
+    }
     j.loading=(async()=>{
       // A reopen can race the last checkpoint from this same window.
       const pending=Promise.all([writes,leaving]);
       const digest=await historyDigest(content);await pending;
       let saved=await readBookHistory(scope,book.id,digest);
       let upgraded=false;
-      if(!validHistory(saved) && legacy && migration){
-        const previous=await readBookHistory(scope,book.id,await historyDigest(serializeBook(legacy)));
-        if(validHistory(previous)){
-          saved=migrateKanbanHistory(previous,legacy,migration.folderId);
-          upgraded=true;
+      for (const {legacy, migrate} of upgrades) {
+        if (validHistory(saved)) break;
+        const previous = await readBookHistory(scope, book.id, await historyDigest(serializeBook(legacy)));
+        if (validHistory(previous)) {
+          saved = migratePlanningHistory(previous, legacy, migrate);
+          upgraded = true;
         }
       }
       if(j.discarded||!validHistory(saved))return;
@@ -193,16 +205,15 @@ function write(root:unknown,path:Path,index:number,value:unknown):unknown{
   return next;
 }
 
-// Replay the old structural deltas before diffing the resulting Planning trees.
-// This also retains earlier changes that replaced an entire section or Trash.
-function migrateKanbanHistory(saved:SavedHistory, legacy:Novel, folderId:string):SavedHistory {
+// Replay structural changes against the original project before moving boards to Planning.
+function migratePlanningHistory(saved:SavedHistory, legacy:Novel, migrate:(book:Novel)=>Novel):SavedHistory {
   const mapStack = (entries:Entry[], undo:boolean) => {
-    let book=legacy, moved=migratePlanningKanban(legacy,folderId);
+    let book=legacy, moved=migrate(legacy);
     const mapped:Entry[]=[];
     for(const entry of [...entries].reverse()){
       const deltas=undo ? [...entry.changes].reverse() : entry.changes;
       for(const delta of deltas)book=write(book,delta.path,0,undo ? delta.before : delta.after) as Novel;
-      const next=migratePlanningKanban(book,folderId),changes:Delta[]=[];
+      const next=migrate(book),changes:Delta[]=[];
       differences(capture(undo ? next : moved),capture(undo ? moved : next),[],changes);
       if(changes.length)mapped.push({...entry,changes});
       moved=next;

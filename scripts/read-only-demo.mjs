@@ -164,7 +164,7 @@ function projectPage(novel, params) {
   const body = paragraphs(note?.content);
   const preview = body.length ? body : paragraphs(note?.synopsis);
   const date = tab === 'timeline' ? timelineDate(note?.event, novel.timeline?.calendar) : '';
-  const cards = tab === 'canvas' ? canvasCards(note) : '';
+  const cards = tab === 'canvas' ? canvasCards(note) : canvasCards(note?.storyBoardPage);
   return `<div class="surface"><aside>
     <p class="project">${escapeHtml(title)}</p>
     <nav class="tabs" aria-label="Demo sections">${nav}</nav>

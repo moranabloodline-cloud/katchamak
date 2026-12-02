@@ -26,12 +26,14 @@ type Edit = Item & {existing: boolean; previous: StoryBoard};
 type Destination = {chapterId: string; plotlineId: string; beforeId?: string};
 type BinderNote = {id: string; title: string; path: string};
 type Props = {
-  page: HomePageEntry;
+  page: Pick<HomePageEntry, 'id' | 'title' | 'locked'>;
   board: StoryBoard;
   novel: Novel;
   change: (previous: StoryBoard, next: StoryBoard) => boolean;
   openNote: (id: string) => void;
   onShowPages?: () => void;
+  treeLabel?: string;
+  zoomId?: string;
   toggleLock?: () => void;
 };
 
@@ -193,7 +195,7 @@ function StoryBoardEditor({edit, notes, save, close}: {
 const minStoryZoom = .02;
 const maxStoryZoom = 2;
 
-export function CanvasStoryBoard({page, board, novel, change, openNote, onShowPages, toggleLock}: Props) {
+export function CanvasStoryBoard({page, board, novel, change, openNote, onShowPages, treeLabel = 'Pages', zoomId, toggleLock}: Props) {
   const [editor, setEditor] = useState<Edit | null>(null);
   const [dragId, setDragId] = useState<string>();
   const [drop, setDrop] = useState<Destination>();
@@ -201,7 +203,7 @@ export function CanvasStoryBoard({page, board, novel, change, openNote, onShowPa
   const [plotlineFilter, setPlotlineFilter] = useState('');
   const gridRef = useRef<HTMLDivElement>(null);
   const matrixRef = useRef<HTMLTableElement>(null);
-  const zoomScope = 'kachamak-story-board:' + novel.id + ':' + page.id;
+  const zoomScope = 'kachamak-story-board:' + novel.id + ':' + (zoomId ?? page.id);
   const savedZoom = Number(useZoomSetting(zoomScope, 'zoom'));
   const fullSynopses = useZoomSetting(zoomScope, 'full-synopses') === 'true';
   const hasSavedZoom = savedZoom >= minStoryZoom && savedZoom <= maxStoryZoom;
@@ -332,7 +334,7 @@ export function CanvasStoryBoard({page, board, novel, change, openNote, onShowPa
   return (
     <section className="canvas-story flex min-h-0 min-w-0 flex-1 flex-col" aria-label="Story Board">
       <header className="canvas-story-header">
-        {onShowPages && <Button type="button" variant="ghost" size="sm" className="md:hidden" onClick={onShowPages}>Pages</Button>}
+        {onShowPages && <Button type="button" variant="ghost" size="sm" className="md:hidden" onClick={onShowPages}>{treeLabel}</Button>}
         <div className="canvas-story-title">
           <span className="canvas-story-emblem"><AlignStartVertical size={19} aria-hidden="true" /></span>
           <div className="min-w-0">

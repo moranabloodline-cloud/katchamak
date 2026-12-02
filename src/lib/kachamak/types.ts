@@ -65,8 +65,7 @@ export const TABS: { key: TabKey; label: string }[] = [
   { key: "trash", label: "Trash" },
 ];
 
-/* legacy kinds kept only for old data — new notes are always "doc" and the user
-   decides the name, icon and colour themselves (free hierarchy) */
+/* Acts, chapters, and scenes are legacy kinds. New text items are notes or folders. */
 export type NodeKind = "act" | "chapter" | "scene" | "folder" | "doc";
 export const DEFAULT_NOTE_ICON = "file-generic";
 
@@ -112,6 +111,8 @@ export interface NoteNode {
   linkChoices?: LinkChoice[];
   bookStyle?: import("./book-style").BookStyle;
   kanban?: import('./kanban').KanbanBoard;
+  storyBoardPage?: import('./planning-story-boards').PlanningStoryBoardPage;
+  noteIconBeforeFolder?: string;
   promptBlocks?: import('./prompt-composition').PromptBlock[];
   promptComponent?: true;
   transaction?: import('./finance').Transaction;

@@ -8,7 +8,7 @@ export function continuousNotes(roots:NoteNode[],scope:TreeScope='all',rootId?:s
   const out:NoteNode[]=[];
   const visit=(nodes:NoteNode[])=>{for(const node of nodes){
     if(node.hidden)continue;
-    if(!node.kanban && (scope!=='folders'||node.children.length))out.push(node);
+    if (!node.kanban && !node.storyBoardPage && (scope !== 'folders' || node.kind === 'folder' || node.children.length)) out.push(node);
     if(scope!=='top')visit(node.children);
   }};
   visit(root?[root]:roots);return out;

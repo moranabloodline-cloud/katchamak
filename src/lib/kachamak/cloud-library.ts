@@ -10,6 +10,7 @@ import { createLibraryNotePatch, type LibraryNotePatch } from './cloud-note-patc
 import { useCollections, type Collection } from './collections-store';
 import { findNode, findNodeInNovel } from './utils';
 import { legacyKanbanSelection, migratePlanningKanban } from './planning-kanban';
+import { findPlanningStoryBoard, migratePlanningStoryBoards } from './planning-story-boards';
 import { revealWorkspaceTab } from './workspace-tabs';
 import { useLibraryPreferences } from './library-preferences';
 import { newNovel } from './seed';
@@ -372,9 +373,13 @@ function apply(data: LibraryResponse, resolved?: {stored: ReturnType<typeof prep
     if(preferredView==='timeline'&&(!navigation.selectedNodeId||novel&&findNodeInNovel(novel,navigation.selectedNodeId)?.section==='timeline')&&navigation.activeTab!=='trash')navigation.activeTab='timeline';
     navigation.paneAId = note(saved.paneAId); navigation.paneBId = note(saved.paneBId);
     navigation.activePane = saved.activePane === 'b' ? 'b' : 'a';
-    if (legacyKanban) {
+    const oldPageId = homeId ?? HOME_ROOT;
+    const movedBoard = preferredView === 'homepage' && novel && !homepageEntry(novel, oldPageId)
+      ? findPlanningStoryBoard(novel, oldPageId) : undefined;
+    if (legacyKanban || movedBoard) {
+      restoredView.view = 'write';
       navigation.activeTab = 'planning';
-      navigation.selectedNodeId = legacyKanbanSelection(novel, navigation.selectedNodeId);
+      navigation.selectedNodeId = movedBoard?.id ?? legacyKanbanSelection(novel, navigation.selectedNodeId);
       if (navigation.activePane === 'a') navigation.paneAId = navigation.selectedNodeId;
       else navigation.paneBId = navigation.selectedNodeId;
       if (novel) data.snapshot.novels = data.snapshot.novels.map(n => n === novel ? revealWorkspaceTab(n, 'planning') : n);
@@ -646,7 +651,7 @@ async function reconcileRevision(keepDraft = false) {
       !sameLibraryValue(stored.value.novels, local.novels)) {
     const result = await checkClone(checkpoint, local, remote);
     assertCurrent();
-    const copy = result.copy && migratePlanningKanban(result.copy);
+    const copy = result.copy && migratePlanningStoryBoards(migratePlanningKanban(result.copy));
     cloneBase = copy && stored.value.novels.find(n => n.id === copy.id);
     unverifiedClone = !result.committed && !cloneBase;
     before = {...base,novels:stored.value.novels,collections:stored.value.collections};

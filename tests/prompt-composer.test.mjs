@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://draftopus.test' }).window;
 for (const key of [
   'window','document','Document','DocumentFragment','HTMLElement','HTMLInputElement','HTMLButtonElement','HTMLSelectElement',
-  'HTMLTextAreaElement','Element','Node','NodeFilter','DOMParser','Event','MouseEvent','CustomEvent','KeyboardEvent',
+  'HTMLTextAreaElement','Element','Node','NodeFilter','DOMParser','DOMRect','Event','MouseEvent','CustomEvent','KeyboardEvent',
   'MutationObserver','getComputedStyle','navigator',
 ]) {
   const value = key === 'window' ? dom : typeof dom[key] === 'function' && !/^[A-Z]/.test(key) ? dom[key].bind(dom) : dom[key];

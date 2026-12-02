@@ -689,7 +689,8 @@ function promptXmlBlock(tag: string, body: string, attributes: Record<string, st
 }
 
 export function isPromptScene(note?: ContextNote): note is ContextNote {
-  return note?.section === 'binder' && note.node.kind !== 'folder' && note.node.kind !== 'act';
+  return note?.section === 'binder' && note.node.kind !== 'act' &&
+    (note.node.kind !== 'folder' || !!promptSourceText(note.node.content) || !!promptSourceText(note.node.synopsis));
 }
 
 export function isSceneSynopsisSource(note: ContextNote): boolean {
@@ -713,10 +714,10 @@ function resolveSceneBeat(notes: ReadonlyMap<string, ContextNote>, beat: PromptS
   const renderSummary = ({ node }: ContextNote): string => {
     const children = node.children.filter(child => earlierIds.has(child.id))
       .map(child => renderSummary(notes.get(child.id)!)).filter(Boolean);
-    if (node.kind === 'folder') return children.join('\n');
+    if (node.kind === 'folder' && !isPromptScene(notes.get(node.id))) return children.join('\n');
     const body = children.length ? children.join('\n') : ancestors.has(node.id) ? '' : escapePromptXml(promptSourceText(node.synopsis));
     if (!body) return '';
-    return promptXmlBlock(node.kind === 'doc' ? 'scene' : node.kind, body, { title: node.title });
+    return promptXmlBlock(node.kind === 'doc' || node.kind === 'folder' ? 'scene' : node.kind, body, { title: node.title });
   };
   const summaries = earlier.filter(note => !note.parentId).map(renderSummary).filter(Boolean).join('\n');
   const currentText = scene ? promptSourceText(scene.node.content) : '';

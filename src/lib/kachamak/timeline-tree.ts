@@ -18,7 +18,7 @@ export function visibleNoteTree(roots:NoteNode[],section:SectionKey,scope:TreeSc
   const visible=omitHidden(roots);
   const ordered=section==='timeline'?chronologicalNotes(visible):visible;
   if(scope==='top')return ordered.map(n=>({...n,children:[]}));
-  const folders=(nodes:NoteNode[]):NoteNode[]=>nodes.filter(n=>n.children.length).map(n=>({...n,children:folders(n.children)}));
+  const folders=(nodes:NoteNode[]):NoteNode[]=>nodes.filter(n=>n.kind==='folder'||n.children.length).map(n=>({...n,children:folders(n.children)}));
   return scope==='folders'?folders(ordered):ordered;
 }
 export function timelineScope(nodes:NoteNode[],selectedId:string|null,rootId?:string) {

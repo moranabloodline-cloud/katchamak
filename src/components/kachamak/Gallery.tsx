@@ -5,6 +5,7 @@ import {useEffect, useMemo, useRef, useState, type Dispatch, type DragEvent, typ
 import {createPortal} from 'react-dom';
 import {Check, ChevronDown, ChevronRight, Folder, FolderOpen, FolderPlus, Images, MoreHorizontal, PanelRight, Upload, X} from 'lucide-react';
 import {Dialog, DialogContent, DialogHeader, DialogTitle} from '@/components/ui/dialog';
+import {ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuSeparator} from '@/components/ui/context-menu';
 import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from '@/components/ui/dropdown-menu';
 import {Input} from '@/components/ui/input';
 import {Button} from '@/components/ui/button';
@@ -43,9 +44,9 @@ type Location = {folderId:string|null; openFolder:(id:string|null)=>void};
 const compareNames = (a:GalleryEntry,b:GalleryEntry) => a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'});
 const selectedRow = 'bg-amber-400/10 text-amber-300';
 
-export function GalleryTree({novel,folderId,openFolder,collapsed,setCollapsed,drag,setDrag}:Location & {
+export function GalleryTree({novel,folderId,openFolder,collapsed,setCollapsed,drag,setDrag,edit}:Location & {
   novel:Novel; collapsed:Set<string>; setCollapsed:Dispatch<SetStateAction<Set<string>>>;
-  drag:GalleryDrag|null; setDrag:SetGalleryDrag;
+  drag:GalleryDrag|null; setDrag:SetGalleryDrag; edit:(action:GalleryEdit)=>void;
 }) {
   const leftZoom=usePanelZoom("left");
   const entries=novel.gallery;
@@ -129,12 +130,19 @@ export function GalleryTree({novel,folderId,openFolder,collapsed,setCollapsed,dr
   },[entries,collapsed,draggedFolders]);
   return <div className="flex h-full min-h-0 flex-col">
     <WorkspaceNavigation/>
-    <nav ref={tree} style={{zoom:leftZoom}} aria-label="Gallery folders" className="kachamak-scroll min-h-0 flex-1 overflow-auto px-3 pb-1 pt-3">
-      <button type="button" aria-current={folderId===null?'page':undefined} onClick={()=>{select.clear();openFolder(null);}}
+    <ContextMenu>
+    <ContextMenuTrigger asChild>
+    <nav tabIndex={0} ref={tree} style={{zoom:leftZoom}} aria-label="Gallery folders" className="kachamak-scroll min-h-0 flex-1 overflow-auto px-3 pb-1 pt-3">
+      <ContextMenu><ContextMenuTrigger asChild>
+      <button type="button" onContextMenu={event => event.stopPropagation()} aria-current={folderId===null?'page':undefined} onClick={()=>{select.clear();openFolder(null);}}
         {...dropTarget(null,'flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm')}>
         <Images className="size-4 text-teal-300"/>Gallery
       </button>
-      {rows.map(({item,depth,branch,insideSource})=><div key={item.id} style={{paddingLeft:8+depth*14}}
+      </ContextMenuTrigger><ContextMenuContent aria-label="Gallery actions" onContextMenu={event => event.stopPropagation()}>
+        <ContextMenuItem data-demo-edit-action onSelect={() => edit({type:'create',parentId:null})}>New folder</ContextMenuItem>
+      </ContextMenuContent></ContextMenu>
+      {rows.map(({item,depth,branch,insideSource})=><ContextMenu key={item.id}><ContextMenuTrigger asChild>
+      <div onContextMenu={event => event.stopPropagation()} style={{paddingLeft:8+depth*14}}
         {...dropTarget(item.id,'flex items-center rounded-md text-sm '+(select.marked?.has(item.id)?'outline outline-1 -outline-offset-1 outline-teal-400':''),insideSource)}>
         {branch?<button type="button" className="grid size-6 shrink-0 place-items-center" aria-expanded={!collapsed.has(item.id)}
           aria-label={(collapsed.has(item.id)?'Expand ':'Collapse ')+item.name}
@@ -148,16 +156,68 @@ export function GalleryTree({novel,folderId,openFolder,collapsed,setCollapsed,dr
           className="flex min-w-16 flex-1 cursor-grab select-none items-center gap-2 py-1.5 pr-2 text-left active:cursor-grabbing">
           <Folder className="size-4 shrink-0 text-amber-300/80"/><span className="truncate">{item.name}</span>
         </button>
-      </div>)}
+      </div></ContextMenuTrigger>
+      <ContextMenuContent aria-label="Gallery folder actions" onContextMenu={event => event.stopPropagation()}>
+        <ContextMenuItem data-demo-edit-action onSelect={() => edit({type:'create',parentId:item.id})}>New folder</ContextMenuItem>
+        <ContextMenuItem data-demo-edit-action onSelect={() => edit({type:'rename',item})}>Rename</ContextMenuItem>
+        <ContextMenuItem data-demo-edit-action onSelect={() => edit({type:'move',item})}>Move to folder</ContextMenuItem>
+        <ContextMenuSeparator/>
+        <ContextMenuItem data-demo-edit-action variant="destructive" onSelect={() => edit({type:'remove',item})}>Remove</ContextMenuItem>
+      </ContextMenuContent></ContextMenu>)}
     </nav>
+    </ContextMenuTrigger>
+    <ContextMenuContent aria-label="Gallery actions">
+      <ContextMenuItem data-demo-edit-action onSelect={() => edit({type:'create',parentId:folderId})}>New folder</ContextMenuItem>
+      <ContextMenuSeparator/>
+      <ContextMenuItem onSelect={() => setCollapsed(new Set())}>Expand all</ContextMenuItem>
+      <ContextMenuItem onSelect={() => setCollapsed(new Set(entries?.filter(item => item.kind === 'folder').map(item => item.id)))}>Collapse all</ContextMenuItem>
+    </ContextMenuContent>
+    </ContextMenu>
   </div>;
 }
 
-type Edit = {type:'create';parentId:string|null} | {type:'rename'|'move'|'remove';item:GalleryEntry};
+export type GalleryEdit = {type:'create';parentId:string|null} | {type:'rename'|'move'|'remove';item:GalleryEntry};
 
 type GalleryInspector = {preview:HTMLElement|null;details:HTMLElement|null;show:()=>void};
 
-export function GalleryCanvas({novel,folderId,openFolder,setDrag,inspector}:Location & {novel:Novel;setDrag:SetGalleryDrag;inspector?:GalleryInspector}) {
+export function GalleryEditDialog({novel, editing, close}: {novel: Novel; editing: GalleryEdit; close: () => void}) {
+  const [draft,setDraft]=useState(() => editing.type === 'rename' ? editing.item.name :
+    editing.type === 'move' ? editing.item.parentId ?? '' : '');
+  const [error,setError]=useState('');
+  const editGallery=useKachamak(s=>s.editGallery);
+  const entries = novel.gallery ?? [];
+  const moveOptions=editing.type==='move'?entries.filter(item=>item.kind==='folder').map(item=>({item,path:galleryPath(entries,item.id)}))
+    .filter(option=>!option.path.some(ancestor=>ancestor.id===editing.item.id)).sort((a,b)=>compareNames(a.item,b.item)):[];
+  function saveEdit() {
+    try {
+      if(editing.type==='create')editGallery(novel.id,{type:'add',entries:[{id:uid(),parentId:editing.parentId,name:draft.trim(),kind:'folder'}]});
+      else if(editing.type==='rename')editGallery(novel.id,{type:'rename',id:editing.item.id,name:draft});
+      else if(editing.type==='move')editGallery(novel.id,{type:'move',id:editing.item.id,parentId:draft||null});
+      else editGallery(novel.id,{type:'remove',id:editing.item.id});
+      close();
+    } catch(e) {setError(e instanceof Error?e.message:'The gallery could not be changed.');}
+  }
+
+  return <Dialog open onOpenChange={open => {if (!open) close();}}>
+      <DialogContent aria-describedby={undefined} className="sm:max-w-sm"><DialogHeader><DialogTitle>
+        {editing.type==='create'?'New folder':editing.type==='rename'?'Rename item':editing.type==='move'?'Move to folder':'Remove item'}
+      </DialogTitle></DialogHeader>
+      <form onSubmit={event=>{event.preventDefault();saveEdit();}} className="grid gap-4">
+        {editing.type==='create'||editing.type==='rename'?<label className="grid gap-1.5 text-sm">Name<Input autoFocus maxLength={255} value={draft} onChange={e=>setDraft(e.target.value)}/></label>:
+         editing.type==='move'?<label className="grid gap-1.5 text-sm">Destination<select className="rounded border bg-background p-2" value={draft} onChange={e=>setDraft(e.target.value)}>
+           <option value="">Gallery</option>{moveOptions.map(({item,path})=><option key={item.id} value={item.id}>{path.map(ancestor=>ancestor.name).join(' / ')}</option>)}
+         </select></label>:<p className="break-words text-sm">Remove “{editing.item.name}” from this gallery?</p>}
+        {error&&<p role="alert" className="text-sm text-red-400">{error}</p>}
+        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={close}>Cancel</Button>
+          <Button type="submit" variant={editing.type==='remove'?'destructive':'default'} disabled={(editing.type==='create'||editing.type==='rename')&&!draft.trim()}>
+            {editing.type==='create'?'Create folder':editing.type==='remove'?'Remove':editing.type==='move'?'Move':'Save'}
+          </Button></div>
+      </form></DialogContent></Dialog>;
+}
+
+export function GalleryCanvas({novel,folderId,openFolder,setDrag,inspector,edit}:Location & {
+  novel:Novel; setDrag:SetGalleryDrag; inspector?:GalleryInspector; edit:(action:GalleryEdit)=>void;
+}) {
   const entries=novel.gallery??[];
   const path=galleryPath(entries,folderId);
   const items=useMemo(()=>(novel.gallery??[]).filter(entry=>entry.parentId===folderId)
@@ -193,30 +253,13 @@ export function GalleryCanvas({novel,folderId,openFolder,setDrag,inspector}:Loca
       });
     }
   }
-  const [editing,setEditing]=useState<Edit|null>(null);
-  const [draft,setDraft]=useState('');
   const [preview,setPreview]=useState<GalleryEntry|null>(null);
-  const [error,setError]=useState('');
   const [transferError,setTransferError]=useState('');
   const [uploading,setUploading]=useState(false);
   const input=useRef<HTMLInputElement>(null);
   const replacementInput=useRef<HTMLInputElement>(null);
   const replacement=useRef<Extract<GalleryEntry,{kind:'image'}>|null>(null);
   const editGallery=useKachamak(s=>s.editGallery);
-  function edit(action:Edit) {
-    setError('');setEditing(action);
-    setDraft(action.type==='rename'?action.item.name:action.type==='move'?action.item.parentId??'':'');
-  }
-  function saveEdit() {
-    if(!editing)return;
-    try {
-      if(editing.type==='create')editGallery(novel.id,{type:'add',entries:[{id:uid(),parentId:editing.parentId,name:draft.trim(),kind:'folder'}]});
-      else if(editing.type==='rename')editGallery(novel.id,{type:'rename',id:editing.item.id,name:draft});
-      else if(editing.type==='move')editGallery(novel.id,{type:'move',id:editing.item.id,parentId:draft||null});
-      else editGallery(novel.id,{type:'remove',id:editing.item.id});
-      setEditing(null);setError('');
-    } catch(e) {setError(e instanceof Error?e.message:'The gallery could not be changed.');}
-  }
   async function upload(files:File[]) {
     if(!files.length || uploading)return;
     setUploading(true);setTransferError('');
@@ -243,8 +286,6 @@ export function GalleryCanvas({novel,folderId,openFolder,setDrag,inspector}:Loca
     }catch(e){setTransferError(e instanceof Error?e.message:'The image could not be replaced.');}
     finally{setUploading(false);}
   }
-  const moveOptions=editing?.type==='move'?entries.filter(item=>item.kind==='folder').map(item=>({item,path:galleryPath(entries,item.id)}))
-    .filter(option=>!option.path.some(ancestor=>ancestor.id===editing.item.id)).sort((a,b)=>compareNames(a.item,b.item)):[];
   const selectedImage=selection.size===1 ? items.find(item=>item.kind==='image'&&selection.has(item.id)) : undefined;
   const folderName=['Gallery',...path.map(item=>item.name)].join(' / ');
   const imageType=selectedImage?.kind==='image'?selectedImage.image.match(/^data:image\/(png|jpeg|webp)[;,]/i)?.[1]?.toUpperCase():undefined;
@@ -333,21 +374,6 @@ export function GalleryCanvas({novel,folderId,openFolder,setDrag,inspector}:Loca
         </li>)}
       </ul>}
     </div>
-    <Dialog open={!!editing} onOpenChange={open=>{if(!open){setEditing(null);setError('');}}}>
-      <DialogContent aria-describedby={undefined} className="sm:max-w-sm"><DialogHeader><DialogTitle>
-        {editing?.type==='create'?'New folder':editing?.type==='rename'?'Rename item':editing?.type==='move'?'Move to folder':'Remove item'}
-      </DialogTitle></DialogHeader>
-      <form onSubmit={event=>{event.preventDefault();saveEdit();}} className="grid gap-4">
-        {editing?.type==='create'||editing?.type==='rename'?<label className="grid gap-1.5 text-sm">Name<Input autoFocus maxLength={255} value={draft} onChange={e=>setDraft(e.target.value)}/></label>:
-         editing?.type==='move'?<label className="grid gap-1.5 text-sm">Destination<select className="rounded border bg-background p-2" value={draft} onChange={e=>setDraft(e.target.value)}>
-           <option value="">Gallery</option>{moveOptions.map(({item,path})=><option key={item.id} value={item.id}>{path.map(ancestor=>ancestor.name).join(' / ')}</option>)}
-         </select></label>:editing&&<p className="break-words text-sm">Remove “{editing.item.name}” from this gallery?</p>}
-        {error&&<p role="alert" className="text-sm text-red-400">{error}</p>}
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={()=>{setEditing(null);setError('');}}>Cancel</Button>
-          <Button type="submit" variant={editing?.type==='remove'?'destructive':'default'} disabled={(editing?.type==='create'||editing?.type==='rename')&&!draft.trim()}>
-            {editing?.type==='create'?'Create folder':editing?.type==='remove'?'Remove':editing?.type==='move'?'Move':'Save'}
-          </Button></div>
-      </form></DialogContent></Dialog>
     <Dialog open={!!preview} onOpenChange={open=>{if(!open)setPreview(null);}}><DialogContent aria-describedby={undefined} className="max-h-[95dvh] overflow-auto sm:max-w-[min(90vw,70rem)]">
       <DialogHeader><DialogTitle className="break-words pr-6">{preview?.name}</DialogTitle></DialogHeader>
       {preview?.kind==='image'&&<img src={preview.image} alt={preview.name} className="mx-auto max-h-[75dvh] max-w-full object-contain"/>}

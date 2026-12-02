@@ -20,7 +20,9 @@ import {changeManuscript,type ManuscriptChange} from './publish-manuscript';
 import {baseStyle,validBookStyle} from './book-style';
 import {attachGenreSamples,houseStyles,houseStyleCatalogVersion,previousHouseStyleNames} from './house-styles';
 import {newKanbanBoard, validKanban} from './kanban';
-import {containsKanbanBoard, legacyKanbanSelection, migratePlanningKanban, selectedPlanningBoard} from './planning-kanban';
+import {legacyKanbanSelection, migratePlanningKanban, selectedPlanningBoard} from './planning-kanban';
+import {containsPlanningBoard, findPlanningStoryBoard, isPlanningBoard, migratePlanningStoryBoards, newPlanningStoryBoard, validPlanningStoryBoard} from './planning-story-boards';
+import {canConvertNote} from './note-kind';
 import {newTransaction, validTransaction, type TransactionType} from './finance';
 import { DEFAULT_NOTE_ICON, SECTION_KEYS } from "./types";
 import { newNovel, DEFAULT_STATUSES } from "./seed";
@@ -177,11 +179,13 @@ interface KachamakState {
   addNode: (
     section: SectionKey,
     parentId: string | null,
-    kind?: NoteNode["kind"] | "kanban-board" | "prompt" | "prompt-component" | "scene-beat-prompt" | "scene-summary-prompt" | "expand-prompt" | "rephrase-prompt" | "shorten-prompt" | "developmental-editor-prompt" | "general-chat-prompt" | "scene-beats-from-summary-prompt" | TransactionType | { templateId: string } | {bookStyle:import("./book-style").BookStyle},
+    kind?: NoteNode["kind"] | "kanban-board" | "story-board" | "prompt" | "prompt-component" | "scene-beat-prompt" | "scene-summary-prompt" | "expand-prompt" | "rephrase-prompt" | "shorten-prompt" | "developmental-editor-prompt" | "general-chat-prompt" | "scene-beats-from-summary-prompt" | TransactionType | { templateId: string } | {bookStyle:import("./book-style").BookStyle},
     title?: string,
     visibleRootBlocks?: DetailBlockKey[]
   ) => string | null;
   updateNode: (section: SectionKey, id: string, patch: Partial<NoteNode>, images?:GalleryImage[]) => void;
+  convertNote: (section: SectionKey, id: string) => boolean;
+  changePlanningStoryBoard: (projectId: string, id: string, action: Extract<HomeChange, {type: 'storyBoard' | 'lock'}>) => boolean;
   deleteNode: (section: SectionKey, id: string) => void;
   moveNode: (section: SectionKey, id: string, dir: "up" | "down") => void;
   moveTreeNotes: (bookId:string,section:SectionKey,sources:BranchSource[],parentId:string|null,position?:TreePosition)=>void;
@@ -288,8 +292,11 @@ export function normalizeNovelSections(n: LegacyNovel): void {
     const detach=(nodes:NoteNode[]):NoteNode|undefined=>{const index=nodes.findIndex(node=>node.id===timelineRoot);if(index>=0)return nodes.splice(index,1)[0];for(const node of nodes){const found=detach(node.children);if(found)return found;}};
     for(const key of SECTION_KEYS.filter(key=>key!=='timeline')){const found=detach(secs[key]!);if(found){secs.timeline!.push(found);break;}}
   }
-  const normalized = migratePlanningKanban({...n, sections: secs as Novel["sections"]});
+  const normalized = migratePlanningStoryBoards(migratePlanningKanban({...n, sections: secs as Novel["sections"]}));
   n.sections = normalized.sections;
+  if (normalized.homePages !== n.homePages) n.homePages = normalized.homePages;
+  if (normalized.homepage !== n.homepage) n.homepage = normalized.homepage;
+  if (normalized.homepageRemoved !== n.homepageRemoved) n.homepageRemoved = normalized.homepageRemoved;
   if (normalized.trash !== n.trash) n.trash = normalized.trash;
   if (normalized.hiddenTabs !== n.hiddenTabs) n.hiddenTabs = normalized.hiddenTabs;
   if (normalized.hiddenSections !== n.hiddenSections) n.hiddenSections = normalized.hiddenSections;
@@ -373,7 +380,7 @@ function makeNode(kind: NoteNode["kind"], title: string, template?: NoteNode): N
     : { synopsis: "", content: "", notes: "", status: "", label: "" };
   return {
     ...fields,
-    ...(kind === "doc" ? { icon: template?.icon || DEFAULT_NOTE_ICON } : {}),
+    ...(kind === "doc" ? { icon: template?.icon || DEFAULT_NOTE_ICON } : kind === "folder" ? { icon: "folder" } : {}),
     id: uid(),
     title,
     kind,
@@ -593,7 +600,7 @@ export const useKachamak = create<KachamakState>()(
         const tab = requestedTab === 'kanban' ? 'planning' : requestedTab;
         const book = s.novels.find(n => n.id === s.activeNovelId);
         const opened = book && tab.startsWith('note:') ? findNodeInNovel(book, tab.slice(5)) : null;
-        const selectBoard = opened?.section === 'planning' && opened.node.kanban;
+        const selectBoard = opened?.section === 'planning' && isPlanningBoard(opened.node);
         const selectedNodeId = requestedTab === 'kanban' ? legacyKanbanSelection(book, s.selectedNodeId)
           : selectBoard ? opened.node.id : s.selectedNodeId;
         return {
@@ -611,7 +618,7 @@ export const useKachamak = create<KachamakState>()(
         const hit=novel&&findNodeInNovel(novel,id);
         if(!novel||!hit)return 'This note is no longer available.';
         if(!novel.openNoteTabs?.includes(id)&&workspaceTabNameTaken(novel,hit.node.title,id))return 'A tab with this name already exists.';
-        if(get().view==='homepage' || (hit.section==='planning' && hit.node.kanban))get().select(id);
+        if (get().view === 'homepage' || (hit.section === 'planning' && isPlanningBoard(hit.node))) get().select(id);
         set(s=>({novels:s.novels.map(n=>n.id===novel.id?touch({...revealWorkspaceTab(n,`note:${id}`),openNoteTabs:[...new Set([...(n.openNoteTabs||[]),id])]}):n),activeTab:`note:${id}`,renamingNodeId:null}));
         return null;
       },
@@ -746,8 +753,16 @@ export const useKachamak = create<KachamakState>()(
 
       openHomePage: (projectId, pageId) => {
         const state = get(), novel = state.novels.find(n => n.id === projectId);
-        if (state.activeNovelId !== projectId || !novel || !homepageEntry(novel, pageId)) return false;
-        set({activeHomePageId: pageId, view: 'homepage'});
+        if (state.activeNovelId !== projectId || !novel) return false;
+        if (homepageEntry(novel, pageId)) {
+          set({activeHomePageId: pageId, view: 'homepage'});
+          return true;
+        }
+        const board = findPlanningStoryBoard(novel, pageId);
+        if (!board) return false;
+        get().setTab('planning');
+        get().setView('write');
+        get().select(board.id);
         return true;
       },
       deleteHomePage: (bookId,pageId) => {
@@ -890,7 +905,9 @@ export const useKachamak = create<KachamakState>()(
 
       addNode: (section, parentId, kind, title, visibleRootBlocks = []) => {
         const novel = get().novels.find((n) => n.id === get().activeNovelId);
-        if (!novel || section === 'kanban' || (kind === 'kanban-board' && section !== 'planning')) return null;
+        const kanban = kind === 'kanban-board';
+        const storyBoard = kind === 'story-board';
+        if (!novel || section === 'kanban' || ((kanban || storyBoard) && section !== 'planning')) return null;
         const roots = novel.sections[section];
         if((section==="publish" || section==='maps') && parentId && findNode(roots,parentId)?.kind!=="folder") return null;
         if(section==="finance" && parentId && findNode(roots,parentId)?.transaction) return null;
@@ -919,9 +936,9 @@ export const useKachamak = create<KachamakState>()(
         const promptTitle = sceneBeatsFromSummary ? "Scene Beats from Summary" : generalChat ? "General Chat" : developmentalEditor ? "Developmental Editor" :
           shorten ? "Shorten" : rephrase ? "Rephrase" : expand ? "Expand" : sceneSummary ? "Default" :
           sceneBeat ? "General Purpose" : component ? "New prompt component" : "New prompt";
-        const board = kind === 'kanban-board';
-        const n = makeNode(typeof kind === "string" && !financial && !prompt && !board ? kind : "doc",
-          template?.title ?? title ?? (board ? 'New board' : prompt ? promptTitle : "Untitled"), template ?? undefined);
+        const nodeKind = typeof kind === 'string' && !financial && !prompt && kind !== 'kanban-board' && kind !== 'story-board' ? kind : 'doc';
+        const n = makeNode(nodeKind, template?.title ?? title ?? (kanban ? 'New board' :
+          storyBoard ? 'New Story Board' : prompt ? promptTitle : 'Untitled'), template ?? undefined);
         if (component) {
           n.promptComponent = true;
           n.promptBlocks = [{ ...makePromptBlock('user'), label: 'Component text' }];
@@ -937,18 +954,17 @@ export const useKachamak = create<KachamakState>()(
           makePromptBlock('system'), makePromptBlock('preset-instructions'),
           makePromptBlock('preset-length'), makePromptBlock('context'),
         ];
-        if (section === 'publish') {
-          if (n.kind === 'folder') n.icon = 'folder';
-          else n.bookStyle = structuredClone(preset ?? baseStyle);
-        }
-        if (section === 'maps') n.icon=n.kind==='folder'?'folder':'map';
-        if (section === 'planning' && n.kind === 'folder') n.icon='folder';
-        if (board) {
+        if (section === 'publish' && n.kind !== 'folder') n.bookStyle = structuredClone(preset ?? baseStyle);
+        if (section === 'maps' && n.kind !== 'folder') n.icon = 'map';
+        if (kanban) {
           n.kanban = newKanbanBoard();
           n.icon = 'kanban-board';
         }
+        if (storyBoard) {
+          n.storyBoardPage = newPlanningStoryBoard(novel);
+          n.icon = 'story-board';
+        }
         if (financial) n.transaction = newTransaction(kind);
-        if (section === "finance" && kind === "folder") n.icon = "folder";
         if (parentId === null) {
           if (!template) n.hiddenDetailBlocks = DETAIL_BLOCKS.map(block => block.key).filter(key => key!=='map'&&!visibleRootBlocks.includes(key));
           created = n;
@@ -965,8 +981,8 @@ export const useKachamak = create<KachamakState>()(
           parent.collapsed = false;
         }
         set((s) => ({
-          ...(prompt || s.view==='homepage' || (section==='planning' && n.kind!=='folder' && !board &&
-            (s.view==='corkboard' || s.view==='list')) ? {view:'write' as const} : {}),
+          ...(prompt || s.view === 'homepage' || section === 'planning' &&
+            (kanban || storyBoard || s.view === 'corkboard' || s.view === 'list') ? {view: 'write' as const} : {}),
           selectedNodeId: created?.id ?? null,
           renamingNodeId: financial || preset ? null : created?.id ?? null,
           paneAId: s.activePane === "a" ? (created?.id ?? s.paneAId) : s.paneAId,
@@ -974,6 +990,30 @@ export const useKachamak = create<KachamakState>()(
           novels: s.novels.map((x) => (x.id === novel.id ? touch(financial || prompt ? withInspectorLayout(x, s, {open: true}) : x) : x)),
         }));
         return created?.id ?? null;
+      },
+
+      convertNote: (section, id) => {
+        const state = get();
+        const book = state.novels.find(n => n.id === state.activeNovelId);
+        const node = book && findNode(book.sections[section], id);
+        if (!node || !canConvertNote(section, node)) return false;
+        const patch: Partial<NoteNode> = node.kind === 'doc'
+          ? {kind: 'folder', icon: 'folder', noteIconBeforeFolder: node.icon}
+          : {kind: 'doc', icon: node.noteIconBeforeFolder || DEFAULT_NOTE_ICON, noteIconBeforeFolder: undefined};
+        state.updateNode(section, id, patch);
+        return true;
+      },
+
+      changePlanningStoryBoard: (projectId, id, action) => {
+        const state = get();
+        if (state.activeNovelId !== projectId) return false;
+        const book = state.novels.find(n => n.id === projectId);
+        const page = book && findNode(book.sections.planning, id)?.storyBoardPage;
+        if (!page || (action.type === 'lock' && action.locked === page.locked)) return false;
+        const next = changeHomepage(page, action);
+        if (!next?.storyBoard) return false;
+        state.updateNode('planning', id, {storyBoardPage: {...page, ...next, storyBoard: next.storyBoard}});
+        return true;
       },
 
       updateNode: (section, id, patch, images) => {
@@ -986,6 +1026,7 @@ export const useKachamak = create<KachamakState>()(
         if(patch.ignoreAutoLinking !== undefined && typeof patch.ignoreAutoLinking !== 'boolean')return;
         if (patch.bookStyle && (section!=="publish" || target.kind==="folder" || !validBookStyle(patch.bookStyle) || !availableProjectImage(novel.gallery,patch.bookStyle.chapterImage))) return;
         if (patch.kanban !== undefined && (!validKanban(patch.kanban) || patch.kanban.columns.some(col => col.cards.some(card => !availableProjectImage(novel.gallery,card.cover))))) return;
+        if (patch.storyBoardPage !== undefined && (section !== 'planning' || target.kind !== 'doc' || target.kanban || !validPlanningStoryBoard(patch.storyBoardPage))) return;
         if(patch.transaction!==undefined && !validTransaction(patch.transaction))return;
         if(!validPromptBlocks(patch.promptBlocks) ||
           (patch.promptComponent !== undefined && (patch.promptComponent !== true || !(patch.promptBlocks ?? target.promptBlocks))))return;
@@ -1094,7 +1135,7 @@ export const useKachamak = create<KachamakState>()(
         const fromRoots = novel.sections[fromSection];
         const moving = findNode(fromRoots, id);
         if (!moving) return;
-        if (destSection !== 'planning' && containsKanbanBoard(moving)) return;
+        if (destSection !== 'planning' && containsPlanningBoard(moving)) return;
         /* never move a note into itself or one of its own sub-pages */
         if (
           destSection === fromSection &&
@@ -1153,6 +1194,7 @@ export const useKachamak = create<KachamakState>()(
           id: uid(),
           createdAt: Date.now(),
           updatedAt: Date.now(),
+          ...(n.storyBoardPage ? {storyBoardPage: {...structuredClone(n.storyBoardPage), legacyPageId: undefined}} : {}),
           children: n.children.map(deep),
         });
         const duplicate = deep(source);
@@ -1268,7 +1310,7 @@ export const useKachamak = create<KachamakState>()(
     },get),
     {
       name: STORAGE_KEY,
-      version: 85,
+      version: 86,
       storage: createSessionStorage<KachamakState>(),
       /* v0 → v1: original-style statuses, free-text labels instead of label ids
          v2 → v3: every note gets its icon + colour (like the original app —
@@ -1394,6 +1436,21 @@ export const useKachamak = create<KachamakState>()(
             s.activeTab = 'planning';
             s.view = 'write';
             s.selectedNodeId = legacyKanbanSelection(s.novels?.find(book => book.id === s.activeNovelId), s.selectedNodeId);
+          }
+        }
+        if (version < 86) {
+          s.novels = s.novels?.map(migratePlanningStoryBoards) ?? [];
+          const book = s.novels.find(n => n.id === s.activeNovelId);
+          const homeId = s.activeHomePageId ?? HOME_ROOT;
+          const board = s.view === 'homepage' && book && !homepageEntry(book, homeId) && findPlanningStoryBoard(book, homeId);
+          if (book && board) {
+            s.novels = s.novels.map(n => n === book ? revealWorkspaceTab(book, 'planning') : n);
+            s.activeTab = 'planning';
+            s.view = 'write';
+            s.activeHomePageId = HOME_ROOT;
+            s.selectedNodeId = board.id;
+            if (s.activePane === 'b') s.paneBId = board.id;
+            else s.paneAId = board.id;
           }
         }
         if (version >= 5) return s;

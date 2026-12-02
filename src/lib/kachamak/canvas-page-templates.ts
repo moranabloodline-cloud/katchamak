@@ -1,7 +1,6 @@
 import type {HomeBlock, HomeLink, Homepage} from './homepage';
 import type {NoteNode, Novel} from './types';
 import {stripHtml, uid} from './utils';
-import {newStoryBoard} from './story-board';
 import {imageFor, row, tabLink, type TemplateBlock} from './canvas-template-layout';
 
 export const CANVAS_PAGE_TEMPLATES = [
@@ -12,7 +11,6 @@ export const CANVAS_PAGE_TEMPLATES = [
   {id:'book-website', label:'Book Website', description:'Create a homepage and six linked pages for your book, excerpts, world, editions, author, and readers.'},
   {id:'author-page', label:'Author Page', description:'A portrait, biography, featured work and public links.'},
   {id:'project-example', label:'Project example', description:'A filled-in showcase using this book’s artwork, cast and notes.'},
-  {id:'story-board', label:'Story Board', description:'Plan scenes by chapter and plotline, with links into the Binder.'},
   {id:'mind-map', label:'Mind Map', description:'Start with a central idea and connect branches to project notes.'},
 ] as const;
 
@@ -108,7 +106,6 @@ function projectExample(book: Novel): HomeBlock[] {
 }
 
 export function buildCanvasPageTemplate(templateId: Exclude<CanvasPageTemplateId, 'book-website'>, book: Novel): Homepage {
-  if(templateId==='story-board')return {mode:'canvas',locked:false,blocks:[],storyBoard:newStoryBoard(book)};
   if(templateId==='mind-map')return {mode:'canvas',locked:false,viewKey:uid(),blocks:[{
     id:uid(),layout:'note',width:'standard',title:'Central idea',
     text:'Select this card and use Add branch to connect a related idea.',
@@ -117,7 +114,7 @@ export function buildCanvasPageTemplate(templateId: Exclude<CanvasPageTemplateId
   const bookTitle = book.title.trim() || 'Book title';
   const author = book.author.trim();
   const cover = imageFor(book,book.cover?.image);
-  function blocks(id: Exclude<CanvasPageTemplateId, 'story-board' | 'mind-map' | 'book-website'>): HomeBlock[] {
+  function blocks(id: Exclude<CanvasPageTemplateId, 'mind-map' | 'book-website'>): HomeBlock[] {
     switch (id) {
       case 'blank':
         return [];
