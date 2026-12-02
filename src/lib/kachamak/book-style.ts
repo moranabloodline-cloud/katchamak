@@ -56,10 +56,12 @@ const schema=z.object({
   copyright:z.string().max(10000),dedication:z.string().max(10000),biography:z.string().max(10000),colophon:z.string().max(10000)
 });
 export type BookStyle=z.infer<typeof schema>;
-// Leave room for a chapter heading and caption on a page with an illustration.
-export function graphicNovelCaptionedArtHeight(s:BookStyle){
+// Leave room for a chapter heading and caption on a page with an illustration or chart.
+export function captionedArtHeight(s:BookStyle){
   return Math.floor((trims[s.trim][1]-s.top-s.bottom)*.78);
 }
+export const investingTableScale=10/11.5;
+export const investingCaptionScale=9.5/11.5;
 export function pictureBookArtHeight(s:BookStyle){
   return Math.floor((trims[s.trim][1]-s.top-s.bottom)*.68);
 }

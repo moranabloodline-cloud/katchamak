@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 24;
+export const houseStyleCatalogVersion = 25;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -331,6 +331,27 @@ const business = preset('Business', paperbackFiction, {
   pages:['Title page','Copyright','Contents'],
 });
 
+const legacyInvesting = preset('Investing', nonfiction, {
+  trim:'6 × 9 in', size:11, leading:1.35, headingSize:22, top:19, inner:23, outer:18,
+  blocks:{...nonfiction.blocks,Aside:{italic:false,size:.95,align:'left',rule:true}},
+  heading:'#27392f', accent:'#4a6154',
+});
+// The 6 × 9 in Wiley editions use serif prose and restrained data exhibits.
+// Oswald gives headings a compact silhouette like Lichtenfeld's Trade Gothic.
+const investing = preset('Investing', paperbackFiction, {
+  bodyFont:'Tinos', headingFont:'Oswald', size:11.5, leading:1.3,
+  headingSize:22, chapterWeight:'Bold', chapterAlign:'left', numbering:'Arabic', indent:1,
+  sink:4, chapterGap:1.6, divider:'Rule', dividerGap:1, recto:false,
+  inner:23, outer:18, top:21, bottom:26, running:true,
+  blocks:{
+    ...paperbackFiction.blocks,
+    Quote:{italic:true,size:1,align:'left',rule:false},
+    Subheading:{italic:false,size:1.2,align:'left',rule:false},
+    Aside:{italic:false,size:.95,align:'left',rule:true},
+  },
+  pages:['Title page','Copyright','Contents'],
+});
+
 export const houseStyles = [
   literaryFiction,
   fantasy,
@@ -353,11 +374,7 @@ export const houseStyles = [
   memoir,
   selfHelp,
   business,
-  preset('Investing', nonfiction, {
-    trim:'6 × 9 in', size:11, leading:1.35, headingSize:22, top:19, inner:23, outer:18,
-    blocks:{...nonfiction.blocks,Aside:{italic:false,size:.95,align:'left',rule:true}},
-    heading:'#27392f', accent:'#4a6154'
-  }),
+  investing,
   // Wiley's print-ready academic guideline uses 10/12 pt, indents and no inter-paragraph gap.
   // https://assets.wiley.com/image/upload/v1783020978/author-guidelines-for-preparing-print-ready-pdfs.pdf
   preset('Academic', nonfiction, {
@@ -400,6 +417,7 @@ const revisions = [
   {version:22, previous:legacyMemoir, replacement:memoir},
   {version:23, previous:legacySelfHelp, replacement:selfHelp},
   {version:24, previous:legacyBusiness, replacement:business},
+  {version:25, previous:legacyInvesting, replacement:investing},
 ].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
 const originalGenres=new Map([...houseStyles.map(p=>[settingsKey(p.style),p.name] as const),
   ...revisions.map(p=>[p.originalKey,p.name] as const)]);

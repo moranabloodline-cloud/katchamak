@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-02 — Investing u Publishu.** Fabrički stil od 6 × 9 in koristi Tinos 11,5/14,95 pt i Oswald Bold 22 pt za poglavlja i 13,8 pt za podnaslove. Tabele imaju poravnate brojeve i vodoravne linije. Grafikoni zadržavaju opis i izvor. Katalog v25 ažurira fabrički stil uz iste ID-jeve i veze. Korisnički prilagođeni stilovi čuvaju podešavanja.
+
 > **2026-12-02 — Business u Publishu.** Fabrički stil za format 6 × 9 in koristi Source Serif 4 od 12 pt sa proredom od 15 pt. Montserrat Bold se koristi za naslove poglavlja od 23 pt i podnaslove od 12 pt. Katalog v24 ažurira fabričke stilove Business uz iste ID-jeve i veze. Korisnički prilagođeni stilovi čuvaju podešavanja.
 
 > **2026-12-02 — Self-Help u Publishu.** Fabrički stil za meki povez 5,5 × 8,25 in koristi EB Garamond od 12 pt sa proredom od 15,6 pt. Source Sans 3 Bold koristi se za poglavlja od 21 pt i podnaslove od 15 pt. Katalog v23 ažurira fabrički stil uz iste ID-jeve i veze i čuva korisnička podešavanja.
@@ -1020,6 +1022,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-12-02 — Podešavanja za Investing.** Wileyjev [Bogle on Mutual Funds](https://catalogimages.wiley.com/images/db/pdf/9781119088332.excerpt.pdf#page=14) eksplicitno navodi format 6 × 9 in. Podaci u tabeli su približno 9 pt, uz naslov iznad tabele i vodoravne linije. [Get Rich with Dividends](https://catalogimages.wiley.com/images/db/pdf/9781119985556.excerpt.pdf) ima isti format, New Baskerville 11 pt za tekst i Trade Gothic Bold Condensed od 20 pt za poglavlja i 12 pt za podnaslove. [Investing Amid Low Expected Returns](https://catalogimages.wiley.com/images/db/pdf/9781119860198.excerpt.pdf#page=5) koristi Bembo 10,5 pt za tekst, 30 pt za naslov poglavlja i 14 pt za podnaslove. Uzorci prikazuju grafikone u sivim tonovima sa opisom i izvorom ispod slike. Draftopus koristi margine od 23 mm uz povez, 18 mm spolja, 21 mm gore i 26 mm dole. Podaci u tabelama su 10 pt, a opisi 9,5 pt u štampi. Žanrovski uzorak sadrži grafikon i tabelu sa simuliranim podacima.
 
 - **2026-12-02 — Podešavanja za Business.** Meki povezi [Open Strategy](https://mitpress.mit.edu/9780262546225/open-strategy/) i [Under the Hood](https://www.penguinrandomhouse.com/books/306471/under-the-hood-by-stan-slap/) imaju format 6 × 9 in. [How to Be Strategic](https://cdn.penguin.co.uk/dam-assets/books/9780241423035/9780241423035-sample.pdf#page=16) koristi Dante 12 pt sa proredom od približno 14,75 pt i Neue Plak Extended Bold od 21 pt za naslov poglavlja i 12 pt za [podnaslov](https://cdn.penguin.co.uk/dam-assets/books/9780241423035/9780241423035-sample.pdf#page=18). [Risk](https://cdn.penguin.co.uk/dam-assets/books/9780241481929/9780241481929-sample.pdf#page=28) koristi Electra 11,33 pt za tekst, Trade Gothic Bold Condensed 25,75 pt za naslov i Sackers Gothic Heavy 11,33 pt za podnaslov. U Draftopusu su poglavlja centrirana i numerisana, a podnaslovi levo poravnati. Margine su 24 mm uz povez, 20 mm spolja, 21 mm gore i 27 mm dole. U žanrovskom uzorku je tabela iz studije slučaja. Sadržaj, tekuće zaglavlje i folije uključeni su u stil.
 

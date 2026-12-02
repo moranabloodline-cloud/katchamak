@@ -2,7 +2,7 @@ import {genreSamples} from './genre-samples';
 import {manuscriptEntries,type ManuscriptEntry} from './publish-manuscript';
 import DOMPurify from 'dompurify';
 import type {BookStyle, BlockName, SpecialPage} from './book-style';
-import {fontStacks,glyphs,graphicNovelCaptionedArtHeight,pictureBookArtHeight,trims} from './book-style';
+import {captionedArtHeight,fontStacks,glyphs,investingCaptionScale,investingTableScale,pictureBookArtHeight,trims} from './book-style';
 import {portableEditorHtml,projectImageSrc} from './project-image';
 import {tableFormatting} from './editor-table-format';
 import {pastedEditorialFormat} from './paste-layout';
@@ -52,7 +52,29 @@ function preserveInlineEmphasis(element: HTMLElement) {
     content = mark;
   }
 }
-function cleanBody(raw:string,book:Novel,sceneBreak:string,targets:Map<string,string>){
+function markNumericCells(body:HTMLElement){
+  // Keep authored alignment and make monetary amounts, percentages and plain
+  // numbers right aligned without converting the source text or its notation.
+  for(const table of body.querySelectorAll('table')){
+    const rows=Array.from(table.rows,row=>Array.from(row.cells));
+    for(const cell of rows.flat()){
+      const value=cell.textContent?.trim().replace(/^\((.*)\)$/,'$1').trim()??'';
+      if(cell.tagName==='TD'&&!cell.style.textAlign&&/^[+\-−]?\s*\p{Sc}?\s*(?:\d+(?:[.,'’\s]\d+)*|[.,]\d+)(?:\s*[%‰×\p{Sc}])?$/u.test(value)){
+        cell.classList.add('numeric-cell');
+      }
+    }
+    // Column headings can follow the numbers in simple, unmerged tables.
+    if(rows.some(row=>row.some(cell=>cell.colSpan!==1||cell.rowSpan!==1)))continue;
+    const dataRows=rows.slice(1).filter(row=>row.some(cell=>cell.tagName==='TD'));
+    if(!dataRows.length)continue;
+    for(const [i,cell] of (rows[0]??[]).entries()){
+      if(cell.tagName==='TH'&&!cell.style.textAlign&&dataRows.every(row=>row[i]?.classList.contains('numeric-cell'))){
+        cell.classList.add('numeric-cell');
+      }
+    }
+  }
+}
+function cleanBody(raw:string,book:Novel,sceneBreak:string,targets:Map<string,string>,investing=false){
   const el=document.implementation.createHTMLDocument('').createElement('div');
   raw=portableEditorHtml(raw,book.gallery);
   if(raw.includes('src="gallery:')){
@@ -93,6 +115,7 @@ function cleanBody(raw:string,book:Novel,sceneBreak:string,targets:Map<string,st
     }
   }
   if(el.childNodes.length && !el.querySelector('p,div,section,h1,h2,h3,h4,h5,h6,ul,ol,table,blockquote,pre,figure,aside')){const p=document.createElement('p');p.append(...Array.from(el.childNodes));el.append(p);}
+  if(investing)markNumericCells(el);
   return el.innerHTML;
 }
 function markVerseStanzas(body:HTMLElement){
@@ -174,7 +197,8 @@ function genreOpening(s:BookStyle,genre:NonNullable<BookStyle['sampleGenre']>,ar
     if('table' in p){
       const head=p.table.columns.map(cell=>'<th scope="col">'+escapeText(cell)+'</th>').join('');
       const body=p.table.rows.map(row=>'<tr>'+row.map(cell=>'<td>'+escapeText(cell)+'</td>').join('')+'</tr>').join('');
-      return '<table style="margin:.8em 0"><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table>';
+      const caption=p.table.caption?'<caption>'+escapeText(p.table.caption)+'</caption>':'';
+      return '<table style="margin:.8em 0">'+caption+'<thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table>';
     }
     const availableHeight=trims[s.trim][1]-s.top-s.bottom;
     if(p.balloons){
@@ -187,9 +211,14 @@ function genreOpening(s:BookStyle,genre:NonNullable<BookStyle['sampleGenre']>,ar
     }
     const height=s.pictureBookPages?pictureBookArtHeight(s):Math.round(availableHeight*.72);
     const caption=escapeText(p.caption).replace(/\n/g,'<br/>');
+    if(genre==='Investing'){
+      return '<figure><img src="publish-samples/'+p.picture+'.webp" alt="'+escapeText(p.alt)+'"/><figcaption>'+caption+'</figcaption></figure>';
+    }
     return '<figure style="margin:0;break-inside:avoid"><img src="publish-samples/'+p.picture+'.webp" alt="'+escapeText(p.alt)+'" style="display:block;width:100%;max-height:'+height+'mm;object-fit:contain"/><figcaption style="margin-top:.65em">'+caption+'</figcaption></figure>';
   }).join('');
-  const html=chapterHead(sample.title,1,s,art)+openingBody(passages,genre==='Poetry').innerHTML;
+  const body=openingBody(passages,genre==='Poetry');
+  if(genre==='Investing')markNumericCells(body);
+  const html=chapterHead(sample.title,1,s,art)+body.innerHTML;
   return {title:sample.title,lang:'en',author:'',sections:[{id:'genre-sample',kind:'chapter',title:sample.title,html}]};
 }
 function bookLanguage(language?:string){
@@ -284,10 +313,11 @@ export type ChapterSample=ReturnType<typeof prepareChapterSample>;
 export function chapterSpecimen(book:Novel,s:BookStyle,sample:ChapterSample,thumbnail:boolean):Publication{
   const head=s.pictureBookPages?'':chapterHead(sample.title,sample.number,s,projectImageSrc(book.gallery,s.chapterImage));
   let body=(thumbnail?sample.excerpt:sample.full).replaceAll('<hr>',divider(s));
-  if(s.sampleGenre==='Poetry'){
-    const verses=document.createElement('div');verses.innerHTML=body;
-    markVerseStanzas(verses);
-    body=verses.innerHTML;
+  if(s.sampleGenre==='Poetry'||s.sampleGenre==='Investing'){
+    const content=document.createElement('div');content.innerHTML=body;
+    if(s.sampleGenre==='Poetry')markVerseStanzas(content);
+    else markNumericCells(content);
+    body=content.innerHTML;
   }
   return {title:book.title,author:book.author,lang:bookLanguage(book.language),sections:[
     {id:'binder-sample',kind:'chapter',title:sample.title,html:(s.pictureBookPages?artworkOnlyPage(body):undefined)??head+body}
@@ -302,7 +332,7 @@ export function publication(book:Novel,s:BookStyle,proof:Proof='Manuscript'):Pub
     const entries=manuscriptEntries(book).filter(row=>row.included);
     entries.forEach(({node},i)=>targets.set(node.id,'entry-'+i));
     for(const {node} of entries){
-      const content=cleanBody(node.content??'',book,divider(s),targets);
+      const content=cleanBody(node.content??'',book,divider(s),targets,s.sampleGenre==='Investing');
       const part=isPart(node,content);
       const leaf:Leaf={id:targets.get(node.id)!,title:node.title,kind:part?'part':'chapter',html:''};
       const artwork=!part&&(s.artworkOnlyPages||s.pictureBookPages)?artworkOnlyPage(content):undefined;
@@ -345,12 +375,13 @@ export function projectStyleProof(book:Novel,s:BookStyle,proof:Proof,sample:Chap
   if(proof==='Body text'||proof==='Scene break'||proof==='Special blocks'){
     if(!sample)return model;
     const body=document.createElement('div');body.innerHTML=sample.full;
+    if(s.sampleGenre==='Investing')markNumericCells(body);
     let html=body.innerHTML;
     if(proof==='Scene break'){
       const hr=body.querySelector('hr');
       html=hr?(hr.previousElementSibling?.outerHTML??'')+'<hr>'+(hr.nextElementSibling?.outerHTML??''):'';
     }else if(proof==='Special blocks'){
-      const selector='blockquote,h2,h3,h4,h5,h6,.letter,pre,.verse,aside,.aside,table';
+      const selector='blockquote,h2,h3,h4,h5,h6,.letter,pre,.verse,aside,.aside,table'+(s.sampleGenre==='Investing'?',figure':'');
       html=Array.from(body.querySelectorAll(selector)).filter(n=>!n.parentElement?.closest(selector)).map(n=>n.outerHTML).join('');
     }
     if(html)model.sections.push({id:'binder-passage',kind:'special',title:sample.title,html:html.replaceAll('<hr>',divider(s))});
@@ -363,8 +394,9 @@ export function bookCss(s:BookStyle,medium:'print'|'screen'|'ebook'){
   const print=medium==='print',reader=medium==='ebook';
   const poetry=s.sampleGenre==='Poetry';
   const graphicNovels=s.sampleGenre==='Graphic Novels';
+  const investing=s.sampleGenre==='Investing';
   const narrativeNonfiction=s.sampleGenre==='Biography'||s.sampleGenre==='Memoir';
-  const practicalNonfiction=s.sampleGenre==='Self-Help'||s.sampleGenre==='Business';
+  const practicalNonfiction=investing||s.sampleGenre==='Self-Help'||s.sampleGenre==='Business';
   const quietFrontMatter=narrativeNonfiction||practicalNonfiction;
   const fictionLayout=s.bodyFont==='EB Garamond'
     ? s.sampleGenre==='Literary Fiction'||s.sampleGenre==='Fantasy'||s.sampleGenre==='Science Fiction'||
@@ -414,7 +446,16 @@ article.chapter .comic-specimen figcaption{position:absolute;inset:0;margin:0}
 .comic-balloon::after{content:"";position:absolute;width:.5em;height:.5em;background:#fff;border:solid #222;border-width:0 0 1px 1px;transform:rotate(-28deg);bottom:-.3em;left:42%}`:''}
 ${graphicNovels?'.comic-narration{max-width:62%}.comic-balloon::after{left:16%}':''}
 ${graphicNovels&&print?`article.chapter figure:not(.comic-specimen):has(figcaption){margin-inline:0;break-inside:avoid}
-article.chapter figure:not(.comic-specimen):has(figcaption) img{display:block;margin-inline:auto;max-height:${graphicNovelCaptionedArtHeight(s)}mm}`:''}
+article.chapter figure:not(.comic-specimen):has(figcaption) img{display:block;margin-inline:auto;max-height:${captionedArtHeight(s)}mm}`:''}
+${investing?`table{font-size:${investingTableScale}em;line-height:1.25;font-variant-numeric:lining-nums tabular-nums;margin:1em 0}
+table:not([data-editor-table-borderless="true"]){border-top:.75pt solid #888;border-bottom:.75pt solid #888}
+td,th{border-width:0 0 .5pt;text-align:left}thead th,thead td{border-bottom-width:1pt}
+.numeric-cell{text-align:right}
+caption{caption-side:top;padding-bottom:.4em;font-size:${investingCaptionScale/investingTableScale}em;font-weight:700;text-align:left;break-after:avoid}
+figure{margin:1em 0;break-inside:avoid}
+figure img{display:block;margin-inline:auto;max-height:${print?captionedArtHeight(s)+'mm':'60vh'}}
+figcaption{margin-top:.4em;font-size:${investingCaptionScale}em;line-height:1.25;text-align:left}
+`:''}
 ${fictionLayout||quietFrontMatter?'.scene+p{text-indent:0}':''}
 ${practicalNonfiction?`.chapter-head .number{font-family:${fontStacks[s.headingFont]};font-weight:700}
 .chapter h2+p,.chapter h3+p,.chapter h4+p,.chapter h5+p,.chapter h6+p{text-indent:0}`:''}

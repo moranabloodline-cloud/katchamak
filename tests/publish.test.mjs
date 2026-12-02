@@ -889,6 +889,59 @@ assert.equal(businessTitle.getElementsByTagName('w:sz')[0].getAttribute('w:val')
 assert.equal(businessXml.getElementsByTagName('w:tbl')[0].getElementsByTagName('w:tr').length,2);
 const {bookFontCss,bookFontAssets}=await import('../src/lib/kachamak/publish-fonts.ts');
 const {readFileSync}=await import('node:fs');
+const investingNode=house().children[20];
+const investingStyle=investingNode.bookStyle;
+const legacyInvesting={...legacyBusiness,sampleGenre:'Investing',trim:'6 × 9 in',ornament:'None',outer:18,
+  heading:'#27392f',accent:'#4a6154',blocks:{...baseStyle.blocks,Aside:{italic:false,size:.95,align:'left',rule:true}},
+};
+const stockInvesting={...investingNode,bookStyle:legacyInvesting,links:[businessNode.id]};
+const customInvesting={...stockInvesting,id:'custom-investing',bookStyle:{...legacyInvesting,outer:21}};
+const catalogV24={...businessUpgrade,publishStyleCatalogVersion:24,sections:{...businessUpgrade.sections,
+  publish:[{...house(),children:[businessNode,stockInvesting,customInvesting]}],
+}};
+const investingUpgrade=refreshHouseStyles(catalogV24);
+assert.deepEqual(investingUpgrade.sections.publish[0].children,[
+  businessNode,{...stockInvesting,bookStyle:investingStyle},customInvesting,
+]);
+assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV24]},108).novels,[investingUpgrade]);
+assert.equal(refreshHouseStyles(investingUpgrade),investingUpgrade);
+assert.deepEqual([investingStyle.trim,investingStyle.bodyFont,investingStyle.headingFont,investingStyle.size,
+  investingStyle.leading,investingStyle.headingSize,investingStyle.blocks.Subheading.size],
+  ['6 × 9 in','Tinos','Oswald',11.5,1.3,22,1.2]);
+const investingTable='<table><caption>Table 1. Sample positions.</caption><tr><th>Holding</th><th>Change</th><th>Balance</th></tr>'+
+  '<tr><td>Equity</td><td>(2,50 %)</td><td style="text-align:center">€1,250.00</td></tr><tr><td>Cash</td><td>+0.5%</td><td>€50.00</td></tr></table>';
+const chart=readFileSync('public/publish-samples/investing-return.webp');
+const chartCaption='<figcaption><strong>Figure 1.</strong> Contributions.<br>Source: Illustrative data.</figcaption>';
+const chartMarkup='<figure><img alt="Two illustrative portfolios" src="data:image/webp;base64,'+chart.toString('base64')+'">'+chartCaption+'</figure>';
+const investingBook={...businessBook,sections:{...businessBook.sections,binder:[
+  {...businessBook.sections.binder[0],content:'<p>A demonstration of two positions.</p><h2>Compare the changes</h2>'+investingTable+chartMarkup},
+  businessBook.sections.binder[1],
+]}};
+const investingEdition=publication(investingBook,investingStyle);
+const investingChapter=investingEdition.sections[3];
+const investingHtml=htmlEdition(investingEdition,investingStyle);
+assert.match(investingHtml,/size:152\.4mm 228\.6mm;margin:21mm 18mm 26mm 23mm/);
+assert.match(investingHtml,/font-variant-numeric:lining-nums tabular-nums/);
+const investingDom=new JSDOM(investingChapter.html).window.document;
+assert.deepEqual([...investingDom.querySelectorAll('.numeric-cell')].map(cell=>cell.textContent),['Change','(2,50 %)','+0.5%','€50.00']);
+assert.equal(investingDom.querySelector('td[style]').style.textAlign,'center');
+const investingEpub=unzipSync(new Uint8Array(await epubEdition(investingEdition,investingStyle).arrayBuffer()));
+assert.deepEqual(Buffer.from(investingEpub['Book/image-1.webp']),chart);
+assert.match(strFromU8(investingEpub['Book/section-4.xhtml']),/<caption>Table 1\.[^]*<figcaption>[^]*Source: Illustrative data/);
+const investingWordModel={...investingEdition,sections:investingEdition.sections.map(section=>
+  section===investingChapter?{...section,html:section.html.replace(/<img[^>]*>/,'')}:section,
+)};
+const investingWord=unzipSync(new Uint8Array(await (await wordEdition(investingWordModel,investingStyle)).arrayBuffer()));
+const investingXml=xml(strFromU8(investingWord['word/document.xml']));
+const investingParagraphs=[...investingXml.getElementsByTagName('w:p')];
+const wordValue=text=>investingParagraphs.find(p=>p.textContent===text);
+assert.equal(wordValue('(2,50 %)').getElementsByTagName('w:jc')[0].getAttribute('w:val'),'right');
+assert.equal(wordValue('(2,50 %)').getElementsByTagName('w:sz')[0].getAttribute('w:val'),'20');
+assert.equal(wordValue('€1,250.00').getElementsByTagName('w:jc')[0].getAttribute('w:val'),'center');
+assert.equal(wordValue('Table 1. Sample positions.').getElementsByTagName('w:sz')[0].getAttribute('w:val'),'19');
+assert.equal(wordValue('Figure 1. Contributions.Source: Illustrative data.').getElementsByTagName('w:sz')[0].getAttribute('w:val'),'19');
+assert.deepEqual([...investingXml.getElementsByTagName('w:tblHeader')].map(tag=>tag.getAttribute('w:val')),[null,'off','off']);
+assert.equal(investingXml.getElementsByTagName('w:insideH')[0].getAttribute('w:val'),'single');
 const staticFaces=['roman','italic','bold','bold-italic'];
 const fontVariants={forum:['roman'],oswald:['roman'],tinos:staticFaces,'ibm-plex-mono':staticFaces,'balsamiq-sans':staticFaces};
 for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif-4','cormorant-garamond']],
@@ -898,7 +951,7 @@ for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif
   [poetryNode,['eb-garamond']],[comicsNode,['balsamiq-sans','oswald']],[graphicNovelsNode,['balsamiq-sans','source-sans-3']],
   [childrensNode,['nunito','balsamiq-sans']],[youngAdultNode,['eb-garamond','montserrat']],
   [biographyNode,['eb-garamond']],[memoirNode,['source-serif-4','eb-garamond']],[selfHelpNode,['eb-garamond','source-sans-3']],
-  [businessNode,['source-serif-4','montserrat']]]){
+  [businessNode,['source-serif-4','montserrat']],[investingNode,['tinos','oswald']]]){
   const s=node.bookStyle,assets=bookFontAssets(s);
   assert.deepEqual(assets.licenses,expected.map(prefix=>prefix+'-LICENSE.txt'));
   assert.deepEqual(assets.faces.map(({file})=>file),expected.flatMap(prefix=>
@@ -936,7 +989,7 @@ for(const node of house().children){
     assert.equal(sampleDOM.querySelectorAll('figure.comic-specimen .comic-balloon').length,node.title==='Comics'?2:1);
     assert.ok(sampleDOM.querySelector('figure.comic-specimen .comic-narration').textContent.trim());
   }
-  if(['Comics','Graphic Novels',"Children's Books"].includes(node.title)){
+  if(['Comics','Graphic Novels',"Children's Books",'Investing'].includes(node.title)){
     assert(sampleDOM.querySelector('figure img').getAttribute('src').endsWith('.webp'));
     assert(sampleDOM.querySelector('figcaption').textContent.trim());
   }

@@ -6,7 +6,7 @@ type Passage =
   | {quote:string}
   | {stanza:string[]}
   | {steps:string[]}
-  | {table:{columns:string[];rows:string[][]}}
+  | {table:{columns:string[];rows:string[][];caption?:string}}
   | {picture:string;alt:string;caption:string;balloons?:{lines:string[];top:number;left:number}[]};
 
 type GenreSample = {title:string;passages:Passage[]};
@@ -176,8 +176,10 @@ export const genreSamples:Record<HouseGenre,GenreSample> = {
     title:'Reading a Return',
     passages:[
       'Two sample portfolios each begin with 100 units. Reading their closing balances tells only part of the story when money has moved into the account.',
-      {table:{columns:['Example','Added','Closing balance'],rows:[['A','0','110'],['B','10','110']]}},
-      'In A, the ten-unit increase came from the holdings. In B, a ten-unit deposit at the end explains the entire change. The balances match. The investment gains do not.'
+      {heading:'Separate gains from deposits'},
+      {table:{caption:'Table 1. Cash added and closing balance (units).',columns:['Portfolio','Cash added','Closing balance'],rows:[['A','0','110'],['B','10','110']]}},
+      {picture:'investing-return',alt:'Portfolio A gained 10 units from investments and received no deposit. Portfolio B received a 10-unit deposit and had no investment gain.',
+        caption:'Figure 1. What contributed to the change in each portfolio.\nSource: Illustrative data.'}
     ]
   },
   Academic: {
