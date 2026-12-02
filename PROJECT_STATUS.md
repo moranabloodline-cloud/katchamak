@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-02 — Tipografija žanrovskih izdanja u Publishu.** Fabrički Literary Fiction koristi EB Garamond za tekst i naslove. Fantasy koristi Source Serif 4 za tekst i Cormorant Garamond za naslove. Science Fiction koristi EB Garamond za tekst i Source Sans 3 za naslove. Katalog v7 ažurira postojeće fabričke stilove i čuva podešavanja koja je korisnik menjao. Pregled i izvoz koriste pune fontove sa otvorenim licencama.
+
 > **2026-12-02 — Science Fiction u Publishu.** Fabrički stil za crno-beli meki povez bez prepusta zadržava format 5,5 × 8,5 in i koristi ugrađeni EB Garamond 11,5/15,5 pt, naslove od 24 pt i crnu štampu. Postojeći fabrički stil dobija izmene kataloga v6 uz isti ID i veze.
 
 > **2026-12-02 — Fantasy u Publishu.** Fabrički stil za fantasy roman za odrasle koristi 6 × 9 in, EB Garamond 11,5/15,5 pt, naslove od 26 pt i crnu štampu. Otvaranja poglavlja imaju ukras i inicijal. Ažuriranje kataloga v5 primenjuje se na postojeći fabrički stil uz isti ID i veze.
@@ -984,6 +986,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-12-02 — Fontovi prema tipografiji objavljenih izdanja.** Izdanja [Giovanni’s Room](https://www.foliosociety.com/uk/giovanni-s-room) i [Their Eyes Were Watching God](https://www.foliosociety.com/uk/their-eyes-were-watching-god) koriste Garamond za tekst. [The Hobbit](https://www.foliosociety.com/uk/the-hobbit) i [The Lord of the Rings](https://www.foliosociety.com/uk/the-lord-of-the-rings) koriste Fournier i naslovni font Omnia. Fantasy koristi [Adobeovu interpretaciju Fourniera](https://blog.adobe.com/en/publish/2021/03/04/source-serif-gets-optical-sizes) uz [Cormorant Garamond](https://github.com/CatharsisFonts/Cormorant), napravljen za naslove. Kombinacija Garamonda i savremenog naslovnog fonta u Science Fiction prati izdanja [Consider Phlebas](https://www.foliosociety.com/uk/consider-phlebas) i [Use of Weapons](https://www.foliosociety.com/uk/use-of-weapons).
 
 - **2026-12-02 — Podešavanja za Science Fiction.** Margine su 23 mm unutra, 17 mm spolja, 18 mm gore i 30 mm dole radi bezbedne pozicije brojeva strana. Poglavlja počinju na sledećoj strani. Naslovi i arapska numeracija stoje levo, ravna crta razdvaja scene, a pasusi koji otvaraju poglavlje ili scenu počinju uz levu ivicu. Uključene naslovna i autorskopravna strana. [KDP margine](https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6) · [IngramSpark smernice za štampu](https://www.ingramspark.com/hubfs/downloads/Print-Book-File-Guidelines.pdf) · [Tipografija teksta](https://practicaltypography.com/summary-of-key-rules.html).
 

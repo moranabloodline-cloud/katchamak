@@ -319,7 +319,9 @@ export function projectStyleProof(book:Novel,s:BookStyle,proof:Proof,sample:Chap
 }
 export function bookCss(s:BookStyle,medium:'print'|'screen'|'ebook'){
   const print=medium==='print',reader=medium==='ebook';
-  const fictionLayout=(s.sampleGenre==='Literary Fiction'||s.sampleGenre==='Fantasy'||s.sampleGenre==='Science Fiction')&&s.bodyFont==='EB Garamond';
+  const fictionLayout=s.bodyFont==='EB Garamond'
+    ? s.sampleGenre==='Literary Fiction'||s.sampleGenre==='Fantasy'||s.sampleGenre==='Science Fiction'
+    : s.sampleGenre==='Fantasy'&&s.bodyFont==='Source Serif 4';
   const accent=reader?'currentColor':s.accent;
   const metrics=reader?'':'color:'+s.ink+';font-size:'+(print?s.size+'pt':(s.size/11)+'em')+';line-height:'+s.leading+';';
   const [w,h]=trims[s.trim];

@@ -265,8 +265,8 @@ assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[fantasyBook]}
 const editedFantasy=structuredClone(fantasyBook);
 editedFantasy.sections.publish[0].children[1].bookStyle.chapterGap=2.4;
 assert.equal(refreshHouseStyles(editedFantasy).sections.publish[0].children[1].bookStyle.chapterGap,2.4);
-assert.deepEqual([fantasy.bookStyle.trim,fantasy.bookStyle.bodyFont,fantasy.bookStyle.size,fantasy.bookStyle.headingSize,fantasy.bookStyle.recto],
-  ['6 × 9 in','EB Garamond',11.5,26,true]);
+assert.deepEqual([fantasy.bookStyle.trim,fantasy.bookStyle.bodyFont,fantasy.bookStyle.headingFont,fantasy.bookStyle.size,fantasy.bookStyle.headingSize,fantasy.bookStyle.recto],
+  ['6 × 9 in','Source Serif 4','Cormorant Garamond',11.5,26,true]);
 const fantasyHtml=htmlEdition(publication(book(),fantasy.bookStyle),fantasy.bookStyle);
 assert.ok(fantasyHtml.includes('.scene+p{text-indent:0}')&&fantasyHtml.includes('float:left;font-size:3em'));
 const science=house().children[2];
@@ -283,23 +283,47 @@ assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[scienceBook]}
 const editedScience=structuredClone(scienceBook);
 editedScience.sections.publish[0].children[2].bookStyle.copyright='A custom copyright page';
 assert.equal(refreshHouseStyles(editedScience).sections.publish[0].children[2].bookStyle.copyright,'A custom copyright page');
-assert.deepEqual([science.bookStyle.trim,science.bookStyle.bodyFont,science.bookStyle.size,science.bookStyle.headingSize,science.bookStyle.recto],
-  ['5.5 × 8.5 in','EB Garamond',11.5,24,false]);
+assert.deepEqual([science.bookStyle.trim,science.bookStyle.bodyFont,science.bookStyle.headingFont,science.bookStyle.size,science.bookStyle.headingSize,science.bookStyle.recto],
+  ['5.5 × 8.5 in','EB Garamond','Source Sans 3',11.5,24,false]);
 const scienceHtml=htmlEdition(publication(book(),science.bookStyle),science.bookStyle);
 assert.ok(scienceHtml.includes('.scene+p{text-indent:0}')&&scienceHtml.includes('article.chapter{break-before:page}'));
 assert.deepEqual([literary.bookStyle.bodyFont,literary.bookStyle.headingFont,literary.bookStyle.size,literary.bookStyle.leading],
   ['EB Garamond','EB Garamond',12,1.35]);
 assert.deepEqual([literary.bookStyle.inner,literary.bookStyle.outer,literary.bookStyle.top,literary.bookStyle.bottom],[23,18,19,22]);
-const {bookFontCss,bookFontFiles,bookFontLicense}=await import('../src/lib/kachamak/publish-fonts.ts');
+const previousFonts=(style)=>({...style,bodyFont:'EB Garamond',headingFont:'EB Garamond'});
+const stockFantasy={...fantasy,links:[literary.id],bookStyle:previousFonts(fantasy.bookStyle)};
+const stockScience={...science,bookStyle:previousFonts(science.bookStyle)};
+const customScience={...stockScience,id:'custom-science',bookStyle:{...stockScience.bookStyle,headingSize:27}};
+const previousCatalog={...scienceBook,publishStyleCatalogVersion:6,sections:{...scienceBook.sections,publish:[
+  {...house(),children:[literary,stockFantasy,stockScience,customScience]},
+]}};
+const currentCatalog=refreshHouseStyles(previousCatalog);
+assert.deepEqual(currentCatalog.sections.publish[0].children,[
+  literary,{...stockFantasy,bookStyle:fantasy.bookStyle},{...stockScience,bookStyle:science.bookStyle},customScience,
+]);
+assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[previousCatalog]},90).novels,[currentCatalog]);
+assert.equal(refreshHouseStyles(currentCatalog),currentCatalog);
+const {bookFontCss,bookFontAssets}=await import('../src/lib/kachamak/publish-fonts.ts');
 const {readFileSync}=await import('node:fs');
-const faces=new Map(bookFontFiles(literary.bookStyle).map(name=>[name,readFileSync('public/fonts/'+name)]));
-assert.equal(faces.size,2);
-const fontArchive=unzipSync(new Uint8Array(await epubEdition(publication(book(),literary.bookStyle),literary.bookStyle,
-  {faces,license:readFileSync('public/fonts/'+bookFontLicense,'utf8')}).arrayBuffer()));
-assert.equal(strFromU8(fontArchive['Book/style.css']).match(/@font-face/g).length,2);
-assert.equal(strFromU8(fontArchive['Book/package.opf']).match(/media-type="font\/ttf"/g).length,2);
-assert.ok(strFromU8(fontArchive['META-INF/'+bookFontLicense]).includes('SIL OPEN FONT LICENSE'));
-assert.match(bookFontCss(literary.bookStyle),/eb-garamond-book-italic\.ttf/);
+for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif-4','cormorant-garamond']],
+  [science,['eb-garamond','source-sans-3']]]){
+  const s=node.bookStyle,assets=bookFontAssets(s);
+  assert.deepEqual(assets.licenses,expected.map(prefix=>prefix+'-LICENSE.txt'));
+  assert.deepEqual(assets.faces.map(({file})=>file),
+    expected.flatMap(prefix=>[prefix+'-book-roman.ttf',prefix+'-book-italic.ttf']));
+  const faces=new Map(assets.faces.map(({file})=>[file,readFileSync('public/fonts/'+file)]));
+  const licenses=new Map(assets.licenses.map(name=>[name,readFileSync('public/fonts/'+name,'utf8')]));
+  const fontArchive=unzipSync(new Uint8Array(await epubEdition(publication(book(),s),s,{faces,licenses}).arrayBuffer()));
+  const fontCss=strFromU8(fontArchive['Book/style.css']),opf=strFromU8(fontArchive['Book/package.opf']);
+  assert.equal(fontCss.match(/@font-face/g).length,expected.length*2);
+  assert.equal(opf.match(/media-type="font\/ttf"/g).length,expected.length*2);
+  for(const [name,face] of faces){
+    assert.ok(fontCss.includes('fonts/'+name));
+    assert.deepEqual(Buffer.from(fontArchive['Book/fonts/'+name]),face);
+  }
+  for(const name of licenses.keys())assert.ok(strFromU8(fontArchive['META-INF/'+name]).includes('SIL OPEN FONT LICENSE'));
+  assert.ok(bookFontCss(s).includes('font-family:"'+s.headingFont+'"'));
+}
 const names=['Literary Fiction','Fantasy','Science Fiction','Mystery','Thriller','Suspense','Horror','Romance','Adventure','Historical Fiction','Short Stories','Poetry','Comics','Graphic Novels',"Children's Books",'Young Adult','Biography','Memoir','Self-Help','Business','Investing','Academic'];
 assert.deepEqual(house().children.map(n=>n.title),names);
 assert.equal(new Set(houseStyles.map(p=>JSON.stringify(p.style))).size,22);

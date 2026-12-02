@@ -1,7 +1,7 @@
 import {strFromU8,strToU8,zipSync,type Zippable} from 'fflate';
 import {bookCss,escapeText,htmlEdition,type Publication} from './publication';
 import type {BookStyle} from './book-style';
-import {bookFontCss,bookFontFiles,bookFontLicense,bookFontMediaType} from './publish-fonts';
+import {bookFontAssets,bookFontCss,bookFontMediaType} from './publish-fonts';
 
 export function downloadEdition(blob:Blob,filename:string){
   const url=URL.createObjectURL(blob),a=document.createElement('a');
@@ -12,21 +12,21 @@ export function imageBytes(src:string){
   const comma=src.indexOf(',');
   return Uint8Array.from(atob(src.slice(comma+1)),c=>c.charCodeAt(0));
 }
-type FontAssets = {faces: Map<string,Uint8Array>; license:string};
+type FontAssets = {faces: Map<string,Uint8Array>; licenses: Map<string,string>};
 
 async function editionFonts(style:BookStyle):Promise<FontAssets|undefined>{
-  const names=bookFontFiles(style);
-  if(!names.length)return;
+  const assets=bookFontAssets(style);
+  if(!assets.faces.length)return;
   async function read(name:string){
     const response=await fetch('/fonts/'+name);
     if(!response.ok)throw new Error('The book font could not be loaded. Please try exporting again.');
     return response;
   }
-  const [faces,license]=await Promise.all([
-    Promise.all(names.map(async name=>[name,new Uint8Array(await (await read(name)).arrayBuffer())] as const)),
-    read(bookFontLicense).then(response=>response.text())
+  const [faces,licenses]=await Promise.all([
+    Promise.all(assets.faces.map(async ({file})=>[file,new Uint8Array(await (await read(file)).arrayBuffer())] as const)),
+    Promise.all(assets.licenses.map(async name=>[name,await (await read(name)).text()] as const))
   ]);
-  return {faces:new Map(faces),license};
+  return {faces:new Map(faces),licenses:new Map(licenses)};
 }
 
 export function epubEdition(book:Publication,s:BookStyle,fonts?:FontAssets){
@@ -37,7 +37,7 @@ export function epubEdition(book:Publication,s:BookStyle,fonts?:FontAssets){
   const images = new Map<string, { id: string; path: string; mediaType: string }>();
   const manifest: string[] = [], spine: string[] = [], links: string[] = [];
   if(fonts){
-    file('META-INF/'+bookFontLicense,fonts.license);
+    for(const [name,license] of fonts.licenses)file('META-INF/'+name,license);
     for(const [name,bytes] of fonts.faces){
       files['Book/fonts/'+name]=bytes;
       manifest.push('<item id="font'+manifest.length+'" href="fonts/'+name+'" media-type="'+bookFontMediaType+'"/>');
@@ -96,7 +96,7 @@ export function epubEdition(book:Publication,s:BookStyle,fonts?:FontAssets){
 }
 export async function exportEdition(format:'HTML'|'EPUB'|'DOCX',book:Publication,s:BookStyle){
   const fonts=format==='DOCX'?undefined:await editionFonts(s);
-  const fontCss=fonts&&format==='HTML'?'/*\n'+fonts.license.replaceAll('*/','* /')+'\n*/'+
+  const fontCss=fonts&&format==='HTML'?'/*\n'+[...fonts.licenses.values()].join('\n\n').replaceAll('*/','* /')+'\n*/'+
     bookFontCss(s,name=>'data:'+bookFontMediaType+';base64,'+btoa(strFromU8(fonts.faces.get(name)!,true))):'';
   const file=format==='HTML'?new Blob([htmlEdition(book,s,fontCss)],{type:'text/html;charset=utf-8'}):
     format==='EPUB'?epubEdition(book,s,fonts):await (await import('./publish-word')).wordEdition(book,s);

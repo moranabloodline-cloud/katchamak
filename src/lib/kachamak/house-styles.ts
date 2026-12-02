@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 6;
+export const houseStyleCatalogVersion = 7;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -54,6 +54,7 @@ const paperbackFiction: BookStyle = {
   ink:'#000000', heading:'#000000', accent:'#000000',
   pages:['Title page','Copyright'],
 };
+// Garamond body: Giovanni's Room and Their Eyes Were Watching God (The Folio Society).
 const literaryFiction = preset('Literary Fiction', paperbackFiction, {});
 
 const legacyFantasy = preset('Fantasy', fiction, {
@@ -63,22 +64,31 @@ const legacyFantasy = preset('Fantasy', fiction, {
 });
 // 6 × 9 in is a common trade trim for adult fantasy.
 // https://www.ingramspark.com/blog/writing-fantasy-a-step-by-step-guide-to-creating-and-publishing-your-book
-const fantasy = preset('Fantasy', paperbackFiction, {
+const previousFantasy = preset('Fantasy', paperbackFiction, {
   size:11.5, headingSize:26, indent:1.25, chapterGap:1.75, ornament:'Fleuron', initial:'Drop cap',
   inner:24, outer:19,
   blocks:{...paperbackFiction.blocks,Quote:{italic:true,size:1,align:'left',rule:false}},
+});
+// The Hobbit and The Lord of the Rings pair Fournier with a display face.
+// Source Serif 4 is Adobe's open Fournier interpretation; Cormorant supplies the display face.
+const fantasy = preset('Fantasy', previousFantasy.style, {
+  bodyFont:'Source Serif 4', headingFont:'Cormorant Garamond',
 });
 
 const legacyScienceFiction = preset('Science Fiction', fiction, {
   trim:'5.5 × 8.5 in', bodyFont:'Cambria', headingFont:'Arial', headingSize:25,
   chapterAlign:'left', ornament:'Rule', divider:'Rule', sink:5, accent:'#405967'
 });
-const scienceFiction = preset('Science Fiction', paperbackFiction, {
+const previousScienceFiction = preset('Science Fiction', paperbackFiction, {
   trim:'5.5 × 8.5 in', size:11.5, indent:1.25,
   numbering:'Arabic', chapterAlign:'left', sink:5, divider:'Rule', recto:false,
   top:18, outer:17,
   // The folio is centered in the bottom margin. Leave half an inch of trim clearance.
   bottom:30,
+});
+// The Culture editions pair Garamond with Scene; Dune also uses a sans for display.
+const scienceFiction = preset('Science Fiction', previousScienceFiction.style, {
+  headingFont:'Source Sans 3',
 });
 
 export const houseStyles = [
@@ -190,8 +200,11 @@ const revisions = [
   {version:4, previous:legacyLiteraryFiction, replacement:literaryFiction},
   {version:5, previous:legacyFantasy, replacement:fantasy},
   {version:6, previous:legacyScienceFiction, replacement:scienceFiction},
+  {version:7, previous:previousFantasy, replacement:fantasy},
+  {version:7, previous:previousScienceFiction, replacement:scienceFiction},
 ].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
-const originalGenres=new Map([...houseStyles,legacyLiteraryFiction,legacyFantasy,legacyScienceFiction].map(p=>[settingsKey(p.style),p.name]));
+const originalGenres=new Map([...houseStyles.map(p=>[settingsKey(p.style),p.name] as const),
+  ...revisions.map(p=>[p.originalKey,p.name] as const)]);
 
 export function refreshHouseStyles(book:Novel): Novel {
   const version=book.publishStyleCatalogVersion??0;
