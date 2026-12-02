@@ -2,11 +2,12 @@ import type {BookStyle} from './book-style';
 
 // Full OFL originals from github.com/google/fonts. A single file per face
 // keeps glyph IDs consistent when the print renderer subsets mixed scripts.
-const bundledFonts: Partial<Record<BookStyle['bodyFont'], {prefix:string; weights:string}>> = {
-  'EB Garamond': {prefix:'eb-garamond',weights:'400 800'},
-  'Source Serif 4': {prefix:'source-serif-4',weights:'200 900'},
-  'Cormorant Garamond': {prefix:'cormorant-garamond',weights:'300 700'},
-  'Source Sans 3': {prefix:'source-sans-3',weights:'200 900'},
+const bundledFonts: Partial<Record<BookStyle['bodyFont'], {prefix:string; variableWeights?:string}>> = {
+  'EB Garamond': {prefix:'eb-garamond',variableWeights:'400 800'},
+  'Source Serif 4': {prefix:'source-serif-4',variableWeights:'200 900'},
+  'Cormorant Garamond': {prefix:'cormorant-garamond',variableWeights:'300 700'},
+  'Source Sans 3': {prefix:'source-sans-3',variableWeights:'200 900'},
+  Tinos: {prefix:'tinos'},
 };
 export const bookFontMediaType = 'font/ttf';
 
@@ -16,12 +17,19 @@ export function bookFontAssets(style: BookStyle) {
   for (const family of new Set([style.bodyFont,style.headingFont])) {
     const font=bundledFonts[family];
     if (!font) continue;
-    const {prefix,weights}=font;
+    const {prefix,variableWeights}=font;
+    const weights=variableWeights??'400';
     licenses.push(prefix+'-LICENSE.txt');
     faces.push(
       {family,fontStyle:'normal',weights,file:prefix+'-book-roman.ttf'},
       {family,fontStyle:'italic',weights,file:prefix+'-book-italic.ttf'},
     );
+    if (!variableWeights) {
+      faces.push(
+        {family,fontStyle:'normal',weights:'700',file:prefix+'-book-bold.ttf'},
+        {family,fontStyle:'italic',weights:'700',file:prefix+'-book-bold-italic.ttf'},
+      );
+    }
   }
   return {faces,licenses};
 }

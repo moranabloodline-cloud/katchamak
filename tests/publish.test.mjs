@@ -324,20 +324,41 @@ assert.deepEqual([mysteryStyle.inner,mysteryStyle.outer,mysteryStyle.top,mystery
 assert.deepEqual(mysteryStyle.pages,['Title page','Copyright']);
 const mysteryHtml=htmlEdition(publication(book(),mysteryStyle),mysteryStyle);
 assert.ok(mysteryHtml.includes('.scene+p{text-indent:0}')&&mysteryHtml.includes('article.chapter{break-before:page}'));
+const thriller=house().children[4];
+const legacyThriller={...legacyMystery,sampleGenre:'Thriller',bodyFont:'Cambria',headingFont:'Arial',
+  headingSize:25,chapterAlign:'left',sink:3,chapterGap:1,leading:1.3,divider:'Stars'};
+const stockThriller={...thriller,bookStyle:legacyThriller,links:[mystery.id]};
+const customThriller={...stockThriller,id:'custom-thriller',bookStyle:{...legacyThriller,headingFont:'Georgia'}};
+const catalogV8={...mysteryUpgrade,publishStyleCatalogVersion:8,sections:{...mysteryUpgrade.sections,
+  publish:[{...house(),children:[mystery,stockThriller,customThriller]}]
+}};
+const thrillerUpgrade=refreshHouseStyles(catalogV8);
+assert.deepEqual(thrillerUpgrade.sections.publish[0].children,[
+  mystery,{...stockThriller,bookStyle:thriller.bookStyle},customThriller,
+]);
+assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV8]},92).novels,[thrillerUpgrade]);
+assert.equal(refreshHouseStyles(thrillerUpgrade),thrillerUpgrade);
+const thrillerStyle=thriller.bookStyle;
+assert.deepEqual([thrillerStyle.trim,thrillerStyle.bodyFont,thrillerStyle.headingFont,thrillerStyle.size,thrillerStyle.leading,thrillerStyle.headingSize],
+  ['5.25 × 8 in','Tinos','Source Sans 3',11.5,1.32,22]);
+assert.deepEqual([thrillerStyle.numbering,thrillerStyle.chapterAlign,thrillerStyle.divider,thrillerStyle.recto],['Arabic','left','Rule',false]);
+assert.deepEqual(thrillerStyle.pages,['Title page','Copyright']);
+const thrillerHtml=htmlEdition(publication(book(),thrillerStyle),thrillerStyle);
+assert.ok(thrillerHtml.includes('.scene+p{text-indent:0}')&&thrillerHtml.includes('article.chapter{break-before:page}'));
 const {bookFontCss,bookFontAssets}=await import('../src/lib/kachamak/publish-fonts.ts');
 const {readFileSync}=await import('node:fs');
 for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif-4','cormorant-garamond']],
-  [science,['eb-garamond','source-sans-3']],[mystery,['source-serif-4']]]){
+  [science,['eb-garamond','source-sans-3']],[mystery,['source-serif-4']],[thriller,['tinos','source-sans-3']]]){
   const s=node.bookStyle,assets=bookFontAssets(s);
   assert.deepEqual(assets.licenses,expected.map(prefix=>prefix+'-LICENSE.txt'));
-  assert.deepEqual(assets.faces.map(({file})=>file),
-    expected.flatMap(prefix=>[prefix+'-book-roman.ttf',prefix+'-book-italic.ttf']));
+  assert.deepEqual(assets.faces.map(({file})=>file),expected.flatMap(prefix=>
+    (prefix==='tinos'?['roman','italic','bold','bold-italic']:['roman','italic']).map(face=>prefix+'-book-'+face+'.ttf')));
   const faces=new Map(assets.faces.map(({file})=>[file,readFileSync('public/fonts/'+file)]));
   const licenses=new Map(assets.licenses.map(name=>[name,readFileSync('public/fonts/'+name,'utf8')]));
   const fontArchive=unzipSync(new Uint8Array(await epubEdition(publication(book(),s),s,{faces,licenses}).arrayBuffer()));
   const fontCss=strFromU8(fontArchive['Book/style.css']),opf=strFromU8(fontArchive['Book/package.opf']);
-  assert.equal(fontCss.match(/@font-face/g).length,expected.length*2);
-  assert.equal(opf.match(/media-type="font\/ttf"/g).length,expected.length*2);
+  assert.equal(fontCss.match(/@font-face/g).length,faces.size);
+  assert.equal(opf.match(/media-type="font\/ttf"/g).length,faces.size);
   for(const [name,face] of faces){
     assert.ok(fontCss.includes('fonts/'+name));
     assert.deepEqual(Buffer.from(fontArchive['Book/fonts/'+name]),face);
@@ -345,6 +366,7 @@ for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif
   for(const name of licenses.keys())assert.ok(strFromU8(fontArchive['META-INF/'+name]).includes('SIL OPEN FONT LICENSE'));
   assert.ok(bookFontCss(s).includes('font-family:"'+s.headingFont+'"'));
 }
+assert.match(bookFontCss(thrillerStyle),/font-family:"Tinos";font-style:italic;font-weight:700;[^}]+tinos-book-bold-italic.ttf/);
 const names=['Literary Fiction','Fantasy','Science Fiction','Mystery','Thriller','Suspense','Horror','Romance','Adventure','Historical Fiction','Short Stories','Poetry','Comics','Graphic Novels',"Children's Books",'Young Adult','Biography','Memoir','Self-Help','Business','Investing','Academic'];
 assert.deepEqual(house().children.map(n=>n.title),names);
 assert.equal(new Set(houseStyles.map(p=>JSON.stringify(p.style))).size,22);

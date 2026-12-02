@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 8;
+export const houseStyleCatalogVersion = 9;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -103,15 +103,25 @@ const mystery = preset('Mystery', paperbackFiction, {
   top:18, bottom:30, inner:23, outer:16,
 });
 
+const legacyThriller = preset('Thriller', fiction, {
+  trim:'5.25 × 8 in', bodyFont:'Cambria', headingFont:'Arial', headingSize:25,
+  chapterAlign:'left', sink:3, chapterGap:1, leading:1.3, indent:1, outer:15,
+});
+// Jewell's Penguin paperbacks use Times New Roman with Univers for display.
+const thriller = preset('Thriller', paperbackFiction, {
+  trim:'5.25 × 8 in', bodyFont:'Tinos', headingFont:'Source Sans 3',
+  size:11.5, leading:1.32, headingSize:22, indent:1,
+  numbering:'Arabic', chapterAlign:'left', sink:5, chapterGap:1.1, recto:false,
+  divider:'Rule', dividerGap:1,
+  top:18, bottom:30, inner:23, outer:16,
+});
+
 export const houseStyles = [
   literaryFiction,
   fantasy,
   scienceFiction,
   mystery,
-  preset('Thriller', fiction, {
-    trim:'5.25 × 8 in', bodyFont:'Cambria', headingFont:'Arial', headingSize:25,
-    chapterAlign:'left', sink:3, chapterGap:1, leading:1.3, indent:1, outer:15
-  }),
+  thriller,
   preset('Suspense', fiction, {
     trim:'5.25 × 8 in', bodyFont:'Georgia', headingFont:'Trebuchet MS',
     headingSize:21, leading:1.4, sink:10, chapterGap:2, divider:'Rule', outer:16
@@ -212,6 +222,7 @@ const revisions = [
   {version:7, previous:previousFantasy, replacement:fantasy},
   {version:7, previous:previousScienceFiction, replacement:scienceFiction},
   {version:8, previous:legacyMystery, replacement:mystery},
+  {version:9, previous:legacyThriller, replacement:thriller},
 ].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
 const originalGenres=new Map([...houseStyles.map(p=>[settingsKey(p.style),p.name] as const),
   ...revisions.map(p=>[p.originalKey,p.name] as const)]);
