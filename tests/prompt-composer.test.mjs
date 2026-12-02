@@ -10,6 +10,7 @@ for (const key of [
   const value = key === 'window' ? dom : typeof dom[key] === 'function' && !/^[A-Z]/.test(key) ? dom[key].bind(dom) : dom[key];
   Object.defineProperty(globalThis, key, { configurable: true, value });
 }
+globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.requestAnimationFrame = callback => setTimeout(callback, 0);
 globalThis.cancelAnimationFrame = clearTimeout;

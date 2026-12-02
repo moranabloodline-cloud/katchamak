@@ -2,7 +2,7 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
-> **2026-12-02 — Dopuna čišćenja.** Uklonjeni su preostali nekorišćeni UI moduli i tri direktne zavisnosti. Timeline testovi dobijaju potrebne browser simulacije. Test performansi meri aktivni Members API i proverava odvojeno upite za identitet i ranije kupovine. AGENTS upućuje na važeći opis proizvoda i verziju šeme u kodu.
+> **2026-12-02 — Dopuna čišćenja.** Uklonjeni su preostali nekorišćeni UI moduli i tri direktne zavisnosti. Testovi Timeline, Prompt Composer, Split i sinhronizacije statusa dobijaju potrebne browser simulacije. Test performansi meri aktivni Members API i proverava odvojeno upite za identitet i ranije kupovine. AGENTS upućuje na važeći opis proizvoda i verziju šeme u kodu.
 
 > **2026-12-02 — Čišćenje zastarelog koda.** Uklonjeni su stari prikaz dodeljenih licenci, samostalni Project Settings dijalog, suvišni omotač web biblioteke, neupotrebljene komponente i direktne zavisnosti iz početnog šablona. Učitavanje starijih projekata koristi postojeće migracije.
 
@@ -971,7 +971,7 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
 
 ### 2026-12-02 — Preostali moduli šablona i regresioni testovi
 
-Draftopus koristi Sonner i postojeće kontrole radnog prostora. Uklonjeni su stari Radix Toast, Sheet, Skeleton, Toggle, Tooltip i dva neupotrebljena hooka. Testovi Timeline koriste minimalne simulacije browsera. Test performansi zadržava proveru pristupa, broja upita, obrade pozivnica i izbegavanja čitanja neizmenjene kopije. Opis višestrukih projekata i čuvanja ažuriran je u AGENTS.
+Draftopus koristi Sonner i postojeće kontrole radnog prostora. Uklonjeni su stari Radix Toast, Sheet, Skeleton, Toggle, Tooltip i dva neupotrebljena hooka. Testovi koji montiraju statusnu traku koriste minimalnu simulaciju ResizeObserver, dok Timeline test kreiranja beleške ima simulaciju desktop širine. Test performansi zadržava proveru pristupa, broja upita, obrade pozivnica i izbegavanja čitanja neizmenjene kopije. Opis višestrukih projekata i čuvanja ažuriran je u AGENTS.
 
 ### 2026-12-02 — Uklanjanje zamenjenih putanja
 

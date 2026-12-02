@@ -6,6 +6,7 @@ for (const key of ['window', 'document', 'Document', 'DocumentFragment', 'HTMLEl
   const value = key === 'window' ? dom : key === 'getComputedStyle' ? dom.getComputedStyle.bind(dom) : dom[key];
   Object.defineProperty(globalThis, key, { configurable: true, value });
 }
+globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.requestAnimationFrame = dom.requestAnimationFrame.bind(dom);
 globalThis.cancelAnimationFrame = dom.cancelAnimationFrame.bind(dom);
