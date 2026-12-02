@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-02 — Proširene automatske provere.** GitHub workflow uključuje Administration, brisanje naloga, naplatu sa simuliranim transakcijama, Cloud i dodatne provere editora. Cloud integracioni test dobija izdvojeno PostgreSQL okruženje. Cloud skripte imaju eksplicitnu razvojnu zavisnost od tsx. README dokumentuje stare API i folder putanje.
+
 > **2026-12-02 — Dopuna čišćenja.** Uklonjeni su preostali nekorišćeni UI moduli i tri direktne zavisnosti. Testovi Timeline, Prompt Composer, Split i sinhronizacije statusa dobijaju potrebne browser simulacije. Test performansi meri aktivni Members API i proverava odvojeno upite za identitet i ranije kupovine. AGENTS upućuje na važeći opis proizvoda i verziju šeme u kodu.
 
 > **2026-12-02 — Čišćenje zastarelog koda.** Uklonjeni su stari prikaz dodeljenih licenci, samostalni Project Settings dijalog, suvišni omotač web biblioteke, neupotrebljene komponente i direktne zavisnosti iz početnog šablona. Učitavanje starijih projekata koristi postojeće migracije.
@@ -968,6 +970,10 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-02 — CI pokriće za naloge, naplatu i Cloud
+
+CI izvršava postojeće izolovane testove za dozvole, članstvo, brisanje naloga, Paddle, sinhronizaciju i status radnog prostora. SQL provera se izvršava nad privremenim PostgreSQL primerkom sa simuliranim skladištem. Ranije administrativne i folder putanje ostaju dokumentovane radi kompatibilnosti.
 
 ### 2026-12-02 — Preostali moduli šablona i regresioni testovi
 

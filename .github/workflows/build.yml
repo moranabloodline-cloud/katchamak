@@ -67,6 +67,10 @@ jobs:
         run: |
           bun run tests/note-tree-add.test.mjs
           bun run tests/prompt-composer.test.mjs
+      - name: Test workspace status and Split
+        run: |
+          bun run tests/binder-split-count.test.mjs
+          bun run tests/note-status-sync.test.mjs
       - name: Test authenticated cloud storage and cross-view saves
         run: |
           bun run tests/cloud-library.test.mjs
@@ -77,8 +81,25 @@ jobs:
           bun run tests/request-json.test.mjs
           bun run tests/request-performance.test.mjs
           bun run tests/request-trace.test.mjs
-      - name: Test account authorization
-        run: bun run tests/account-auth.test.mjs
+      - name: Test account authorization and administration
+        run: |
+          bun run tests/account-auth.test.mjs
+          bun run tests/independent-access.test.mjs
+          bun test tests/administration.test.mjs tests/account-deletion.test.mjs
+      - name: Test Paddle billing with simulated transactions
+        run: |
+          bun run tests/paddle-billing.test.mjs
+          bun run tests/paddle-commerce.test.mjs
+      - name: Test project Cloud and device synchronization
+        run: |
+          bun run tests/project-cloud-status.test.mjs
+          bun run tests/device-project-cloud.test.mjs
+          bun test tests/project-api-keys.test.mjs
+      - name: Test Cloud migration with isolated PostgreSQL
+        run: |
+          export DRAFTOPUS_TEST_POSTGRES_PACKAGES="$RUNNER_TEMP/draftopus-test-postgres"
+          npm install --prefix "$DRAFTOPUS_TEST_POSTGRES_PACKAGES" --no-save --no-package-lock --no-audit --no-fund embedded-postgres@17.12.0-beta.19 pg@8
+          node --test tests/project-cloud.test.mjs
       - name: Test local account settings
         run: bun run tests/account-preferences.test.mjs
       - name: Test desktop release checks
@@ -89,8 +110,11 @@ jobs:
         run: bun run tests/workspace-sync.test.mjs
       - name: Test verified desktop synchronization
         run: bun run tests/desktop-sync.test.mjs
-      - name: Test project-file persistence
-        run: bun run tests/project-files.test.mjs
+      - name: Test project-file persistence and legacy folder compatibility
+        run: |
+          bun run tests/project-files.test.mjs
+          bun run tests/folder-access.test.mjs
+          bun run tests/web-library.test.mjs
       - name: Type-check application
         run: bun run typecheck
       - name: Build Sites application

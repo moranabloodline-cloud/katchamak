@@ -30,6 +30,17 @@ Web izdanje koristi Draftopus naloge, demo za čitanje, Lifetime licencu za ure�
 
 Operativno uputstvo za Lifetime, Cloud, Paddle webhook i provere je u [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md). Produkcijska podešavanja i tajni ključevi čuvaju se van izvornog koda i build paketa.
 
+## Kompatibilnost sa ranijim izdanjima
+
+Aktuelni Administration koristi `/api/admin/members`. Stari GET endpointi
+`/api/admin/users` i `/api/admin/licenses` ostaju dostupni samo administratoru
+zbog kompatibilnosti sa ranijim klijentima.
+
+Stari browser modul za povezivanje lokalnog foldera i njegove provere čuvaju
+se zbog postojeće podrške za ranije biblioteke. Aktuelni web interfejs koristi
+lokalnu biblioteku u pregledaču i sinhronizaciju pojedinačnih projekata. Za
+prenos koristi postojeći izvoz i uvoz projekata.
+
 ## Objava web izdanja
 
 1. Uskladiti izmene sa GitHub granom `main` i poslati proveren kod. Workflow `.github/workflows/build.yml` pokreće testove i proveru paketa.
