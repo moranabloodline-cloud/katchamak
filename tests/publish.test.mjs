@@ -764,6 +764,41 @@ assert.equal(biographyTitle.getElementsByTagName('w:sz')[0].getAttribute('w:val'
 assert.ok([...biographyTitle.getElementsByTagName('w:b')].every(b=>b.getAttribute('w:val')==='false'));
 assert.equal(biographyParagraph('A letter in the archive.').getElementsByTagName('w:i').length,1);
 assert.equal(biographyParagraph('После паузе.').getElementsByTagName('w:ind')[0].getAttribute('w:firstLine'),'0');
+const memoirNode=house().children[17];
+const memoirStyle=memoirNode.bookStyle;
+const legacyMemoir={...legacy,sampleGenre:'Memoir',trim:'5.25 × 8 in',
+  headingFont:'Georgia',size:11,headingSize:22,numbering:'None',sink:8,divider:'Fleuron',outer:15};
+const stockMemoir={...memoirNode,bookStyle:legacyMemoir,links:[biographyNode.id]};
+const customMemoir={...stockMemoir,id:'custom-memoir',bookStyle:{...legacyMemoir,leading:1.5}};
+const catalogV21={...biographyUpgrade,publishStyleCatalogVersion:21,sections:{...biographyUpgrade.sections,
+  publish:[{...house(),children:[biographyNode,stockMemoir,customMemoir]}],
+}};
+const memoirUpgrade=refreshHouseStyles(catalogV21);
+assert.deepEqual(memoirUpgrade.sections.publish[0].children,[
+  biographyNode,{...stockMemoir,bookStyle:memoirStyle},customMemoir,
+]);
+assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV21]},105).novels,[memoirUpgrade]);
+assert.equal(refreshHouseStyles(memoirUpgrade),memoirUpgrade);
+assert.deepEqual([memoirStyle.trim,memoirStyle.bodyFont,memoirStyle.headingFont,
+  memoirStyle.size,memoirStyle.leading,memoirStyle.headingSize,memoirStyle.chapterWeight],
+  ['5.25 × 8 in','Source Serif 4','EB Garamond',11.5,1.32,19,'Regular']);
+const memoirEdition=publication(biographyBook,memoirStyle);
+assert.deepEqual(memoirEdition.sections.map(section=>section.title),['Title page','Copyright','Contents','Opening night','Encore']);
+assert.match(memoirEdition.sections[3].html,/<div class="scene" role="separator"><\/div>/);
+const memoirHtml=htmlEdition(memoirEdition,memoirStyle);
+assert.match(memoirHtml,/size:133\.35mm 203\.2mm;margin:18mm 17mm 30mm 23mm/);
+assert.match(memoirHtml,/article#matter-title-page,article#matter-copyright,article#matter-dedication,article#matter-contents\{page:titleleaf\}/);
+assert.match(memoirHtml,/\.scene\+p\{text-indent:0\}/);
+const memoirWord=unzipSync(new Uint8Array(await (await wordEdition(memoirEdition,memoirStyle)).arrayBuffer()));
+const memoirXml=xml(strFromU8(memoirWord['word/document.xml']));
+const memoirSections=[...memoirXml.getElementsByTagName('w:sectPr')];
+assert.deepEqual(memoirSections.map(s=>s.getElementsByTagName('w:headerReference').length),[0,0,0,0,0]);
+assert.deepEqual(memoirSections.map(s=>s.getElementsByTagName('w:footerReference').length),[0,0,0,1,1]);
+const memoirTitle=[...memoirXml.getElementsByTagName('w:p')].find(p=>
+  p.textContent==='Opening night'&&p.getElementsByTagName('w:pStyle')[0]?.getAttribute('w:val')==='Heading1',
+);
+assert.equal(memoirTitle.getElementsByTagName('w:sz')[0].getAttribute('w:val'),'38');
+assert.ok([...memoirTitle.getElementsByTagName('w:b')].every(b=>b.getAttribute('w:val')==='false'));
 const {bookFontCss,bookFontAssets}=await import('../src/lib/kachamak/publish-fonts.ts');
 const {readFileSync}=await import('node:fs');
 const staticFaces=['roman','italic','bold','bold-italic'];
@@ -773,7 +808,8 @@ for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif
   [suspense,['eb-garamond']],[horror,['alegreya','ibm-plex-mono']],[romance,['eb-garamond','nunito']],
   [adventure,['eb-garamond','cormorant-garamond']],[historical,['eb-garamond','forum']],[shortStories,['source-serif-4','oswald']],
   [poetryNode,['eb-garamond']],[comicsNode,['balsamiq-sans','oswald']],[graphicNovelsNode,['balsamiq-sans','source-sans-3']],
-  [childrensNode,['nunito','balsamiq-sans']],[youngAdultNode,['eb-garamond','montserrat']],[biographyNode,['eb-garamond']]]){
+  [childrensNode,['nunito','balsamiq-sans']],[youngAdultNode,['eb-garamond','montserrat']],
+  [biographyNode,['eb-garamond']],[memoirNode,['source-serif-4','eb-garamond']]]){
   const s=node.bookStyle,assets=bookFontAssets(s);
   assert.deepEqual(assets.licenses,expected.map(prefix=>prefix+'-LICENSE.txt'));
   assert.deepEqual(assets.faces.map(({file})=>file),expected.flatMap(prefix=>

@@ -11,7 +11,7 @@ const verticalAlignment={top:VerticalAlignTable.TOP,middle:VerticalAlignTable.CE
 export async function wordEdition(book:Publication,s:BookStyle){
   const [width,height]=trims[s.trim],space=s.size*20,ink=s.ink.slice(1),accent=s.accent.slice(1);
   const graphicNovels=s.sampleGenre==='Graphic Novels';
-  const biography=s.sampleGenre==='Biography';
+  const narrativeNonfiction=s.sampleGenre==='Biography'||s.sampleGenre==='Memoir';
   const ids=new Map(book.sections.map((v,i)=>[v.id,'Section_'+i]));
   const art=new Map<string,Promise<{data:Uint8Array<ArrayBuffer>;width:number;height:number}>>();
   const image=async(el:HTMLImageElement)=>{
@@ -183,7 +183,7 @@ export async function wordEdition(book:Publication,s:BookStyle){
       const nextInFigure=header?.tagName==='FIGURE'?node.nextElementSibling:null;
       const keepWithCaption=nextInFigure!==null&&(tag==='FIGCAPTION'||nextInFigure.tagName==='FIGCAPTION');
       const pictureBookImage=s.pictureBookPages&&(tag==='IMG'||(tag==='P'&&!node.textContent?.trim()&&node.querySelector('img')));
-      const afterScene=biography&&node.previousElementSibling?.classList.contains('scene');
+      const afterScene=narrativeNonfiction&&node.previousElementSibling?.classList.contains('scene');
       const settings:IParagraphOptions={
         heading:h?headingLevels[Number(tag[1])-1]:undefined,keepNext:h||chapterHeader||keepWithCaption,widowControl:stanza||undefined,
         alignment:decorated||pictureBookImage?AlignmentType.CENTER:opts.alignment??alignment[block?.align??s.align],
@@ -201,10 +201,10 @@ export async function wordEdition(book:Publication,s:BookStyle){
     const root=document.createElement('article');root.id=section.id;root.innerHTML=section.html;
     const children=await blocks(root);
     children.unshift(new Paragraph({spacing:{line:1,after:0},children:[new Bookmark({id:ids.get(section.id)!,children:[new TextRun({text:'',size:2})]})]}));
-    const biographyFrontMatter=biography&&['matter-title-page','matter-copyright','matter-dedication','matter-contents'].includes(section.id);
+    const unmarkedFrontMatter=narrativeNonfiction&&['matter-title-page','matter-copyright','matter-dedication','matter-contents'].includes(section.id);
     sections.push({properties:{titlePage:section.id==='matter-title-page',type:s.recto&&section.kind==='chapter'?SectionType.ODD_PAGE:SectionType.NEXT_PAGE,page:{size:{width:mm(width),height:mm(height)},margin:{top:mm(s.top),bottom:mm(s.bottom),left:mm(s.inner),right:mm(s.outer),header:mm(s.top/2),footer:mm(s.bottom/2)}}},
-      headers:s.running&&!biographyFrontMatter?{default:new Header({children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({text:book.title,size:18,color:accent})]})]})}:undefined,
-      footers:s.folios&&!biographyFrontMatter?{default:new Footer({children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({children:[PageNumber.CURRENT],size:18})]})]})}:undefined,children});
+      headers:s.running&&!unmarkedFrontMatter?{default:new Header({children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({text:book.title,size:18,color:accent})]})]})}:undefined,
+      footers:s.folios&&!unmarkedFrontMatter?{default:new Footer({children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({children:[PageNumber.CURRENT],size:18})]})]})}:undefined,children});
   }
   const documentFile=new Document({title:book.title,creator:book.author,styles:{default:{document:{run:{font:s.bodyFont,size:Math.round(s.size*2),color:ink,language:{value:book.lang}}}}},numbering:{config:[...numberingDefinitions.values()]},sections});
   // The packer's section API exposes left/right margins. Word uses this document setting to mirror them at the spine.

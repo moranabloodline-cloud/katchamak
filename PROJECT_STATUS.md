@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-02 — Memoir u Publishu.** Fabrički stil za meki povez 5,25 × 8 in koristi Source Serif 4 od 11,5 pt sa proredom od 15,18 pt i centrirane naslove u EB Garamondu od 19 pt u normalnoj debljini. Katalog v22 ažurira fabrički stil uz iste ID-jeve i veze. Prilagođeni stilovi čuvaju podešavanja.
+
 > **2026-12-02 — Biography u Publishu.** Fabrički stil za meki povez 6 × 9 in koristi EB Garamond 11/14,52 pt za tekst i centrirane naslove poglavlja od 18 pt u normalnoj debljini. Prednje strane uključuju sadržaj. Katalog v21 ažurira fabrički stil uz iste ID-jeve i veze. Prilagođeni stilovi čuvaju podešavanja. Priprema objave direktno upisuje prethodne verzije Workera iz arhive u privremene fajlove, uključujući Workere veće od 32 MiB.
 
 > **2026-12-02 — Young Adult u Publishu.** Fabrički stil za meki povez 5,5 × 8,25 in koristi EB Garamond 11,5/15,18 pt za tekst i Montserrat Bold 16 pt za nazive poglavlja. Katalog v20 ažurira postojeći fabrički stil uz iste ID-jeve i veze. Prilagođeni stilovi čuvaju svoja podešavanja.
@@ -1014,6 +1016,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-12-02 — Podešavanja za Memoir.** Američka izdanja [Falling Leaves](https://www.penguinrandomhouse.com/books/106128/falling-leaves-by-adeline-yen-mah/9780767903578/) i [Hurry Down Sunshine](https://www.penguinrandomhouse.com/books/642981/hurry-down-sunshine-by-michael-greenberg/) imaju format 5,25 × 8 in. U britanskom PDF uzorku [The Salt Path](https://cdn.penguin.co.uk/dam-assets/books/9781405937184/9781405937184-sample.pdf#page=18) Bembo Book MT ima 11,52 pt u osnovnom tekstu i 15,84 pt u naslovu poglavlja. [Everything I Know About Love](https://cdn.penguin.co.uk/dam-assets/books/9780241982105/9780241982105-sample.pdf#page=8) koristi Garamond MT od 12,82 pt za prozu i 19 pt za naslove. Oba uzorka imaju centrirane naslove u normalnoj debljini. Draftopus uključuje sadržaj, odvajanje scena belinom, uvlačenje od 1,2 em i margine od 23 mm uz povez, 17 mm spolja, 18 mm gore i 30 mm dole. Folije se prikazuju u donjoj margini glavnog teksta.
 
 - **2026-12-02 — Priprema Sites objave.** Prethodni Worker se izdvaja u privremeni fajl preko izlaza komande tar. Time je obnovljeno zadržavanje verzionisanih statičkih fajlova iz prethodnih arhiva, uključujući arhivu Young Adult izdanja sa Workerom većim od 32 MiB.
 

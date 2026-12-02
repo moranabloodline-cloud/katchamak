@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 21;
+export const houseStyleCatalogVersion = 22;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -277,6 +277,19 @@ const biography = preset('Biography', paperbackFiction, {
   pages:['Title page','Copyright','Contents'],
 });
 
+const legacyMemoir = preset('Memoir', fiction, {
+  trim:'5.25 × 8 in', bodyFont:'Palatino Linotype', headingFont:'Georgia', size:11,
+  leading:1.4, headingSize:22, numbering:'None', sink:8, divider:'Fleuron', outer:15,
+});
+// The Salt Path and Everything I Know About Love use regular, centered serif
+// titles. Source Serif 4 serves the prose and EB Garamond the chapter titles.
+const memoir = preset('Memoir', paperbackFiction, {
+  trim:'5.25 × 8 in', bodyFont:'Source Serif 4', size:11.5, leading:1.32,
+  headingSize:19, chapterWeight:'Regular', numbering:'None', sink:8, chapterGap:1.65,
+  divider:'None', dividerGap:.9, outer:17, top:18, bottom:30, recto:false,
+  pages:['Title page','Copyright','Contents'],
+});
+
 export const houseStyles = [
   literaryFiction,
   fantasy,
@@ -296,10 +309,7 @@ export const houseStyles = [
   childrensBooks,
   youngAdult,
   biography,
-  preset('Memoir', fiction, {
-    trim:'5.25 × 8 in', bodyFont:'Palatino Linotype', headingFont:'Georgia', size:11,
-    leading:1.4, headingSize:22, numbering:'None', sink:8, divider:'Fleuron', outer:15
-  }),
+  memoir,
   preset('Self-Help', nonfiction, {
     trim:'5.25 × 8 in', bodyFont:'Georgia', size:11, leading:1.4, paragraphGap:.55,
     headingFont:'Trebuchet MS', headingSize:22, outer:15,
@@ -353,6 +363,7 @@ const revisions = [
   {version:19, previous:legacyChildrensBooks, replacement:childrensBooks},
   {version:20, previous:legacyYoungAdult, replacement:youngAdult},
   {version:21, previous:legacyBiography, replacement:biography},
+  {version:22, previous:legacyMemoir, replacement:memoir},
 ].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
 const originalGenres=new Map([...houseStyles.map(p=>[settingsKey(p.style),p.name] as const),
   ...revisions.map(p=>[p.originalKey,p.name] as const)]);
