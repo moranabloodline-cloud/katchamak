@@ -15,7 +15,9 @@ const pageSelector = '.pagedjs_pages .pagedjs_page';
 const proofFolios = `
       for (const page of document.querySelectorAll('.pagedjs_pages .pagedjs_page[data-page-number]')) {
         const margin = page.querySelector('.pagedjs_margin-bottom-center.hasContent .pagedjs_margin-content');
-        if (margin) margin.dataset.proofFolio = page.dataset.pageNumber;
+        if (margin && getComputedStyle(margin, '::after').content === 'counter(page)') {
+          margin.dataset.proofFolio = page.dataset.pageNumber;
+        }
       }`;
 
 const contentsPageNumbers = `
