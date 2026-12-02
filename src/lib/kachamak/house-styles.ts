@@ -203,7 +203,7 @@ const legacyPoetry = preset('Poetry', fiction, {
   blocks:{...fiction.blocks,Verse:{italic:false,size:1,align:'left',rule:false}},
 });
 // Oliver's Selected Poems uses Dante Roman and Italic with a full blank line between stanzas.
-// The Garamond tradition is also represented by Sabon in 100 Queer Poems.
+// What the Wolf Heard uses Adobe Garamond Pro with the same stanza spacing.
 const poetry = preset('Poetry', paperbackFiction, {
   trim:'5.5 × 8.5 in', size:11.5, leading:1.32, headingSize:17,
   indent:0, align:'left', hyphens:false, numbering:'None', chapterItalic:true,

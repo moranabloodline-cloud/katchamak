@@ -533,7 +533,7 @@ assert.ok(wordTitle);
 const wordStanza=poemParagraphs.find(p=>p.textContent.includes('Други стих'));
 assert.equal(wordStanza.getElementsByTagName('w:br').length,1);
 assert.equal(wordStanza.getElementsByTagName('w:spacing')[0].getAttribute('w:before'),String(Math.round(11.5*20*1.32)));
-assert.equal(wordStanza.getElementsByTagName('w:keepLines').length,1);
+assert.equal(wordStanza.getElementsByTagName('w:widowControl').length,1);
 assert.equal(wordStanza.nextElementSibling.getElementsByTagName('w:br').length,0);
 const {bookFontCss,bookFontAssets}=await import('../src/lib/kachamak/publish-fonts.ts');
 const {readFileSync}=await import('node:fs');

@@ -364,7 +364,7 @@ pre,.verse{white-space:pre-wrap;font-family:inherit}blockquote,aside,.letter,pre
 .chapter-head h1{margin:.3em 0 0${s.chapterItalic?';font-style:italic;font-weight:400':''}}.chapter-art{max-height:5em;max-width:80%}.ornament,.scene,.number{color:${accent}}.number{font-size:.85em;letter-spacing:.12em}.scene{text-align:center;margin:${s.dividerGap}em 0;min-height:.35em;break-after:avoid}
 .opening{text-indent:${s.firstIndent?s.indent:0}em}.lead{font-variant:${s.smallCaps?'small-caps':'normal'}}
 ${poetry?`article.chapter p{white-space:pre-wrap}article.chapter p:empty{min-height:${s.leading}em}
-article.chapter .verse,article.chapter pre{margin:0;break-inside:avoid}
+article.chapter .verse,article.chapter pre{margin:0;orphans:2;widows:2}
 article.chapter .verse+.verse,article.chapter .verse+pre,article.chapter pre+.verse,article.chapter pre+pre{margin-top:${s.paragraphGap||s.leading}em}
 article.chapter .verse .lead{font-variant:normal}`:''}
 ${fictionLayout?'.scene+p{text-indent:0}':''}
