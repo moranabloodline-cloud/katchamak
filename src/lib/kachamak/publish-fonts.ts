@@ -8,6 +8,8 @@ const bundledFonts: Partial<Record<BookStyle['bodyFont'], {prefix:string; variab
   'Cormorant Garamond': {prefix:'cormorant-garamond',variableWeights:'300 700'},
   'Source Sans 3': {prefix:'source-sans-3',variableWeights:'200 900'},
   Tinos: {prefix:'tinos'},
+  Alegreya: {prefix:'alegreya',variableWeights:'400 900'},
+  'IBM Plex Mono': {prefix:'ibm-plex-mono'},
 };
 export const bookFontMediaType = 'font/ttf';
 

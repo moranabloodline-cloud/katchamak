@@ -322,7 +322,8 @@ export function bookCss(s:BookStyle,medium:'print'|'screen'|'ebook'){
   const fictionLayout=s.bodyFont==='EB Garamond'
     ? s.sampleGenre==='Literary Fiction'||s.sampleGenre==='Fantasy'||s.sampleGenre==='Science Fiction'||s.sampleGenre==='Suspense'
     : (s.bodyFont==='Source Serif 4'&&(s.sampleGenre==='Fantasy'||s.sampleGenre==='Mystery'))||
-      (s.bodyFont==='Tinos'&&s.sampleGenre==='Thriller');
+      (s.bodyFont==='Tinos'&&s.sampleGenre==='Thriller')||
+      (s.bodyFont==='Alegreya'&&s.sampleGenre==='Horror');
   const accent=reader?'currentColor':s.accent;
   const metrics=reader?'':'color:'+s.ink+';font-size:'+(print?s.size+'pt':(s.size/11)+'em')+';line-height:'+s.leading+';';
   const [w,h]=trims[s.trim];

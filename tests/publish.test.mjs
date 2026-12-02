@@ -368,15 +368,37 @@ assert.deepEqual(suspenseStyle.pages,['Title page','Copyright']);
 const suspenseHtml=htmlEdition(publication(book(),suspenseStyle),suspenseStyle);
 assert.ok(suspenseHtml.includes('.lead{font-variant:small-caps}')&&suspenseHtml.includes('.scene+p{text-indent:0}')&&
   suspenseHtml.includes('article.chapter{break-before:page}'));
+const horror=house().children[6];
+const legacyHorror={...legacyMystery,sampleGenre:'Horror',trim:'5.5 × 8.5 in',headingFont:'Times New Roman',
+  headingSize:28,numbering:'Roman',sink:15,chapterGap:2.25,divider:'None',dividerGap:1.8,indent:1.2,outer:18,
+  heading:'#281f20',accent:'#544245'};
+const stockHorror={...horror,bookStyle:legacyHorror,links:[suspense.id]};
+const customHorror={...stockHorror,id:'custom-horror',bookStyle:{...legacyHorror,headingSize:29}};
+const catalogV10={...suspenseUpgrade,publishStyleCatalogVersion:10,sections:{...suspenseUpgrade.sections,
+  publish:[{...house(),children:[suspense,stockHorror,customHorror]}]
+}};
+const horrorUpgrade=refreshHouseStyles(catalogV10);
+assert.deepEqual(horrorUpgrade.sections.publish[0].children,[
+  suspense,{...stockHorror,bookStyle:horror.bookStyle},customHorror,
+]);
+assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV10]},94).novels,[horrorUpgrade]);
+assert.equal(refreshHouseStyles(horrorUpgrade),horrorUpgrade);
+const horrorStyle=horror.bookStyle;
+assert.deepEqual([horrorStyle.trim,horrorStyle.bodyFont,horrorStyle.headingFont,horrorStyle.size,horrorStyle.leading,horrorStyle.headingSize],
+  ['5.5 × 8.5 in','Alegreya','IBM Plex Mono',11.5,1.36,21]);
+assert.deepEqual([horrorStyle.numbering,horrorStyle.chapterAlign,horrorStyle.divider,horrorStyle.recto],['Roman','left','None',false]);
+assert.deepEqual(horrorStyle.pages,['Title page','Copyright']);
+const horrorHtml=htmlEdition(publication(book(),horrorStyle),horrorStyle);
+assert.ok(horrorHtml.includes('.scene+p{text-indent:0}')&&horrorHtml.includes('article.chapter{break-before:page}'));
 const {bookFontCss,bookFontAssets}=await import('../src/lib/kachamak/publish-fonts.ts');
 const {readFileSync}=await import('node:fs');
 for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif-4','cormorant-garamond']],
   [science,['eb-garamond','source-sans-3']],[mystery,['source-serif-4']],[thriller,['tinos','source-sans-3']],
-  [suspense,['eb-garamond']]]){
+  [suspense,['eb-garamond']],[horror,['alegreya','ibm-plex-mono']]]){
   const s=node.bookStyle,assets=bookFontAssets(s);
   assert.deepEqual(assets.licenses,expected.map(prefix=>prefix+'-LICENSE.txt'));
   assert.deepEqual(assets.faces.map(({file})=>file),expected.flatMap(prefix=>
-    (prefix==='tinos'?['roman','italic','bold','bold-italic']:['roman','italic']).map(face=>prefix+'-book-'+face+'.ttf')));
+    (['tinos','ibm-plex-mono'].includes(prefix)?['roman','italic','bold','bold-italic']:['roman','italic']).map(face=>prefix+'-book-'+face+'.ttf')));
   const faces=new Map(assets.faces.map(({file})=>[file,readFileSync('public/fonts/'+file)]));
   const licenses=new Map(assets.licenses.map(name=>[name,readFileSync('public/fonts/'+name,'utf8')]));
   const fontArchive=unzipSync(new Uint8Array(await epubEdition(publication(book(),s),s,{faces,licenses}).arrayBuffer()));

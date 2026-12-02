@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 10;
+export const houseStyleCatalogVersion = 11;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -129,6 +129,19 @@ const suspense = preset('Suspense', paperbackFiction, {
   top:18, bottom:30, inner:23, outer:16,
 });
 
+const legacyHorror = preset('Horror', fiction, {
+  trim:'5.5 × 8.5 in', headingFont:'Times New Roman', headingSize:28, numbering:'Roman',
+  sink:15, chapterGap:2.25, divider:'None', dividerGap:1.8, heading:'#281f20', accent:'#544245',
+});
+// Pet Sematary pairs a reading serif with typewriter-style chapter headings.
+// The Penguin Modern Classics Castle opens chapters with left-aligned Roman numerals.
+const horror = preset('Horror', paperbackFiction, {
+  trim:'5.5 × 8.5 in', bodyFont:'Alegreya', headingFont:'IBM Plex Mono',
+  size:11.5, leading:1.36, headingSize:21, indent:1.2,
+  chapterAlign:'left', sink:12, chapterGap:2, recto:false,
+  divider:'None', dividerGap:1.25, bottom:30,
+});
+
 export const houseStyles = [
   literaryFiction,
   fantasy,
@@ -136,10 +149,7 @@ export const houseStyles = [
   mystery,
   thriller,
   suspense,
-  preset('Horror', fiction, {
-    trim:'5.5 × 8.5 in', headingFont:'Times New Roman', headingSize:28, numbering:'Roman',
-    sink:15, chapterGap:2.25, divider:'None', dividerGap:1.8, heading:'#281f20', accent:'#544245'
-  }),
+  horror,
   preset('Romance', fiction, {
     trim:'5 × 8 in', bodyFont:'Palatino Linotype', size:11, leading:1.4,
     headingSize:23, ornament:'Fleuron', divider:'Fleuron', sink:8, outer:15, accent:'#70505b'
@@ -234,6 +244,7 @@ const revisions = [
   {version:8, previous:legacyMystery, replacement:mystery},
   {version:9, previous:legacyThriller, replacement:thriller},
   {version:10, previous:legacySuspense, replacement:suspense},
+  {version:11, previous:legacyHorror, replacement:horror},
 ].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
 const originalGenres=new Map([...houseStyles.map(p=>[settingsKey(p.style),p.name] as const),
   ...revisions.map(p=>[p.originalKey,p.name] as const)]);
