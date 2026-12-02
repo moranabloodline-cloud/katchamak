@@ -2,7 +2,7 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
-> **2026-12-02 — Biography u Publishu.** Fabrički stil za meki povez 6 × 9 in koristi EB Garamond 11/14,52 pt za tekst i centrirane naslove poglavlja od 18 pt u normalnoj debljini. Prednje strane uključuju sadržaj. Katalog v21 ažurira fabrički stil uz iste ID-jeve i veze. Prilagođeni stilovi čuvaju podešavanja.
+> **2026-12-02 — Biography u Publishu.** Fabrički stil za meki povez 6 × 9 in koristi EB Garamond 11/14,52 pt za tekst i centrirane naslove poglavlja od 18 pt u normalnoj debljini. Prednje strane uključuju sadržaj. Katalog v21 ažurira fabrički stil uz iste ID-jeve i veze. Prilagođeni stilovi čuvaju podešavanja. Priprema objave direktno upisuje prethodne verzije Workera iz arhive u privremene fajlove, uključujući Workere veće od 32 MiB.
 
 > **2026-12-02 — Young Adult u Publishu.** Fabrički stil za meki povez 5,5 × 8,25 in koristi EB Garamond 11,5/15,18 pt za tekst i Montserrat Bold 16 pt za nazive poglavlja. Katalog v20 ažurira postojeći fabrički stil uz iste ID-jeve i veze. Prilagođeni stilovi čuvaju svoja podešavanja.
 
@@ -1014,6 +1014,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-12-02 — Priprema Sites objave.** Prethodni Worker se izdvaja u privremeni fajl preko izlaza komande tar. Time je obnovljeno zadržavanje verzionisanih statičkih fajlova iz prethodnih arhiva, uključujući arhivu Young Adult izdanja sa Workerom većim od 32 MiB.
 
 - **2026-12-02 — Podešavanja za Biography.** Američki meki povezi [Napoleon](https://www.penguinrandomhouse.com/books/307215/napoleon-by-andrew-roberts/) i [Churchill](https://www.penguinrandomhouse.com/books/533764/churchill-by-andrew-roberts/9781101981009/) koriste format 6 × 9 in. U britanskim PDF uzorcima [Churchill](https://cdn.penguin.co.uk/dam-assets/books/9780141981253/9780141981253-sample.pdf#page=54) i [George III](https://cdn.penguin.co.uk/dam-assets/books/9780141991467/9780141991467-sample.pdf#page=32) koriste Sabon LT Std za tekst od 8,78 i 8,98 pt i naslove poglavlja od 14,64 i 14,96 pt. [Florence Nightingale](https://cdn.penguin.co.uk/dam-assets/books/9780241989227/9780241989227-sample.pdf#page=28) koristi Sabon 8,64 pt i naslov od 14,39 pt. U Draftopusu su margine 24 mm uz povez, 19 mm spolja, 29 mm gore i 30 mm dole. Stil ima arapske brojeve poglavlja, kurzivne izdvojene citate, obostrano poravnanje i uvlačenje od 1,2 em. Poglavlja počinju na novoj strani, a naslov knjige i folije stoje u marginama glavnog teksta. Publish nudi normalnu i podebljanu debljinu naslova poglavlja.
 

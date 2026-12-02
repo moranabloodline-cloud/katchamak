@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdtempSync, openSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -12,8 +12,14 @@ const temporary = mkdtempSync(path.join(tmpdir(), 'draftopus-release-'));
 try {
   const previousWorkers = archives.map((archive, index) => {
     const workerPath = path.join(temporary, index + '.js');
-    const worker = execFileSync('tar', ['-xOf', path.resolve(archive), 'dist/server/index.js'], { maxBuffer: 32 * 1024 * 1024 });
-    writeFileSync(workerPath, worker);
+    const output = openSync(workerPath, 'wx');
+    try {
+      execFileSync('tar', ['-xOf', path.resolve(archive), 'dist/server/index.js'], {
+        stdio: ['ignore', output, 'inherit'],
+      });
+    } finally {
+      closeSync(output);
+    }
     return workerPath;
   });
   const options = {
