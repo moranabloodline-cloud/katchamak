@@ -12,6 +12,12 @@ export type PreviewMode = typeof previewModes[number];
 const readerPages = { Kindle: [480,640,24], iPhone: [390,844,22], iPad: [768,1024,42] } as const;
 const pageSelector = '.pagedjs_pages .pagedjs_page';
 
+const proofFolios = `
+      for (const page of document.querySelectorAll('.pagedjs_pages .pagedjs_page[data-page-number]')) {
+        const margin = page.querySelector('.pagedjs_margin-bottom-center.hasContent .pagedjs_margin-content');
+        if (margin) margin.dataset.proofFolio = page.dataset.pageNumber;
+      }`;
+
 const contentsPageNumbers = `
       const pageNumbers = new Map();
       for (const page of document.querySelectorAll('.pagedjs_pages .pagedjs_page[data-page-number]')) {
@@ -36,7 +42,9 @@ export function proofDocument(book: Publication, style: BookStyle, print: boolea
   const height = print ? trimHeight * 96 / 25.4 : readerHeight;
   const readerLayout = print ? '' : `@page{size:${width}px ${height}px;margin:${readerMargin}px}
     body{line-height:1.5}article+article{margin-top:0}img{max-height:${height - readerMargin * 2}px}`;
+  const showFolios = print && style.folios;
   // Only the screen hides inactive sheets. The PDF still prints the full document.
+  // Hidden sheets do not increment CSS counters, so display the paginated number on screen.
   const screen = `@media screen {
     html{background:#262626}
     html:not([data-ready=yes]) .pagedjs_pages,html:not([data-ready=yes]) body>article{visibility:hidden}
@@ -44,6 +52,7 @@ export function proofDocument(book: Publication, style: BookStyle, print: boolea
     html[data-ready=yes] .pagedjs_pages{position:fixed;inset:0}
     .pagedjs_page{background:white;box-shadow:0 2px 10px #0006}
     html[data-ready=yes] .pagedjs_page:not([data-preview-current]){display:none}
+    ${showFolios ? '.pagedjs_margin-bottom-center .pagedjs_margin-content[data-proof-folio]::after{content:attr(data-proof-folio)!important}' : ''}
     html[data-ready=yes] .pagedjs_page[data-preview-current]{position:absolute;top:50%;left:50%;margin:0;
       transform:translate(-50%,-50%) scale(min(var(--fit,1),calc(var(--fit,1) * var(--panel-zoom,1))))}
     html[data-reader-theme=dark] .pagedjs_page{color:#e7e4df;background:#242424}
@@ -52,7 +61,7 @@ export function proofDocument(book: Publication, style: BookStyle, print: boolea
     html[data-reader-device=Kindle] .pagedjs_page{filter:grayscale(1)}
     html[data-reader-device=Kindle][data-reader-theme=light] .pagedjs_page{background:#f6f5ee}
   }`;
-  const numberedContents=print&&style.folios&&book.sections.some(section=>section.id==='matter-contents')
+  const numberedContents=showFolios&&book.sections.some(section=>section.id==='matter-contents')
     &&book.sections.some(section=>section.id.startsWith('entry-'));
   // Reserve space before pagination so adding the page numbers cannot wrap a link.
   const contentsLayout=numberedContents
@@ -65,6 +74,7 @@ export function proofDocument(book: Publication, style: BookStyle, print: boolea
       try {
         await document.fonts.ready;
         await new Paged.Previewer().preview();
+        ${showFolios ? proofFolios : ''}
         ${numberedContents ? contentsPageNumbers : ''}
         const first = document.querySelector('${pageSelector}');
         if (!first) throw new Error('No pages');
