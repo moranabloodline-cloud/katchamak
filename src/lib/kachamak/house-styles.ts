@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 13;
+export const houseStyleCatalogVersion = 14;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -169,6 +169,19 @@ const adventure = preset('Adventure', paperbackFiction, {
   recto:false, bottom:30,
 });
 
+const legacyHistoricalFiction = preset('Historical Fiction', fiction, {
+  trim:'6 × 9 in', bodyFont:'Palatino Linotype', headingFont:'Times New Roman',
+  size:11.5, leading:1.4, headingSize:25, numbering:'Roman', ornament:'Fleuron',
+  smallCaps:true, recto:true, sink:11, inner:25, outer:20,
+});
+// Imperium uses Adobe Garamond. The Folio Pompeii pairs Garamond Premier with Trajan;
+// Forum brings inscriptional letterforms to the chapter headings.
+const historicalFiction = preset('Historical Fiction', paperbackFiction, {
+  headingFont:'Forum', leading:1.33,
+  sink:11, chapterGap:1.75, smallCaps:true,
+  inner:25, outer:20, bottom:30,
+});
+
 export const houseStyles = [
   literaryFiction,
   fantasy,
@@ -179,11 +192,7 @@ export const houseStyles = [
   horror,
   romance,
   adventure,
-  preset('Historical Fiction', fiction, {
-    trim:'6 × 9 in', bodyFont:'Palatino Linotype', headingFont:'Times New Roman',
-    size:11.5, leading:1.4, headingSize:25, numbering:'Roman', ornament:'Fleuron',
-    smallCaps:true, recto:true, sink:11, inner:25, outer:20
-  }),
+  historicalFiction,
   preset('Short Stories', fiction, {
     trim:'5.5 × 8.5 in', headingSize:22, numbering:'None', sink:8,
     divider:'Diamonds', chapterGap:1.8
@@ -268,6 +277,7 @@ const revisions = [
   {version:11, previous:legacyHorror, replacement:horror},
   {version:12, previous:legacyRomance, replacement:romance},
   {version:13, previous:legacyAdventure, replacement:adventure},
+  {version:14, previous:legacyHistoricalFiction, replacement:historicalFiction},
 ].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
 const originalGenres=new Map([...houseStyles.map(p=>[settingsKey(p.style),p.name] as const),
   ...revisions.map(p=>[p.originalKey,p.name] as const)]);

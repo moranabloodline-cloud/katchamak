@@ -435,16 +435,41 @@ assert.deepEqual([adventureStyle.numbering,adventureStyle.chapterAlign,adventure
 assert.deepEqual(adventureStyle.pages,['Title page','Copyright']);
 const adventureHtml=htmlEdition(publication(book(),adventureStyle),adventureStyle);
 assert.ok(adventureHtml.includes('.scene+p{text-indent:0}')&&adventureHtml.includes('article.chapter{break-before:page}'));
+const historical=house().children[9];
+const legacyHistorical={...legacyMystery,sampleGenre:'Historical Fiction',trim:'6 × 9 in',
+  bodyFont:'Palatino Linotype',headingFont:'Times New Roman',size:11.5,leading:1.4,headingSize:25,
+  numbering:'Roman',ornament:'Fleuron',divider:'Stars',smallCaps:true,recto:true,sink:11,indent:1.2,inner:25,outer:20};
+const stockHistorical={...historical,bookStyle:legacyHistorical,links:[adventure.id]};
+const customHistorical={...stockHistorical,id:'custom-historical',bookStyle:{...legacyHistorical,headingSize:26}};
+const catalogV13={...adventureUpgrade,publishStyleCatalogVersion:13,sections:{...adventureUpgrade.sections,
+  publish:[{...house(),children:[adventure,stockHistorical,customHistorical]}]
+}};
+const historicalUpgrade=refreshHouseStyles(catalogV13);
+assert.deepEqual(historicalUpgrade.sections.publish[0].children,[
+  adventure,{...stockHistorical,bookStyle:historical.bookStyle},customHistorical,
+]);
+assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV13]},97).novels,[historicalUpgrade]);
+assert.equal(refreshHouseStyles(historicalUpgrade),historicalUpgrade);
+const historicalStyle=historical.bookStyle;
+assert.deepEqual([historicalStyle.trim,historicalStyle.bodyFont,historicalStyle.headingFont,historicalStyle.size,historicalStyle.leading,historicalStyle.headingSize],
+  ['6 × 9 in','EB Garamond','Forum',12,1.33,24]);
+assert.deepEqual([historicalStyle.numbering,historicalStyle.chapterAlign,historicalStyle.divider,historicalStyle.inner,historicalStyle.outer,historicalStyle.bottom],
+  ['Roman','center','Diamonds',25,20,30]);
+assert.deepEqual(historicalStyle.pages,['Title page','Copyright']);
+const historicalHtml=htmlEdition(publication(book(),historicalStyle),historicalStyle);
+assert.ok(historicalHtml.includes('.lead{font-variant:small-caps}')&&historicalHtml.includes('.scene+p{text-indent:0}')&&
+  historicalHtml.includes('article.chapter{break-before:right}'));
 const {bookFontCss,bookFontAssets}=await import('../src/lib/kachamak/publish-fonts.ts');
 const {readFileSync}=await import('node:fs');
+const fontVariants={forum:['roman'],tinos:['roman','italic','bold','bold-italic'],'ibm-plex-mono':['roman','italic','bold','bold-italic']};
 for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif-4','cormorant-garamond']],
   [science,['eb-garamond','source-sans-3']],[mystery,['source-serif-4']],[thriller,['tinos','source-sans-3']],
   [suspense,['eb-garamond']],[horror,['alegreya','ibm-plex-mono']],[romance,['eb-garamond','nunito']],
-  [adventure,['eb-garamond','cormorant-garamond']]]){
+  [adventure,['eb-garamond','cormorant-garamond']],[historical,['eb-garamond','forum']]]){
   const s=node.bookStyle,assets=bookFontAssets(s);
   assert.deepEqual(assets.licenses,expected.map(prefix=>prefix+'-LICENSE.txt'));
   assert.deepEqual(assets.faces.map(({file})=>file),expected.flatMap(prefix=>
-    (['tinos','ibm-plex-mono'].includes(prefix)?['roman','italic','bold','bold-italic']:['roman','italic']).map(face=>prefix+'-book-'+face+'.ttf')));
+    (fontVariants[prefix]??['roman','italic']).map(face=>prefix+'-book-'+face+'.ttf')));
   const faces=new Map(assets.faces.map(({file})=>[file,readFileSync('public/fonts/'+file)]));
   const licenses=new Map(assets.licenses.map(name=>[name,readFileSync('public/fonts/'+name,'utf8')]));
   const fontArchive=unzipSync(new Uint8Array(await epubEdition(publication(book(),s),s,{faces,licenses}).arrayBuffer()));
