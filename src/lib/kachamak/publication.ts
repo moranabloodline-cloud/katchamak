@@ -23,14 +23,7 @@ export function chapterNumber(index:number,format:BookStyle['numbering']){
   }
   return out;
 }
-const sampleParagraphs=[
-  'At first light the ferryman found a letter tucked beneath the brass bell. The paper smelled faintly of cedar. Across the water, the windows of the old observatory were still dark.',
-  'He knew the handwriting. For thirty years it had filled the margins of tide tables, correcting the moon by a minute here, a breath there. He sat down on the landing and broke the seal.',
-  'A little wind came up the river. The boat shifted against its rope and the bell sounded once, as if someone on the far bank had answered.'
-];
 const paras=(value:string)=>value.split(/\n\s*\n/).map(p=>'<p>'+escapeText(p).replace(/\n/g,'<br/>')+'</p>').join('');
-export const sampleBody=sampleParagraphs.map(paras).join('');
-const sampleChapterTitle='The Far Bank';
 function divider(style:BookStyle){return '<div class="scene" role="separator">'+escapeText(glyphs[style.divider])+'</div>';}
 function preserveInlineEmphasis(element: HTMLElement) {
   if (!element.matches('span, a, b, strong, i, em, u, s, sup, sub')) return;
@@ -186,7 +179,6 @@ function openingBody(html:string,poetry=false){
   }
   return doc;
 }
-function opening(html:string){return openingBody(html).innerHTML;}
 function chapterHead(title:string,index:number,s:BookStyle,art?:string){
   const num=chapterNumber(index,s.numbering);
   return '<header class="chapter-head">'+(art?'<img class="chapter-art" alt="" src="'+escapeText(art)+'"/>':'')+
@@ -202,21 +194,18 @@ function special(page:SpecialPage,book:Novel,style:BookStyle,chapters:Leaf[]):Le
   };
   return {id:'matter-'+page.toLowerCase().replaceAll(' ','-'),title:page,kind:'special',html:page==='Title page'?content[page]:'<h1>'+escapeText(page)+'</h1>'+content[page]};
 }
-function sampleChapter(s: BookStyle, art?: string): Leaf {
-  const ending = paras('By the time the post boat passed the headland, he had read the letter twice. He folded it along the old creases and slipped it into his coat. The sky was clearing over the hills. For the first time in years, the clock on the customs house was running a little slow.');
-  return {
-    id: 'specimen',
-    kind: 'chapter',
-    title: sampleChapterTitle,
-    html: chapterHead(sampleChapterTitle, 1, s, art) + opening(sampleBody) + divider(s) + ending,
-  };
-}
-export function sampleChapterOpening(book: Novel, s: BookStyle): Publication {
-  const art = projectImageSrc(book.gallery, s.chapterImage);
-  return {title: sampleChapterTitle, author: '', lang: 'en', sections: [sampleChapter(s, art)]};
-}
-function genreOpening(s:BookStyle,genre:NonNullable<BookStyle['sampleGenre']>,art?:string):Publication{
+export const defaultSampleGenre='Literary Fiction' as const;
+type GenreProof=Extract<Proof,'Chapter opening'|'Body text'|'Scene break'|'Special blocks'>;
+function genreProof(s:BookStyle,proof:GenreProof,art?:string):Publication{
+  const genre=s.sampleGenre??defaultSampleGenre;
   const sample=genreSamples[genre];
+  const result=(html:string,kind:Leaf['kind']='special'):Publication=>({
+    title:sample.title,lang:'en',author:'',sections:html?[{id:'genre-sample',kind,title:sample.title,html}]:[],
+  });
+  if(proof==='Scene break'){
+    const prose=sample.passages.filter((p):p is string=>typeof p==='string'&&!p.includes('[^'));
+    return result(prose.length>1?paras(prose[0])+divider(s)+paras(prose[1]):'');
+  }
   const passages=sample.passages.map(p=>{
     if(typeof p==='string')return paras(p);
     if('heading' in p)return '<h2>'+escapeText(p.heading)+'</h2>';
@@ -252,27 +241,31 @@ function genreOpening(s:BookStyle,genre:NonNullable<BookStyle['sampleGenre']>,ar
   if(genre==='Investing')markNumericCells(body);
   if(genre==='Textbook')formatTextbookExhibits(body);
   const opening=genre==='Academic'?academicFootnotes(body.innerHTML,'genre-sample').html:body.innerHTML;
-  const html=chapterHead(sample.title,1,s,art)+opening;
-  return {title:sample.title,lang:'en',author:'',sections:[{id:'genre-sample',kind:'chapter',title:sample.title,html}]};
+  if(proof==='Special blocks'){
+    body.innerHTML=opening;
+    return result(specialBlocks(body,s));
+  }
+  const showHeading=proof==='Chapter opening'&&!s.pictureBookPages;
+  return result((showHeading?chapterHead(sample.title,1,s,art):'')+opening,'chapter');
 }
 function bookLanguage(language?:string){
   const named:Record<string,string>={english:'en',serbian:'sr',srpski:'sr',french:'fr',german:'de',italian:'it',spanish:'es',russian:'ru',croatian:'hr'};
   return named[(language??'').toLowerCase()] || (/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(language??'')?language!:'en');
 }
-export type BinderChapterChoice={node:NoteNode;path:string;number:number};
+export type BinderChapterChoice={node:NoteNode;path:string;ancestors:NoteNode[];number:number};
 export function binderChapterChoices(book:Novel):BinderChapterChoice[]{
   const choices:BinderChapterChoice[]=[];
   let chapterCount=0;
-  function visit(nodes:NoteNode[],parentPath:string,parentNumber:number){
+  function visit(nodes:NoteNode[],ancestors:NoteNode[],parentPath:string,parentNumber:number){
     for(const node of nodes){
       if(node.hidden)continue;
       const path=parentPath?parentPath+' / '+node.title:node.title;
       const number=node.kind==='chapter'?++chapterCount:parentNumber;
-      if(node.kind!=='act')choices.push({node,path,number:number||1});
-      visit(node.children,path,number);
+      if(node.kind!=='act')choices.push({node,path,ancestors,number:number||1});
+      if(node.children.length)visit(node.children,[...ancestors,node],path,number);
     }
   }
-  visit(book.sections.binder??[],'',0);
+  visit(book.sections.binder??[],[],'',0);
   return choices;
 }
 
@@ -364,55 +357,45 @@ export function chapterSpecimen(book:Novel,s:BookStyle,sample:ChapterSample,thum
   ]};
 }
 export function publication(book:Novel,s:BookStyle,proof:Proof='Manuscript'):Publication{
+  if (proof==='Chapter opening'||proof==='Body text'||proof==='Scene break'||proof==='Special blocks'){
+    return genreProof(s,proof,projectImageSrc(book.gallery,s.chapterImage));
+  }
+  if(proof!=='Manuscript')return projectStyleProof(book,s,proof,null);
   const chapters:Leaf[]=[];let index=0,footnoteNumber=0;
   const academic=s.sampleGenre==='Academic';
   const art=projectImageSrc(book.gallery,s.chapterImage);
-  if(proof==='Chapter opening'&&s.sampleGenre)return genreOpening(s,s.sampleGenre,art);
   const targets=new Map<string,string>();
-  if(proof==='Manuscript'){
-    const entries=manuscriptEntries(book).filter(row=>row.included);
-    entries.forEach(({node},i)=>targets.set(node.id,'entry-'+i));
-    for(const {node} of entries){
-      const content=cleanBody(node.content??'',book,divider(s),targets,s.sampleGenre);
-      const part=isPart(node,content);
-      const bibliography=academic&&isBibliography(node.title)&&hasPassage(content);
-      const leaf:Leaf={id:targets.get(node.id)!,title:node.title,kind:bibliography?'special':part?'part':'chapter',html:''};
-      const artwork=!part&&(s.artworkOnlyPages||s.pictureBookPages)?artworkOnlyPage(content):undefined;
-      if(!part&&!bibliography)index++;
-      leaf.html=bibliography?'<section class="academic-bibliography"><h1>'+escapeText(node.title)+'</h1>'+content+'</section>':
-        part?'<h1>'+escapeText(node.title)+'</h1>'+content:
-        artwork??(s.pictureBookPages?'':chapterHead(node.title,index,s,art))+openingBody(content,s.sampleGenre==='Poetry').innerHTML;
-      if(academic){
-        const formatted=academicFootnotes(leaf.html,leaf.id,footnoteNumber);
-        leaf.html=formatted.html;footnoteNumber=formatted.number;
-      }
-      chapters.push(leaf);
+  const entries=manuscriptEntries(book).filter(row=>row.included);
+  entries.forEach(({node},i)=>targets.set(node.id,'entry-'+i));
+  for(const {node} of entries){
+    const content=cleanBody(node.content??'',book,divider(s),targets,s.sampleGenre);
+    const part=isPart(node,content);
+    const bibliography=academic&&isBibliography(node.title)&&hasPassage(content);
+    const leaf:Leaf={id:targets.get(node.id)!,title:node.title,kind:bibliography?'special':part?'part':'chapter',html:''};
+    const artwork=!part&&(s.artworkOnlyPages||s.pictureBookPages)?artworkOnlyPage(content):undefined;
+    if(!part&&!bibliography)index++;
+    leaf.html=bibliography?'<section class="academic-bibliography"><h1>'+escapeText(node.title)+'</h1>'+content+'</section>':
+      part?'<h1>'+escapeText(node.title)+'</h1>'+content:
+      artwork??(s.pictureBookPages?'':chapterHead(node.title,index,s,art))+openingBody(content,s.sampleGenre==='Poetry').innerHTML;
+    if(academic){
+      const formatted=academicFootnotes(leaf.html,leaf.id,footnoteNumber);
+      leaf.html=formatted.html;footnoteNumber=formatted.number;
     }
+    chapters.push(leaf);
   }
-  const model={title:book.title,author:book.author,lang:bookLanguage(book.language),sections:chapters};
-  if(proof==='Manuscript'){
-    const fronters=s.pages.filter(p=>!['About the author','Colophon'].includes(p));
-    const back=s.pages.filter(p=>['About the author','Colophon'].includes(p));
-    return {...model,coverImage:projectImageSrc(book.gallery,book.cover?.image),sections:[...fronters.map(p=>special(p,book,s,chapters)),...chapters,...back.map(p=>special(p,book,s,chapters))]};
-  }
-  if(proof==='Chapter opening')return {...model,sections:[sampleChapter(s,art)]};
-  if (['Title page','Copyright','Dedication','Contents','About the author','Colophon'].includes(proof)) {
-    const samples={...s,dedication:s.dedication||'For everyone who made the crossing.',biography:s.biography||'The author writes about the people who cross the river.',colophon:s.colophon||'Set and composed for this edition.'};
-    const contents:Leaf[]=proof==='Contents'&&book.sections.binder?.length
-      ?manuscriptEntries(book).filter(row=>row.included).map(({node},i)=>({id:'entry-'+i,title:node.title,kind:'chapter',html:''}))
-      :[{id:'specimen',title:sampleChapterTitle,kind:'chapter',html:''}];
-    return {...model,sections:[special(proof as SpecialPage,book,samples,contents)]};
-  }
-  const examples:Partial<Record<Proof,string>>={
-    'Body text':sampleBody+sampleBody,'Scene break':paras(sampleParagraphs[0])+divider(s)+paras(sampleParagraphs[2]),
-    'Special blocks':'<h2>Field notes</h2><blockquote>Every crossing begins with a promise.</blockquote><p class="letter">Dear Elin,<br/>The ferry will be waiting when you return.</p><pre class="verse">One lamp upon the water,\none star beneath the oar.</pre><aside>A note from the ferryman’s log.</aside>',
-    'End matter':special('About the author',book,{...s,biography:s.biography||'The author lives near the river and writes about the people who cross it.'},[]).html
-  };
-  return {...model,sections:[{id:'specimen',title:proof,kind:'special',html:examples[proof]!}]};
+  const front=s.pages.filter(p=>!['About the author','Colophon'].includes(p));
+  const back=s.pages.filter(p=>['About the author','Colophon'].includes(p));
+  return {title:book.title,author:book.author,lang:bookLanguage(book.language),coverImage:projectImageSrc(book.gallery,book.cover?.image),
+    sections:[...front.map(p=>special(p,book,s,chapters)),...chapters,...back.map(p=>special(p,book,s,chapters))]};
 }
 // Share the opening (right-hand) margins with the paged print layout.
 export function pageMargins(s:BookStyle){
   return [s.top,s.outer,s.bottom,s.inner].map(mm=>mm+'mm').join(' ');
+}
+function specialBlocks(body:HTMLElement,s:BookStyle){
+  const selector='blockquote,h2,h3,h4,h5,h6,.letter,pre,.verse,aside,.aside,table'+
+    (s.sampleGenre==='Textbook'||s.sampleGenre==='Self-Help'?',figure,ol':s.sampleGenre==='Investing'?',figure':'');
+  return Array.from(body.querySelectorAll(selector)).filter(n=>!n.parentElement?.closest(selector)).map(n=>n.outerHTML).join('');
 }
 export function projectStyleProof(book:Novel,s:BookStyle,proof:Proof,sample:ChapterSample|null,thumbnail=false):Publication{
   const model:Publication={title:book.title,author:book.author,lang:bookLanguage(book.language),sections:[]};
@@ -428,11 +411,7 @@ export function projectStyleProof(book:Novel,s:BookStyle,proof:Proof,sample:Chap
     if(proof==='Scene break'){
       const hr=body.querySelector('hr');
       html=hr?(hr.previousElementSibling?.outerHTML??'')+'<hr>'+(hr.nextElementSibling?.outerHTML??''):'';
-    }else if(proof==='Special blocks'){
-      const selector='blockquote,h2,h3,h4,h5,h6,.letter,pre,.verse,aside,.aside,table'+
-        (s.sampleGenre==='Textbook'?',figure,ol':s.sampleGenre==='Investing'?',figure':'');
-      html=Array.from(body.querySelectorAll(selector)).filter(n=>!n.parentElement?.closest(selector)).map(n=>n.outerHTML).join('');
-    }
+    }else if(proof==='Special blocks')html=specialBlocks(body,s);
     if(html)model.sections.push({id:'binder-passage',kind:'special',title:sample.title,html:html.replaceAll('<hr>',divider(s))});
     return model;
   }

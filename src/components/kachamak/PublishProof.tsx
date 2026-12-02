@@ -113,7 +113,7 @@ export function proofDocument(book: Publication, style: BookStyle, print: boolea
       window.dispatchEvent(new Event('proofready'));
     });
   </script>`;
-  return '<!doctype html><html lang="'+book.lang+'"><head><meta charset="utf-8"><title>'+escapeText(book.title)+'</title><style data-pagedjs-ignore>'+bookFontCss(style)+'</style><style>'+bookCss(style,print?'print':'ebook')+readerLayout+contentsLayout+'</style><style data-pagedjs-ignore>'+screen+'</style>'+
+  return '<!doctype html><html data-draftopus-proof lang="'+book.lang+'"><head><meta charset="utf-8"><title>'+escapeText(book.title)+'</title><style data-pagedjs-ignore>'+bookFontCss(style)+'</style><style>'+bookCss(style,print?'print':'ebook')+readerLayout+contentsLayout+'</style><style data-pagedjs-ignore>'+screen+'</style>'+
     '<script>window.PagedConfig={auto:false};</script><script src="/publish-pagination.js"></script>'+'</head><body>'+bookArticles(book,print?'print':'reader')+paginate+'</body></html>';
 }
 export function PublishProof({source,mode,darkReader,frameRef,onLoaded,zoom,anchor}:{darkReader:boolean;anchor?:string;zoom:number;source:string;mode:PreviewMode;frameRef:React.RefObject<HTMLIFrameElement|null>;onLoaded:()=>void}){
@@ -201,7 +201,7 @@ export function PublishProof({source,mode,darkReader,frameRef,onLoaded,zoom,anch
     <iframe ref={frameRef} title={print?'Print proof':mode+' proof'} className="min-h-0 w-full flex-1 border-0 bg-neutral-800" sandbox="allow-scripts allow-same-origin allow-modals" srcDoc={source}
       onLoad={event=>{
         const {contentWindow:w, contentDocument:doc} = event.currentTarget;
-        if (!w || !doc?.documentElement) return;
+        if (!w || !doc?.documentElement.hasAttribute('data-draftopus-proof')) return;
         applyAppearance(doc.documentElement);
         w.addEventListener('wheel', e => {
           if (e.ctrlKey) {

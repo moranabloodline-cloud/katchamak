@@ -35,6 +35,7 @@ const inspectorText=/Related Timeline events|Inspector-only crossing|Timeline-on
   const choices=binderChapterChoices(fixture);
   assert.deepEqual(choices.map(c=>c.node.id),[first.id,'chosen','scene','next','copy']);
   assert.deepEqual(choices.filter(c=>c.node.title==='Arrival').map(c=>c.path),['Part II / Light & shadow / Arrival','Arrival']);
+  assert.deepEqual(choices.find(c=>c.node.id==='scene').ancestors.map(n=>n.id),['part','chosen']);
   const {manuscriptEntries}=await import('../src/lib/kachamak/publish-manuscript.ts');
   const auto=projectOpeningSample(fixture,manuscriptEntries(fixture),choices);
   assert.equal(auto.title,'Arrival');
@@ -1106,7 +1107,11 @@ for(const node of house().children){
   assert.equal(s.sampleGenre,node.title);
   assert.equal(sample.title,genreSamples[node.title].title);
   const sampleDOM=new JSDOM(sample.sections[0].html).window.document;
-  assert.equal(sampleDOM.querySelector('h1').textContent,sample.title);
+  if(s.pictureBookPages)assert.equal(sampleDOM.querySelector('h1'),null);
+  else assert.equal(sampleDOM.querySelector('h1').textContent,sample.title);
+  const bodySample=publication(book(),s,'Body text');
+  assert.equal(bodySample.title,sample.title);
+  assert(!bodySample.sections[0].html.includes('chapter-head'));
   if(node.title==='Poetry'){
     assert.equal(sampleDOM.querySelectorAll('p.verse').length,3);
     assert.equal(sampleDOM.querySelectorAll('p.verse br').length,9);
@@ -1126,6 +1131,9 @@ for(const node of house().children){
   assert(formatted.includes('size:'+width+'mm '+height+'mm'));
   assert(formatted.includes('font-size:'+s.size+'pt')&&formatted.includes('line-height:'+s.leading));
 }
+assert.equal(publication(book(),baseStyle,'Chapter opening').title,genreSamples['Literary Fiction'].title);
+assert.match(publication(book(),textbook,'Special blocks').sections[0].html,/<table[^]*<figure[^]*<ol>/);
+assert.match(publication(book(),thrillerStyle,'Scene break').sections[0].html,/08:14[^]*role="separator"[^]*porter/);
 assert.deepEqual(trims[childStyle.trim],[215.9,215.9]);
 const poetry=house().children.find(n=>n.title==='Poetry').bookStyle;
 assert.equal(poetry.align,'left');assert.equal(poetry.hyphens,false);assert.equal(poetry.indent,0);
