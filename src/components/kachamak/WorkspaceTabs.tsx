@@ -1,6 +1,9 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
-import { Map as MapIcon, BookOpenCheck, Wallet, Images, Plus, FolderOpen, BookOpen, LibraryBig, CalendarRange, Network, PanelsTopLeft, NotebookPen, Telescope, MessageSquareQuote } from 'lucide-react';
+import { createElement, useEffect, useRef, useState, type CSSProperties } from 'react';
+import {
+  BookOpen, BookUp, CalendarRange, FolderOpen, Images, LibraryBig, Map as MapIcon,
+  MessageSquareQuote, Network, NotebookPen, PanelsTopLeft, Plus, Telescope, Trash2, Wallet, type LucideIcon,
+} from 'lucide-react';
 import { useKachamak } from '@/lib/kachamak/store';
 import { type Novel, type TabKey, type WorkspaceTabKey } from '@/lib/kachamak/types';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
@@ -11,34 +14,50 @@ import {SortableContext,useSortable,horizontalListSortingStrategy,sortableKeyboa
 import {CSS} from '@dnd-kit/utilities';
 import {clearMapVisit} from '@/lib/kachamak/map-navigation';
 import {findNode} from '@/lib/kachamak/utils';
-import {workspaceTabs,visibleTabLocation,workspaceTabNameTaken} from '@/lib/kachamak/workspace-tabs';
+import {workspaceTabs,visibleTabLocation,workspaceTabNameTaken,type WorkspaceTab} from '@/lib/kachamak/workspace-tabs';
+import {iconByName} from '@/lib/kachamak/icons';
 import {CloneWorkspaceTabDialog} from './CloneWorkspaceTabDialog';
 import {isDemoWorkspace} from '@/lib/kachamak/demo-workspace';
 
-const tabStyles = {
-  maps: { icon: MapIcon, color: "#82bba7" },
-  publish: { icon: BookOpenCheck, color: "#d6b58e" },
-  finance: { icon: Wallet, color: "#a3c69a" },
-  gallery: { icon: Images, color: '#79c6b5' },
-  binder: { icon: BookOpen, color: '#ecb66b' },
-  codex: { icon: LibraryBig, color: '#56c8b5' },
-  timeline: { icon: CalendarRange, color: '#6db8eb' },
-  family: { icon: Network, color: '#a8cd7c' },
-  planning: { icon: NotebookPen, color: '#eba67f' },
-  research: { icon: Telescope, color: '#85b7e8' },
-  templates: { icon: PanelsTopLeft, color: '#b49de9' },
-  prompts: { icon: MessageSquareQuote, color: '#df91ad' },
+type TabIconStyle = {icon: LucideIcon; dark: string; light: string};
+const tabStyles: Partial<Record<TabKey, TabIconStyle>> = {
+  binder:    {icon: BookOpen,          dark: '#efc06c', light: '#875300'},
+  codex:     {icon: LibraryBig,        dark: '#5bd2be', light: '#096b5f'},
+  planning:  {icon: NotebookPen,      dark: '#f7ab7c', light: '#a44920'},
+  research:  {icon: Telescope,        dark: '#a0aafa', light: '#4e55a1'},
+  templates: {icon: PanelsTopLeft,    dark: '#c7a6f3', light: '#783da1'},
+  prompts:   {icon: MessageSquareQuote, dark: '#f2a2c0', light: '#9e3367'},
+  timeline:  {icon: CalendarRange,    dark: '#77b8fa', light: '#1e63a2'},
+  family:    {icon: Network,          dark: '#dc9be3', light: '#893e91'},
+  maps:      {icon: MapIcon,          dark: '#83d1a0', light: '#2b7150'},
+  publish:   {icon: BookUp,           dark: '#f78a76', light: '#a63728'},
+  finance:   {icon: Wallet,           dark: '#bfd37d', light: '#536721'},
+  gallery:   {icon: Images,           dark: '#66cbdf', light: '#146b80'},
+  trash:     {icon: Trash2,           dark: '#fb8194', light: '#a42b45'},
 };
-const folderStyle = { icon: FolderOpen, color: '#dcb272' };
-function tabStyle(key: TabKey) {
-  return Object.hasOwn(tabStyles, key) ? tabStyles[key as keyof typeof tabStyles] : folderStyle;
+const folderStyle: TabIconStyle = {icon: FolderOpen, dark: '#dcb272', light: '#80551c'};
+
+export function WorkspaceTabIcon({tab, compact=false}: {
+  tab: Pick<WorkspaceTab, 'key' | 'icon' | 'color'>;
+  compact?: boolean;
+}) {
+  const {icon, dark, light} = tabStyles[tab.key] ?? folderStyle;
+  const Icon = iconByName(tab.icon) ?? icon;
+  const props = {
+    'aria-hidden': true,
+    className: `workspace-tab-icon ${compact ? 'size-3.5' : 'size-6'}`,
+    style: {
+      '--workspace-tab-dark': tab.color || dark,
+      '--workspace-tab-light': tab.color || light,
+    } as CSSProperties,
+  };
+  return createElement(Icon, props);
 }
 
 const horizontalOnly:Modifier=({transform})=>({...transform,y:0});
-function SortableWorkspaceTab({tab,active,onOpen,onHide,onDelete,onClone}:{tab:{key:TabKey;label:string;color?:string};active:boolean;onOpen:()=>void;onHide:()=>void;onDelete:()=>void;onClone?:()=>void}) {
+function SortableWorkspaceTab({tab,active,onOpen,onHide,onDelete,onClone}:{tab:WorkspaceTab;active:boolean;onOpen:()=>void;onHide:()=>void;onDelete:()=>void;onClone?:()=>void}) {
   const {attributes,listeners,setNodeRef,transform,transition,isDragging}=useSortable({id:tab.key});
-  const {icon: Icon, color} = tabStyle(tab.key);
-  const button=<button ref={setNodeRef} {...attributes} {...listeners} type="button" onClick={onOpen} aria-current={active?'page':undefined} title={tab.label} style={{transform:CSS.Transform.toString(transform),transition,position:'relative',zIndex:isDragging?10:undefined}} className={`workspace-ribbon-tile cursor-grab touch-none select-none active:cursor-grabbing ${isDragging?'bg-background shadow-lg ring-1 ring-amber-400/40':''}`}><Icon aria-hidden="true" style={{color}}/><span className="max-w-full truncate" style={{color:tab.color || undefined}}>{tab.label}</span></button>;
+  const button=<button ref={setNodeRef} {...attributes} {...listeners} type="button" onClick={onOpen} aria-current={active?'page':undefined} title={tab.label} style={{transform:CSS.Transform.toString(transform),transition,position:'relative',zIndex:isDragging?10:undefined}} className={`workspace-ribbon-tile cursor-grab touch-none select-none active:cursor-grabbing ${isDragging?'bg-background shadow-lg ring-1 ring-amber-400/40':''}`}><WorkspaceTabIcon tab={tab}/><span className="max-w-full truncate" style={{color:tab.color || undefined}}>{tab.label}</span></button>;
   const canDelete = tab.key.startsWith('note:');
   return <ContextMenu modal={false}><ContextMenuTrigger asChild>{button}</ContextMenuTrigger>
     <ContextMenuContent aria-label={`${tab.label} tab actions`} className="min-w-36 border-white/15 bg-[#1b1b1b]">
@@ -129,10 +148,8 @@ export function WorkspaceTabs({novel,openTab}:{novel:Novel;openTab:(key:TabKey)=
   const sensors=useSensors(useSensor(PointerSensor,{activationConstraint:{distance:5}}),useSensor(KeyboardSensor,{coordinateGetter:sortableKeyboardCoordinates,keyboardCodes:{start:['Space'],cancel:['Escape'],end:['Space']}}));
   return <><nav ref={ribbon} aria-label="Workspace sections" className="workspace-ribbon">
     <div className="workspace-ribbon-grid">
-    {demo ? tabs.map(tab=>{
-      const {icon:Icon,color}=tabStyle(tab.key);
-      return <button key={tab.key} type="button" className="workspace-ribbon-tile" title={tab.label} aria-current={active===tab.key?'page':undefined} onClick={()=>openTab(tab.key)}><Icon aria-hidden="true" style={{color}}/><span className="max-w-full truncate">{tab.label}</span></button>;
-    }) : <DndContext key={novel.id} sensors={sensors} collisionDetection={closestCenter} modifiers={[horizontalOnly]} onDragEnd={({active,over})=>{if(over&&active.id!==over.id)useKachamak.getState().moveWorkspaceTab(novel.id,active.id as TabKey,over.id as TabKey);}} accessibility={{screenReaderInstructions:{draggable:'Press Space to move a tab, Left or Right to choose a position, Space to drop, or Escape to cancel.'},announcements:{onDragStart:({active})=>`Moving ${tabLabel(active.id)}.`,onDragOver:({active,over})=>over?`${tabLabel(active.id)} over ${tabLabel(over.id)}.`:undefined,onDragEnd:({active,over})=>over?`Moved ${tabLabel(active.id)}.`:'Tab order unchanged.',onDragCancel:()=> 'Tab move cancelled.'}}}>
+    {demo ? tabs.map(tab=><button key={tab.key} type="button" className="workspace-ribbon-tile" title={tab.label} aria-current={active===tab.key?'page':undefined} onClick={()=>openTab(tab.key)}><WorkspaceTabIcon tab={tab}/><span className="max-w-full truncate" style={{color:tab.color || undefined}}>{tab.label}</span></button>)
+      : <DndContext key={novel.id} sensors={sensors} collisionDetection={closestCenter} modifiers={[horizontalOnly]} onDragEnd={({active,over})=>{if(over&&active.id!==over.id)useKachamak.getState().moveWorkspaceTab(novel.id,active.id as TabKey,over.id as TabKey);}} accessibility={{screenReaderInstructions:{draggable:'Press Space to move a tab, Left or Right to choose a position, Space to drop, or Escape to cancel.'},announcements:{onDragStart:({active})=>`Moving ${tabLabel(active.id)}.`,onDragOver:({active,over})=>over?`${tabLabel(active.id)} over ${tabLabel(over.id)}.`:undefined,onDragEnd:({active,over})=>over?`Moved ${tabLabel(active.id)}.`:'Tab order unchanged.',onDragCancel:()=> 'Tab move cancelled.'}}}>
       <SortableContext items={tabs.map(tab=>tab.key)} strategy={horizontalListSortingStrategy}>
         {tabs.map(tab=><SortableWorkspaceTab key={tab.key} tab={tab} active={active===tab.key} onOpen={()=>openTab(tab.key)} onHide={()=>useKachamak.getState().hideTab(novel.id,tab.key)} onDelete={()=>setPendingDelete({...tab,projectId:novel.id})} onClone={()=>setPendingClone({...tab,projectId:novel.id})}/>)}
       </SortableContext>
@@ -167,7 +184,7 @@ export function WorkspaceTabs({novel,openTab}:{novel:Novel;openTab:(key:TabKey)=
           openTab(tab.key);
           if(tab.key==='publish')useKachamak.getState().installPublishStyles(novel.id);
           setOpen(false);
-        }}><FolderOpen className="h-3.5 w-3.5 shrink-0"/>Show <span style={{color:tab.color || undefined}}>{tab.label}</span></button>)}
+        }}><WorkspaceTabIcon tab={tab} compact/>Show <span style={{color:tab.color || undefined}}>{tab.label}</span></button>)}
       </div>}
     </PopoverContent></Popover>}
   </nav>

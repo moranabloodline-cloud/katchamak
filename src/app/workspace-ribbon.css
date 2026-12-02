@@ -1,3 +1,13 @@
+[data-workspace] {
+  --workspace-tab-active-bg: #382c19;
+  --workspace-tab-active-border: #97732e;
+  --workspace-tab-active-text: #ffe3a0;
+}
+html[data-theme="light"] [data-workspace] {
+  --workspace-tab-active-bg: #fff0cf;
+  --workspace-tab-active-border: #a77928;
+  --workspace-tab-active-text: #714b12;
+}
 .workspace-ribbon {
   display: flex;
   align-items: center;
@@ -35,16 +45,16 @@
 }
 .workspace-ribbon-tile:hover, .workspace-ribbon-tile:focus-visible { background: var(--muted); }
 .workspace-ribbon-tile[aria-current="page"] {
-  border-color: #97732e;
-  background: #382c19;
-  color: #ffe3a0;
+  border-color: var(--workspace-tab-active-border);
+  background: var(--workspace-tab-active-bg);
+  color: var(--workspace-tab-active-text);
 }
-.workspace-ribbon-tile svg {
-  width: 1.5rem;
-  height: 1.5rem;
+.workspace-tab-icon {
+  flex: none;
+  color: var(--workspace-tab-dark);
   stroke-width: 1.7;
-  fill: color-mix(in srgb, currentColor 13%, transparent);
 }
+html[data-theme="light"] .workspace-tab-icon { color: var(--workspace-tab-light); }
 .workspace-actions {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 2.5rem));
@@ -65,13 +75,16 @@
   width: clamp(20px, 60%, 24px);
   height: clamp(20px, 60%, 24px);
 }
-.workspace-action svg {
+.workspace-action svg:not(.workspace-tab-icon) {
   stroke-width: 1.7;
   fill: color-mix(in srgb, currentColor 10%, transparent);
 }
 .workspace-action:not(:disabled):hover, .workspace-action:focus-visible,
 .workspace-action[data-state="open"] { background: var(--muted); }
-.workspace-action[aria-current="page"] { background: #382c19; box-shadow: inset 0 0 0 1px #97732e; }
+.workspace-action[aria-current="page"] {
+  background: var(--workspace-tab-active-bg);
+  box-shadow: inset 0 0 0 1px var(--workspace-tab-active-border);
+}
 .workspace-action:disabled { opacity: .4; }
 
 .workspace-status-bar {

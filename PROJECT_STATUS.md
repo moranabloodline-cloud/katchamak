@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-02 — Ikonice tabova.** Publish koristi ikonu zatvorene knjige sa strelicom. Svaki sistemski tab ima svoj simbol i nijanse za svetlu i tamnu temu. Tab otvoren iz beleške prikazuje njenu sačuvanu ikonu i boju.
+
 > **2026-12-02 — Canvas u Planningu.** Canvas, Mind Maps, Story Boards i Book Website dostupni su u Planning stablu. Canvas više nije zaseban tab. Bilo koji Canvas može da se izabere kao Project Home. Migracija v87 čuva postojeći Project Home, stare adrese, rasporede, podstranice i reference na priloge.
 
 > **2026-12-02 — Story Boards u Planningu.** Migracija v86 premešta postojeće Story Boards u folder sa istim nazivom u Planningu. Čuva scene, tokove radnje, veze i stare Canvas adrese. Levi panel prikazuje komande za aktivan tab i cilj desnog klika. Obične beleške i folderi mogu da promene tip uz isti sadržaj i podstavke.
@@ -976,6 +978,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-12-02 — Usklađene ikonice radnog prostora.** Uklonjena je automatska ispuna koja je na konturnim ikonama zatvarala otvorene putanje. Isti simboli i boje prikazuju se u navigaciji, meniju skrivenih tabova i demo prikazu. Obeležje aktivnog taba ima zlatnu varijantu za obe teme.
 
 - **2026-12-02 — Objedinjeni Planning.** Iz Planning stabla se otvaraju i kreiraju Canvas stranice, Mind Maps i Book Website. Svaki Canvas može da bude Project Home. Stare Canvas adrese otvaraju iste stranice u Planningu. Premeštanje koristi zajedničko stablo, a brisanje vizuelnih stavki koristi Trash. Na rezervnoj kopiji Morrigan’s Ocean provereno je svih deset prethodnih Canvasa, uključujući sedam stranica Book Website grane, sa istim sadržajem, geometrijom i vezama.
 

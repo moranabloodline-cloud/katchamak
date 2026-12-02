@@ -1,12 +1,15 @@
 import {TABS,type Novel,type TabKey,type SectionKey,type ViewMode,type WorkspaceTabKey} from './types';
 import {findNodeInNovel} from './utils';
 
+export type WorkspaceTab = {key: TabKey; label: string; color?: string; icon?: string};
+
 export function validWorkspaceTabOrder(value:unknown,allowCanvas=false):boolean {
   return value===undefined||Array.isArray(value)&&value.length<=10000&&new Set(value).size===value.length&&value.every(key=>typeof key==='string'&&(allowCanvas&&key==='canvas'||/^(binder|codex|planning|research|templates|prompts|timeline|family|finance|kanban|publish|maps|gallery)$/.test(key)||/^note:[a-zA-Z0-9_-]{1,128}$/.test(key)));
 }
-function availableTabs(novel:Novel): {key:TabKey;label:string;color?:string}[] {
+function availableTabs(novel:Novel): WorkspaceTab[] {
   return [...TABS.filter(tab=>tab.key!=='trash'&&tab.key!=='timeline'&&tab.key!=='family'),...(novel.openNoteTabs??[]).flatMap(id=>{
-    const hit=findNodeInNovel(novel,id);return hit&&!hit.node.canvasPage?[{key:`note:${id}` as TabKey,label:hit.node.title,color:hit.node.color}]:[];
+    const hit=findNodeInNovel(novel,id);return hit&&!hit.node.canvasPage?
+      [{key:`note:${id}` as TabKey,label:hit.node.title,color:hit.node.color,icon:hit.node.icon}]:[];
   }),...TABS.filter(tab=>tab.key==='timeline'||tab.key==='family'),{key:'gallery',label:'Gallery'}];
 }
 function rememberedOrder(novel:Novel,tabs=availableTabs(novel)) {
