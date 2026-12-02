@@ -975,7 +975,7 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
 
 ## 7. Dnevnik izmena (najnovije prvo)
 
-- **2026-12-02 — Planning, kontekstni meniji i konverzija.** Story Boards koriste postojeći pregled i uređivanje iz Planninga. Broj verzije šeme je 86. Stari linkovi do tabli otvaraju Planning. Red i prazna površina levog panela nude odgovarajuće komande u svakom tabu. Obična beleška i folder dele editor. Konverzija čuva ID, formatiranje, linkove, boju i podstavke, a koristi standardnu popunjenu ikonu foldera.
+- **2026-12-02 — Planning, kontekstni meniji i konverzija.** Story Boards koriste postojeći pregled i uređivanje iz Planninga. Broj verzije šeme je 86. Stari linkovi do tabli otvaraju Planning. Red i prazna površina levog panela nude odgovarajuće komande u svakom tabu. Obična beleška i folder dele editor. Konverzija čuva ID, formatiranje, linkove, boju i podstavke, a koristi standardnu popunjenu ikonu foldera. Na izdvojenom projektu potvrđeni su stari Canvas link, otvaranje Binder beleške sa scene, kreiranje table, čuvanje izmene scene i teksta u folderu posle ponovnog učitavanja. Provereni su meniji za red i praznu površinu, uključujući Gallery i Trash.
 
 ### 2026-12-02 — Kontinuitet otvorenih tabova i održavanje React koda
 
