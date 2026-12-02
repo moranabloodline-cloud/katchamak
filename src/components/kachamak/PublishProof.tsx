@@ -37,6 +37,26 @@ const contentsPageNumbers = `
         link.append(number);
       }`;
 
+// Paged.js rebuilds the table around the first continued row without its
+// header. Insert the header during layout so pagination reserves its height.
+const repeatTableHeaders = `
+        Paged.registerHandlers(class extends Paged.Handler {
+          renderNode(rendered, source) {
+            const cell = rendered.nodeType === 1 ? rendered : rendered.parentElement;
+            const table = cell?.closest('table[data-split-from]');
+            if (!table || table.tHead || !cell.closest('tbody')) return;
+            const original = source.nodeType === 1 ? source : source.parentElement;
+            const header = original?.closest('table')?.tHead;
+            if (!header) return;
+            const repeat = header.cloneNode(true);
+            for (const element of [repeat, ...repeat.querySelectorAll('*')]) {
+              element.removeAttribute('id');
+              element.removeAttribute('data-ref');
+            }
+            table.insertBefore(repeat, table.tBodies[0]);
+          }
+        });`;
+
 export function proofDocument(book: Publication, style: BookStyle, print: boolean, device: Exclude<PreviewMode, 'Print'> = 'iPad') {
   const [trimWidth, trimHeight] = trims[style.trim];
   const [readerWidth, readerHeight, readerMargin] = readerPages[device];
@@ -75,6 +95,7 @@ export function proofDocument(book: Publication, style: BookStyle, print: boolea
     window.addEventListener('load', async () => {
       try {
         await document.fonts.ready;
+        ${style.sampleGenre==='Textbook' ? repeatTableHeaders : ''}
         await new Paged.Previewer().preview();
         ${showFolios ? proofFolios : ''}
         ${numberedContents ? contentsPageNumbers : ''}

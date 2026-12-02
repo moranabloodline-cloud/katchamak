@@ -2,7 +2,7 @@ import {genreSamples} from './genre-samples';
 import {manuscriptEntries,type ManuscriptEntry} from './publish-manuscript';
 import DOMPurify from 'dompurify';
 import type {BookStyle, BlockName, SpecialPage} from './book-style';
-import {captionedArtHeight,fontStacks,glyphs,investingCaptionScale,investingTableScale,pictureBookArtHeight,trims} from './book-style';
+import {captionedArtHeight,fontStacks,glyphs,investingCaptionScale,investingTableScale,pictureBookArtHeight,textbookCaptionScale,textbookMinorHeadingScale,textbookTableScale,trims} from './book-style';
 import {portableEditorHtml,projectImageSrc} from './project-image';
 import {tableFormatting} from './editor-table-format';
 import {pastedEditorialFormat} from './paste-layout';
@@ -75,7 +75,34 @@ function markNumericCells(body:HTMLElement){
     }
   }
 }
-function cleanBody(raw:string,book:Novel,sceneBreak:string,targets:Map<string,string>,investing=false){
+function formatTextbookExhibits(body:HTMLElement){
+  const tableLabel=/^(?:table|tabela|табела)\s+\d+(?=[\s.\-–—:]|$)/iu;
+  const figureLabel=/^(?:figure|fig\.?|slika|слика)\s+\d+(?=[\s.\-–—:]|$)/iu;
+  const isLabel=(node:Element|null,label:RegExp):node is HTMLParagraphElement=>
+    !!node?.matches('p')&&!node.querySelector('img')&&label.test(node.textContent?.trim()??'');
+  for(const table of body.querySelectorAll('table')){
+    const label=table.previousElementSibling;
+    if(!table.caption&&isLabel(label,tableLabel)){
+      table.createCaption().append(...label.childNodes);
+      label.remove();
+    }
+    const first=table.rows[0];
+    if(!table.tHead&&first&&Array.from(first.cells).every(cell=>cell.tagName==='TH'&&cell.scope!=='row')){
+      table.createTHead().append(first);
+    }
+  }
+  for(const image of body.querySelectorAll('p,figure')){
+    const label=image.nextElementSibling;
+    if(!isLabel(label,figureLabel)||!image.querySelector('img')||image.querySelector('figcaption'))continue;
+    if(image.matches('p')&&(image.textContent?.trim()||image.querySelectorAll('img').length!==1||image.closest('figure')))continue;
+    const figure=image.matches('figure')?image:body.ownerDocument.createElement('figure');
+    if(figure!==image){image.before(figure);figure.append(image);}
+    const caption=body.ownerDocument.createElement('figcaption');
+    caption.append(...label.childNodes);figure.append(caption);label.remove();
+  }
+  markNumericCells(body);
+}
+function cleanBody(raw:string,book:Novel,sceneBreak:string,targets:Map<string,string>,genre?:BookStyle['sampleGenre']){
   const el=document.implementation.createHTMLDocument('').createElement('div');
   raw=portableEditorHtml(raw,book.gallery);
   if(raw.includes('src="gallery:')){
@@ -116,7 +143,8 @@ function cleanBody(raw:string,book:Novel,sceneBreak:string,targets:Map<string,st
     }
   }
   if(el.childNodes.length && !el.querySelector('p,div,section,h1,h2,h3,h4,h5,h6,ul,ol,table,blockquote,pre,figure,aside')){const p=document.createElement('p');p.append(...Array.from(el.childNodes));el.append(p);}
-  if(investing)markNumericCells(el);
+  if(genre==='Investing')markNumericCells(el);
+  if(genre==='Textbook')formatTextbookExhibits(el);
   return el.innerHTML;
 }
 function markVerseStanzas(body:HTMLElement){
@@ -192,6 +220,8 @@ function genreOpening(s:BookStyle,genre:NonNullable<BookStyle['sampleGenre']>,ar
   const passages=sample.passages.map(p=>{
     if(typeof p==='string')return paras(p);
     if('heading' in p)return '<h2>'+escapeText(p.heading)+'</h2>';
+    if('subheading' in p)return '<h3>'+escapeText(p.subheading)+'</h3>';
+    if('aside' in p)return '<aside>'+escapeText(p.aside)+'</aside>';
     if('quote' in p)return '<blockquote>'+escapeText(p.quote)+'</blockquote>';
     if('stanza' in p)return '<p class="verse">'+p.stanza.map(escapeText).join('<br/>')+'</p>';
     if('steps' in p)return '<ol>'+p.steps.map(step=>'<li>'+escapeText(step)+'</li>').join('')+'</ol>';
@@ -213,13 +243,14 @@ function genreOpening(s:BookStyle,genre:NonNullable<BookStyle['sampleGenre']>,ar
     }
     const height=s.pictureBookPages?pictureBookArtHeight(s):Math.round(availableHeight*.72);
     const caption=escapeText(p.caption).replace(/\n/g,'<br/>');
-    if(genre==='Investing'){
+    if(genre==='Investing'||genre==='Textbook'){
       return '<figure><img src="publish-samples/'+p.picture+'.webp" alt="'+escapeText(p.alt)+'"/><figcaption>'+caption+'</figcaption></figure>';
     }
     return '<figure style="margin:0;break-inside:avoid"><img src="publish-samples/'+p.picture+'.webp" alt="'+escapeText(p.alt)+'" style="display:block;width:100%;max-height:'+height+'mm;object-fit:contain"/><figcaption style="margin-top:.65em">'+caption+'</figcaption></figure>';
   }).join('');
   const body=openingBody(passages,genre==='Poetry');
   if(genre==='Investing')markNumericCells(body);
+  if(genre==='Textbook')formatTextbookExhibits(body);
   const opening=genre==='Academic'?academicFootnotes(body.innerHTML,'genre-sample').html:body.innerHTML;
   const html=chapterHead(sample.title,1,s,art)+opening;
   return {title:sample.title,lang:'en',author:'',sections:[{id:'genre-sample',kind:'chapter',title:sample.title,html}]};
@@ -317,9 +348,10 @@ export function chapterSpecimen(book:Novel,s:BookStyle,sample:ChapterSample,thum
   const bibliography=s.sampleGenre==='Academic'&&isBibliography(sample.title);
   const head=s.pictureBookPages||bibliography?'':chapterHead(sample.title,sample.number,s,projectImageSrc(book.gallery,s.chapterImage));
   let body=(thumbnail?sample.excerpt:sample.full).replaceAll('<hr>',divider(s));
-  if(s.sampleGenre==='Poetry'||s.sampleGenre==='Investing'){
+  if(s.sampleGenre==='Poetry'||s.sampleGenre==='Investing'||s.sampleGenre==='Textbook'){
     const content=document.createElement('div');content.innerHTML=body;
     if(s.sampleGenre==='Poetry')markVerseStanzas(content);
+    else if(s.sampleGenre==='Textbook')formatTextbookExhibits(content);
     else markNumericCells(content);
     body=content.innerHTML;
   }
@@ -341,7 +373,7 @@ export function publication(book:Novel,s:BookStyle,proof:Proof='Manuscript'):Pub
     const entries=manuscriptEntries(book).filter(row=>row.included);
     entries.forEach(({node},i)=>targets.set(node.id,'entry-'+i));
     for(const {node} of entries){
-      const content=cleanBody(node.content??'',book,divider(s),targets,s.sampleGenre==='Investing');
+      const content=cleanBody(node.content??'',book,divider(s),targets,s.sampleGenre);
       const part=isPart(node,content);
       const bibliography=academic&&isBibliography(node.title)&&hasPassage(content);
       const leaf:Leaf={id:targets.get(node.id)!,title:node.title,kind:bibliography?'special':part?'part':'chapter',html:''};
@@ -391,12 +423,14 @@ export function projectStyleProof(book:Novel,s:BookStyle,proof:Proof,sample:Chap
     if(!sample)return model;
     const body=document.createElement('div');body.innerHTML=sample.full;
     if(s.sampleGenre==='Investing')markNumericCells(body);
+    if(s.sampleGenre==='Textbook')formatTextbookExhibits(body);
     let html=body.innerHTML;
     if(proof==='Scene break'){
       const hr=body.querySelector('hr');
       html=hr?(hr.previousElementSibling?.outerHTML??'')+'<hr>'+(hr.nextElementSibling?.outerHTML??''):'';
     }else if(proof==='Special blocks'){
-      const selector='blockquote,h2,h3,h4,h5,h6,.letter,pre,.verse,aside,.aside,table'+(s.sampleGenre==='Investing'?',figure':'');
+      const selector='blockquote,h2,h3,h4,h5,h6,.letter,pre,.verse,aside,.aside,table'+
+        (s.sampleGenre==='Textbook'?',figure,ol':s.sampleGenre==='Investing'?',figure':'');
       html=Array.from(body.querySelectorAll(selector)).filter(n=>!n.parentElement?.closest(selector)).map(n=>n.outerHTML).join('');
     }
     if(html)model.sections.push({id:'binder-passage',kind:'special',title:sample.title,html:html.replaceAll('<hr>',divider(s))});
@@ -411,8 +445,9 @@ export function bookCss(s:BookStyle,medium:'print'|'screen'|'ebook'){
   const academic=s.sampleGenre==='Academic';
   const graphicNovels=s.sampleGenre==='Graphic Novels';
   const investing=s.sampleGenre==='Investing';
+  const textbook=s.sampleGenre==='Textbook';
   const narrativeNonfiction=s.sampleGenre==='Biography'||s.sampleGenre==='Memoir';
-  const practicalNonfiction=investing||academic||s.sampleGenre==='Self-Help'||s.sampleGenre==='Business';
+  const practicalNonfiction=investing||academic||textbook||s.sampleGenre==='Self-Help'||s.sampleGenre==='Business';
   const quietFrontMatter=narrativeNonfiction||practicalNonfiction;
   const fictionLayout=s.bodyFont==='EB Garamond'
     ? s.sampleGenre==='Literary Fiction'||s.sampleGenre==='Fantasy'||s.sampleGenre==='Science Fiction'||
@@ -471,6 +506,23 @@ caption{caption-side:top;padding-bottom:.4em;font-size:${investingCaptionScale/i
 figure{margin:1em 0;break-inside:avoid}
 figure img{display:block;margin-inline:auto;max-height:${print?captionedArtHeight(s)+'mm':'60vh'}}
 figcaption{margin-top:.4em;font-size:${investingCaptionScale}em;line-height:1.25;text-align:left}
+`:''}
+${textbook?`h2{margin:1.05em 0 .35em}
+article h3,article h4,article h5,article h6{font-size:${s.blocks.Subheading.size*textbookMinorHeadingScale}em;margin:.8em 0 .35em}
+table{font-size:${textbookTableScale}em;line-height:1.25;font-variant-numeric:lining-nums tabular-nums;margin:.9em 0}
+caption,figcaption{font-family:${fontStacks[s.headingFont]};text-align:left;line-height:1.25}
+caption{caption-side:top;font-size:${textbookCaptionScale/textbookTableScale}em;font-weight:700;padding-bottom:.4em;break-after:avoid}
+thead{display:table-header-group}thead th,thead td{font-family:${fontStacks[s.headingFont]};font-weight:700;border-bottom:1pt solid #777}
+table[data-editor-table-borderless="true"] td,table[data-editor-table-borderless="true"] th{border-color:transparent}
+td,th{text-align:left;padding:.42em .55em}tr{break-inside:avoid}.numeric-cell{text-align:right}
+figure{margin:1em 0;break-inside:avoid}
+figure img,article.chapter>p>img,article.chapter>p>a>img{display:block;margin:0 auto;max-height:${print?captionedArtHeight(s)+'mm':'60vh'}}
+figure>p{margin:0}
+figcaption{margin-top:.45em;font-size:${textbookCaptionScale}em}
+ol{margin:.45em 0 .9em;padding-inline-start:1.8em}
+ol>li{margin:.42em 0;break-inside:avoid}
+ol>li>p{margin-bottom:.25em}
+aside,.aside{margin:1em 0}
 `:''}
 ${fictionLayout||quietFrontMatter?'.scene+p{text-indent:0}':''}
 ${practicalNonfiction?`.chapter-head .number{font-family:${fontStacks[s.headingFont]};font-weight:700}

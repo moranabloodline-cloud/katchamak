@@ -70,6 +70,7 @@ export function PublishTools({novel,name,style:s,change,save,inspect,print}:{nov
       <Amount label="Divider spacing (em)" value={s.dividerGap} min={.25} max={4} step={.25} change={v=>patch('dividerGap',v)}/></Group>
     <Group title="Special blocks">
       {s.sampleGenre==='Academic'&&<p className="text-xs text-muted-foreground">Use <code>[^source]</code> where a footnote belongs and start a separate paragraph in the same Binder note with <code>[^source]:</code> followed by its text. For a bibliography, title a Binder document “Bibliography” and enter one reference per paragraph.</p>}
+      {s.sampleGenre==='Textbook'&&<p className="text-xs text-muted-foreground">In Binder, place a “Table 1.” caption in the paragraph above a table and a “Figure 1.” caption below an image on its own line. Use a subheading and a numbered list for exercises.</p>}
       <Pick viewOnly label="Block" options={blockNames} value={block} change={v=>{setBlock(v);inspect('Special blocks');}}/>
       <Amount label="Size multiplier" value={b.size} min={.7} max={2} change={size=>blockPatch({size})}/>
       <Pick label="Block alignment" options={alignments} value={b.align} change={align=>blockPatch({align})}/>

@@ -62,6 +62,9 @@ export function captionedArtHeight(s:BookStyle){
 }
 export const investingTableScale=10/11.5;
 export const investingCaptionScale=9.5/11.5;
+export const textbookTableScale=10.5/11.5;
+export const textbookCaptionScale=10/11.5;
+export const textbookMinorHeadingScale=12/14;
 export function pictureBookArtHeight(s:BookStyle){
   return Math.floor((trims[s.trim][1]-s.top-s.bottom)*.68);
 }

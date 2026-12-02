@@ -237,6 +237,7 @@ assert.equal(book().publishStyleCatalogVersion,houseStyleCatalogVersion);
 const house=()=>book().sections.publish.find(node=>node.title==='House styles');
 const presetIds=house().children.map(node=>node.id);
 const {refreshHouseStyles}=await import('../src/lib/kachamak/house-styles.ts');
+const existingPresets=project=>project.sections.publish[0].children.filter(node=>node.bookStyle?.sampleGenre!=='Textbook');
 const literary=house().children[0];
 const legacy={...baseStyle,sampleGenre:'Literary Fiction',bodyFont:'Palatino Linotype',headingFont:'Palatino Linotype',
   size:11.5,leading:1.4,headingSize:23,numbering:'Roman',sink:12,divider:'Diamonds',
@@ -299,7 +300,7 @@ const previousCatalog={...scienceBook,publishStyleCatalogVersion:6,sections:{...
   {...house(),children:[literary,stockFantasy,stockScience,customScience]},
 ]}};
 const currentCatalog=refreshHouseStyles(previousCatalog);
-assert.deepEqual(currentCatalog.sections.publish[0].children,[
+assert.deepEqual(existingPresets(currentCatalog),[
   literary,{...stockFantasy,bookStyle:fantasy.bookStyle},{...stockScience,bookStyle:science.bookStyle},customScience,
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[previousCatalog]},90).novels,[currentCatalog]);
@@ -313,7 +314,7 @@ const catalogV7={...currentCatalog,publishStyleCatalogVersion:7,sections:{...cur
   publish:[{...house(),children:[literary,fantasy,science,stockMystery,editedMystery]}]
 }};
 const mysteryUpgrade=refreshHouseStyles(catalogV7);
-assert.deepEqual(mysteryUpgrade.sections.publish[0].children,[
+assert.deepEqual(existingPresets(mysteryUpgrade),[
   literary,fantasy,science,{...stockMystery,bookStyle:mystery.bookStyle},editedMystery,
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV7]},91).novels,[mysteryUpgrade]);
@@ -334,7 +335,7 @@ const catalogV8={...mysteryUpgrade,publishStyleCatalogVersion:8,sections:{...mys
   publish:[{...house(),children:[mystery,stockThriller,customThriller]}]
 }};
 const thrillerUpgrade=refreshHouseStyles(catalogV8);
-assert.deepEqual(thrillerUpgrade.sections.publish[0].children,[
+assert.deepEqual(existingPresets(thrillerUpgrade),[
   mystery,{...stockThriller,bookStyle:thriller.bookStyle},customThriller,
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV8]},92).novels,[thrillerUpgrade]);
@@ -355,7 +356,7 @@ const catalogV9={...thrillerUpgrade,publishStyleCatalogVersion:9,sections:{...th
   publish:[{...house(),children:[thriller,stockSuspense,customSuspense]}]
 }};
 const suspenseUpgrade=refreshHouseStyles(catalogV9);
-assert.deepEqual(suspenseUpgrade.sections.publish[0].children,[
+assert.deepEqual(existingPresets(suspenseUpgrade),[
   thriller,{...stockSuspense,bookStyle:suspense.bookStyle},customSuspense,
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV9]},93).novels,[suspenseUpgrade]);
@@ -379,7 +380,7 @@ const catalogV10={...suspenseUpgrade,publishStyleCatalogVersion:10,sections:{...
   publish:[{...house(),children:[suspense,stockHorror,customHorror]}]
 }};
 const horrorUpgrade=refreshHouseStyles(catalogV10);
-assert.deepEqual(horrorUpgrade.sections.publish[0].children,[
+assert.deepEqual(existingPresets(horrorUpgrade),[
   suspense,{...stockHorror,bookStyle:horror.bookStyle},customHorror,
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV10]},94).novels,[horrorUpgrade]);
@@ -400,7 +401,7 @@ const catalogV11={...horrorUpgrade,publishStyleCatalogVersion:11,sections:{...ho
   publish:[{...house(),children:[horror,stockRomance,customRomance]}]
 }};
 const romanceUpgrade=refreshHouseStyles(catalogV11);
-assert.deepEqual(romanceUpgrade.sections.publish[0].children,[
+assert.deepEqual(existingPresets(romanceUpgrade),[
   horror,{...stockRomance,bookStyle:romance.bookStyle},customRomance,
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV11]},95).novels,[romanceUpgrade]);
@@ -423,7 +424,7 @@ const catalogV12={...romanceUpgrade,publishStyleCatalogVersion:12,sections:{...r
   publish:[{...house(),children:[romance,stockAdventure,customAdventure]}]
 }};
 const adventureUpgrade=refreshHouseStyles(catalogV12);
-assert.deepEqual(adventureUpgrade.sections.publish[0].children,[
+assert.deepEqual(existingPresets(adventureUpgrade),[
   romance,{...stockAdventure,bookStyle:adventure.bookStyle},customAdventure,
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV12]},96).novels,[adventureUpgrade]);
@@ -446,7 +447,7 @@ const catalogV13={...adventureUpgrade,publishStyleCatalogVersion:13,sections:{..
   publish:[{...house(),children:[adventure,stockHistorical,customHistorical]}]
 }};
 const historicalUpgrade=refreshHouseStyles(catalogV13);
-assert.deepEqual(historicalUpgrade.sections.publish[0].children,[
+assert.deepEqual(existingPresets(historicalUpgrade),[
   adventure,{...stockHistorical,bookStyle:historical.bookStyle},customHistorical,
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV13]},97).novels,[historicalUpgrade]);
@@ -469,7 +470,7 @@ const catalogV14={...historicalUpgrade,publishStyleCatalogVersion:14,sections:{.
   publish:[{...house(),children:[historical,stockShortStories,customShortStories]}]
 }};
 const shortStoriesUpgrade=refreshHouseStyles(catalogV14);
-assert.deepEqual(shortStoriesUpgrade.sections.publish[0].children,[
+assert.deepEqual(existingPresets(shortStoriesUpgrade),[
   historical,{...stockShortStories,bookStyle:shortStories.bookStyle},customShortStories,
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV14]},98).novels,[shortStoriesUpgrade]);
@@ -500,7 +501,7 @@ const catalogV15={...shortStoriesUpgrade,publishStyleCatalogVersion:15,sections:
   publish:[{...house(),children:[shortStories,stockPoetry,customPoetry]}]
 }};
 const poetryUpgrade=refreshHouseStyles(catalogV15);
-assert.deepEqual(poetryUpgrade.sections.publish[0].children,[
+assert.deepEqual(existingPresets(poetryUpgrade),[
   shortStories,{...stockPoetry,bookStyle:poetryNode.bookStyle},customPoetry,
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV15]},99).novels,[poetryUpgrade]);
@@ -547,7 +548,7 @@ const catalogV16={...poetryUpgrade,publishStyleCatalogVersion:16,sections:{...po
   publish:[{...house(),children:[poetryNode,stockComics,customComics]}]
 }};
 const comicsUpgrade=refreshHouseStyles(catalogV16);
-assert.deepEqual(comicsUpgrade.sections.publish[0].children,[
+assert.deepEqual(existingPresets(comicsUpgrade),[
   poetryNode,{...stockComics,bookStyle:comicsNode.bookStyle},customComics,
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV16]},100).novels,[comicsUpgrade]);
@@ -594,7 +595,7 @@ const catalogV17={...comicsUpgrade,publishStyleCatalogVersion:17,sections:{...co
   publish:[{...house(),children:[comicsNode,stockGraphicNovels,customGraphicNovels]}],
 }};
 const graphicNovelsUpgrade=refreshHouseStyles(catalogV17);
-assert.deepEqual(graphicNovelsUpgrade.sections.publish[0].children,[
+assert.deepEqual(existingPresets(graphicNovelsUpgrade),[
   comicsNode,{...stockGraphicNovels,bookStyle:graphicNovelsStyle},customGraphicNovels,
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV17]},101).novels,[graphicNovelsUpgrade]);
@@ -635,7 +636,7 @@ const catalogV18={...graphicNovelsUpgrade,publishStyleCatalogVersion:18,sections
   publish:[{...house(),children:[graphicNovelsNode,stockChildrens,customChildrens]}],
 }};
 const childrensUpgrade=refreshHouseStyles(catalogV18);
-assert.deepEqual(childrensUpgrade.sections.publish[0].children,[
+assert.deepEqual(existingPresets(childrensUpgrade),[
   graphicNovelsNode,{...stockChildrens,bookStyle:childStyle},customChildrens,
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV18]},102).novels,[childrensUpgrade]);
@@ -685,7 +686,7 @@ const catalogV19={...childrensUpgrade,publishStyleCatalogVersion:19,sections:{..
   publish:[{...house(),children:[childrensNode,stockYoungAdult,customYoungAdult]}],
 }};
 const youngAdultUpgrade=refreshHouseStyles(catalogV19);
-assert.deepEqual(youngAdultUpgrade.sections.publish[0].children,[
+assert.deepEqual(existingPresets(youngAdultUpgrade),[
   childrensNode,{...stockYoungAdult,bookStyle:youngAdultStyle},customYoungAdult,
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV19]},103).novels,[youngAdultUpgrade]);
@@ -727,7 +728,7 @@ const catalogV20={...youngAdultUpgrade,publishStyleCatalogVersion:20,sections:{.
   publish:[{...house(),children:[youngAdultNode,stockBiography,customBiography]}],
 }};
 const biographyUpgrade=refreshHouseStyles(catalogV20);
-assert.deepEqual(biographyUpgrade.sections.publish[0].children,[
+assert.deepEqual(existingPresets(biographyUpgrade),[
   youngAdultNode,{...stockBiography,bookStyle:biographyStyle},customBiography,
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV20]},104).novels,[biographyUpgrade]);
@@ -774,7 +775,7 @@ const catalogV21={...biographyUpgrade,publishStyleCatalogVersion:21,sections:{..
   publish:[{...house(),children:[biographyNode,stockMemoir,customMemoir]}],
 }};
 const memoirUpgrade=refreshHouseStyles(catalogV21);
-assert.deepEqual(memoirUpgrade.sections.publish[0].children,[
+assert.deepEqual(existingPresets(memoirUpgrade),[
   biographyNode,{...stockMemoir,bookStyle:memoirStyle},customMemoir,
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV21]},105).novels,[memoirUpgrade]);
@@ -813,7 +814,7 @@ const catalogV22={...memoirUpgrade,publishStyleCatalogVersion:22,sections:{...me
   publish:[{...house(),children:[memoirNode,stockSelfHelp,customSelfHelp]}],
 }};
 const selfHelpUpgrade=refreshHouseStyles(catalogV22);
-assert.deepEqual(selfHelpUpgrade.sections.publish[0].children,[
+assert.deepEqual(existingPresets(selfHelpUpgrade),[
   memoirNode,{...stockSelfHelp,bookStyle:selfHelpStyle},customSelfHelp,
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV22]},106).novels,[selfHelpUpgrade]);
@@ -857,7 +858,7 @@ const catalogV23={...selfHelpUpgrade,publishStyleCatalogVersion:23,sections:{...
   publish:[{...house(),children:[selfHelpNode,stockBusiness,customBusiness]}],
 }};
 const businessUpgrade=refreshHouseStyles(catalogV23);
-assert.deepEqual(businessUpgrade.sections.publish[0].children,[
+assert.deepEqual(existingPresets(businessUpgrade),[
   selfHelpNode,{...stockBusiness,bookStyle:businessStyle},customBusiness,
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV23]},107).novels,[businessUpgrade]);
@@ -900,7 +901,7 @@ const catalogV24={...businessUpgrade,publishStyleCatalogVersion:24,sections:{...
   publish:[{...house(),children:[businessNode,stockInvesting,customInvesting]}],
 }};
 const investingUpgrade=refreshHouseStyles(catalogV24);
-assert.deepEqual(investingUpgrade.sections.publish[0].children,[
+assert.deepEqual(existingPresets(investingUpgrade),[
   businessNode,{...stockInvesting,bookStyle:investingStyle},customInvesting,
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV24]},108).novels,[investingUpgrade]);
@@ -955,7 +956,7 @@ const catalogV25={...investingUpgrade,publishStyleCatalogVersion:25,sections:{..
   publish:[{...house(),children:[investingNode,stockAcademic,customAcademic]}],
 }};
 const academicUpgrade=refreshHouseStyles(catalogV25);
-assert.deepEqual(academicUpgrade.sections.publish[0].children,[
+assert.deepEqual(existingPresets(academicUpgrade),[
   investingNode,{...stockAcademic,bookStyle:academic},customAcademic,
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV25]},109).novels,[academicUpgrade]);
@@ -1005,6 +1006,70 @@ const quotation=academicParagraphs.find(p=>p.textContent==='Count one observatio
 assert.equal(bibliographyEntry.getElementsByTagName('w:ind')[0].getAttribute('w:hanging'),'340');
 assert.equal(quotation.getElementsByTagName('w:sz')[0].getAttribute('w:val'),'20');
 const staticFaces=['roman','italic','bold','bold-italic'];
+const textbookNode=house().children[22],textbook=textbookNode.bookStyle;
+const catalogV26={...academicUpgrade,publishStyleCatalogVersion:26,sections:{...academicUpgrade.sections,
+  publish:[{...house(),children:[investingNode,academicNode]}],
+}};
+const textbookUpgrade=refreshHouseStyles(catalogV26);
+const textbookAdded=textbookUpgrade.sections.publish[0].children.at(-1);
+assert.deepEqual(textbookUpgrade.sections.publish[0].children,[investingNode,academicNode,textbookAdded]);
+assert.deepEqual(textbookAdded.bookStyle,textbook);
+assert.equal(textbookUpgrade.publishStyleCatalogVersion,27);
+assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV26]},110).novels,[textbookUpgrade]);
+assert.equal(refreshHouseStyles(textbookUpgrade),textbookUpgrade);
+const savedTextbook={...textbookAdded,title:'Classroom edition',bookStyle:{...textbook,size:13}};
+const movedTextbook={...catalogV26,sections:{...catalogV26.sections,publish:[
+  catalogV26.sections.publish[0],{...house(),id:'my-publish-folder',title:'Custom',children:[savedTextbook]},
+]}};
+assert.equal(refreshHouseStyles(movedTextbook).sections.publish,movedTextbook.sections.publish);
+assert.deepEqual([textbook.trim,textbook.bodyFont,textbook.headingFont,textbook.size,textbook.leading,textbook.headingSize],
+  ['7 × 10 in','Tinos','Source Sans 3',11.5,1.3,28]);
+const diagram=readFileSync('public/publish-samples/textbook-distance-time.webp');
+const textbookContent='<p>The distance travelled increases as time elapses.</p><h2>1.1 Measurements</h2>'+
+  '<p><strong>Tabela 1.1.</strong> Observations.</p><table><tr><th>Time (s)</th><th>Distance (m)</th></tr>'+
+  '<tr><td>1</td><td style="text-align:center">0.4</td></tr><tr><td>2</td><td>0.8</td></tr></table>'+
+  '<p><img alt="Straight line rising over time" src="data:image/webp;base64,'+diagram.toString('base64')+'"></p>'+
+  '<p>Слика 1.1. Equal intervals.</p><h3>Worked example</h3><aside>Divide the distance by the time.</aside>'+
+  '<h2>1.2 Practice exercises</h2><ol start="4"><li>Find the speed.</li><li value="7">Estimate the next position.</li></ol>';
+const textbookBook={...businessBook,sections:{...businessBook.sections,binder:[
+  {...businessBook.sections.binder[0],content:textbookContent}
+]}};
+const textbookSnapshot=JSON.stringify(textbookBook);
+const textbookEdition=publication(textbookBook,textbook),textbookChapter=textbookEdition.sections[3];
+const textbookDom=new JSDOM(textbookChapter.html).window.document;
+assert.equal(textbookDom.querySelector('table caption strong').textContent,'Tabela 1.1.');
+assert.equal(textbookDom.querySelectorAll('table thead tr').length,1);
+assert.equal(textbookDom.querySelectorAll('table tbody tr').length,2);
+assert.equal(textbookDom.querySelector('td[style]').style.textAlign,'center');
+assert.equal(textbookDom.querySelector('figure figcaption').textContent,'Слика 1.1. Equal intervals.');
+assert.equal(textbookDom.querySelector('figure img').alt,'Straight line rising over time');
+assert.equal(textbookDom.querySelector('ol').start,4);
+assert.equal(textbookDom.querySelector('li[value]').value,7);
+const textbookProofSample=prepareChapterSample(textbookBook,binderChapterChoices(textbookBook)[0]);
+assert.match(chapterSpecimen(textbookBook,textbook,textbookProofSample,false).sections[0].html,/<figcaption>Слика 1.1./);
+assert.match(projectStyleProof(textbookBook,textbook,'Special blocks',textbookProofSample).sections[0].html,/<caption>[^]*<figcaption>[^]*<ol start="4">/);
+assert.equal(JSON.stringify(textbookBook),textbookSnapshot);
+const textbookHtml=htmlEdition(textbookEdition,textbook);
+assert.match(textbookHtml,/size:177\.8mm 254mm;margin:20mm 18mm 22mm 24mm/);
+assert.match(textbookHtml,/thead\{display:table-header-group\}/);
+const textbookEpub=unzipSync(new Uint8Array(await epubEdition(textbookEdition,textbook).arrayBuffer()));
+assert.deepEqual(Buffer.from(textbookEpub['Book/image-1.webp']),diagram);
+assert.match(strFromU8(textbookEpub['Book/section-4.xhtml']),/<caption>[^]*<figcaption>[^]*<ol start="4">/);
+const wordTextbook={...textbookEdition,sections:textbookEdition.sections.map(section=>
+  section===textbookChapter?{...section,html:section.html.replace(/<img[^>]*>/,'')}:section)};
+const textbookWord=unzipSync(new Uint8Array(await (await wordEdition(wordTextbook,textbook)).arrayBuffer()));
+const textbookXml=xml(strFromU8(textbookWord['word/document.xml']));
+const textbookParagraphs=[...textbookXml.getElementsByTagName('w:p')];
+const textbookParagraph=text=>textbookParagraphs.find(p=>p.textContent===text);
+assert.equal(textbookParagraph('Tabela 1.1. Observations.').getElementsByTagName('w:sz')[0].getAttribute('w:val'),'20');
+assert.equal(textbookParagraph('Worked example').getElementsByTagName('w:sz')[0].getAttribute('w:val'),'24');
+assert.equal(textbookParagraph('1.1 Measurements').getElementsByTagName('w:sz')[0].getAttribute('w:val'),'28');
+assert.equal(textbookParagraph('0.8').getElementsByTagName('w:sz')[0].getAttribute('w:val'),'21');
+assert.equal(textbookParagraph('0.4').getElementsByTagName('w:jc')[0].getAttribute('w:val'),'center');
+assert.ok(textbookParagraph('Find the speed.').getElementsByTagName('w:numPr').length);
+assert.equal(textbookXml.getElementsByTagName('w:cantSplit').length,3);
+assert.deepEqual([...textbookXml.getElementsByTagName('w:tblHeader')].map(tag=>tag.getAttribute('w:val')),[null,'off','off']);
+
 const fontVariants={forum:['roman'],oswald:['roman'],tinos:staticFaces,'ibm-plex-mono':staticFaces,'balsamiq-sans':staticFaces};
 for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif-4','cormorant-garamond']],
   [science,['eb-garamond','source-sans-3']],[mystery,['source-serif-4']],[thriller,['tinos','source-sans-3']],
@@ -1013,7 +1078,7 @@ for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif
   [poetryNode,['eb-garamond']],[comicsNode,['balsamiq-sans','oswald']],[graphicNovelsNode,['balsamiq-sans','source-sans-3']],
   [childrensNode,['nunito','balsamiq-sans']],[youngAdultNode,['eb-garamond','montserrat']],
   [biographyNode,['eb-garamond']],[memoirNode,['source-serif-4','eb-garamond']],[selfHelpNode,['eb-garamond','source-sans-3']],
-  [businessNode,['source-serif-4','montserrat']],[investingNode,['tinos','oswald']],[academicNode,['eb-garamond']]]){
+  [businessNode,['source-serif-4','montserrat']],[investingNode,['tinos','oswald']],[academicNode,['eb-garamond']],[textbookNode,['tinos','source-sans-3']]]){
   const s=node.bookStyle,assets=bookFontAssets(s);
   assert.deepEqual(assets.licenses,expected.map(prefix=>prefix+'-LICENSE.txt'));
   assert.deepEqual(assets.faces.map(({file})=>file),expected.flatMap(prefix=>
@@ -1032,9 +1097,9 @@ for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif
   assert.ok(bookFontCss(s).includes('font-family:"'+s.headingFont+'"'));
 }
 assert.match(bookFontCss(thrillerStyle),/font-family:"Tinos";font-style:italic;font-weight:700;[^}]+tinos-book-bold-italic.ttf/);
-const names=['Literary Fiction','Fantasy','Science Fiction','Mystery','Thriller','Suspense','Horror','Romance','Adventure','Historical Fiction','Short Stories','Poetry','Comics','Graphic Novels',"Children's Books",'Young Adult','Biography','Memoir','Self-Help','Business','Investing','Academic'];
+const names=['Literary Fiction','Fantasy','Science Fiction','Mystery','Thriller','Suspense','Horror','Romance','Adventure','Historical Fiction','Short Stories','Poetry','Comics','Graphic Novels',"Children's Books",'Young Adult','Biography','Memoir','Self-Help','Business','Investing','Academic','Textbook'];
 assert.deepEqual(house().children.map(n=>n.title),names);
-assert.equal(new Set(houseStyles.map(p=>JSON.stringify(p.style))).size,22);
+assert.equal(new Set(houseStyles.map(p=>JSON.stringify(p.style))).size,names.length);
 for(const node of house().children){
   const s=node.bookStyle, [width,height]=trims[s.trim];
   const sample=publication(book(),s,'Chapter opening');
@@ -1051,7 +1116,7 @@ for(const node of house().children){
     assert.equal(sampleDOM.querySelectorAll('figure.comic-specimen .comic-balloon').length,node.title==='Comics'?2:1);
     assert.ok(sampleDOM.querySelector('figure.comic-specimen .comic-narration').textContent.trim());
   }
-  if(['Comics','Graphic Novels',"Children's Books",'Investing'].includes(node.title)){
+  if(['Comics','Graphic Novels',"Children's Books",'Investing','Textbook'].includes(node.title)){
     assert(sampleDOM.querySelector('figure img').getAttribute('src').endsWith('.webp'));
     assert(sampleDOM.querySelector('figcaption').textContent.trim());
   }
@@ -1071,7 +1136,7 @@ assert.deepEqual(house().children.map(node=>node.id),presetIds);
 state().updateNode('publish',presetIds[0],{bookStyle:{...house().children[0].bookStyle,size:18}});
 state().deleteNode('publish',presetIds[1]);
 install();
-assert.equal(house().children.length,21);
+assert.equal(house().children.length,names.length-1);
 assert.equal(house().children[0].bookStyle.size,18);
 assert(book().sections.publish.some(node=>node.id===id));
 
@@ -1137,13 +1202,14 @@ const v2Notes=v2.sections.publish[0].children;
 for(const n of v2Notes)delete n.bookStyle.sampleGenre;
 const movedPoetry=v2Notes.find(n=>n.title==='Poetry');movedPoetry.title='My verse';
 const editedComic=v2Notes.find(n=>n.title==='Comics');editedComic.bookStyle.size=15;
-v2Notes.pop();
+v2Notes.pop(); // Textbook had not been added to this catalog.
+v2Notes.pop(); // Simulate a removed Academic style.
 v2.sections.publish[0].children=v2Notes.reverse();
 const v2Ids=v2Notes.map(n=>n.id);
 useKachamak.setState({novels:state().novels.map(n=>n.id===freshBookId?v2:n)});
 state().installPublishStyles(freshBookId);
 const migrated=state().novels.find(n=>n.id===freshBookId).sections.publish[0].children;
-assert.deepEqual(migrated.map(n=>n.id),v2Ids);
+assert.deepEqual(migrated.filter(n=>n.title!=='Textbook').map(n=>n.id),v2Ids);
 assert.equal(migrated.find(n=>n.id===movedPoetry.id).bookStyle.sampleGenre,'Poetry');
 assert.equal(migrated.find(n=>n.id===editedComic.id).bookStyle.size,15);
 state().updateNode('publish',editedComic.id,{title:'Panel study'});

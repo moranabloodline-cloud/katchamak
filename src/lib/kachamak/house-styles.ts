@@ -1,8 +1,8 @@
 import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
-import type {NoteNode, Novel} from './types';
+import {DEFAULT_NOTE_ICON, type NoteNode, type Novel} from './types';
 
-export const houseStyleCatalogVersion = 26;
+export const houseStyleCatalogVersion = 27;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -373,6 +373,21 @@ const academic = preset('Academic', paperbackFiction, {
   pages:['Title page','Copyright','Contents'],
 });
 
+// The Cambridge mechanics and OpenStax sociology interiors pair serif text
+// with a sans-serif hierarchy. The wider trim leaves room for lesson exhibits.
+const textbook = preset('Textbook', nonfiction, {
+  trim:'7 × 10 in', bodyFont:'Tinos', headingFont:'Source Sans 3', size:11.5, leading:1.3,
+  headingSize:28, chapterWeight:'Bold', paragraphGap:.48, sink:2, chapterGap:1.5,
+  top:20, bottom:22, inner:24, outer:18, running:true,
+  ink:'#1b1b1b', heading:'#202020', accent:'#444444',
+  blocks:{
+    ...nonfiction.blocks,
+    Quote:{italic:false,size:10.5/11.5,align:'left',rule:false},
+    Subheading:{italic:false,size:14/11.5,align:'left',rule:false},
+    Aside:{italic:false,size:1,align:'left',rule:true},
+  },
+});
+
 export const houseStyles = [
   literaryFiction,
   fantasy,
@@ -397,6 +412,7 @@ export const houseStyles = [
   business,
   investing,
   academic,
+  textbook,
 ];
 
 function settingsKey(style:BookStyle){
@@ -436,6 +452,11 @@ const revisions = [
 const originalGenres=new Map([...houseStyles.map(p=>[settingsKey(p.style),p.name] as const),
   ...revisions.map(p=>[p.originalKey,p.name] as const)]);
 
+function hasTextbookStyle(nodes:NoteNode[],id:string):boolean{
+  return nodes.some(node=>node.id===id||(node.bookStyle&&(node.title===textbook.name||
+    node.bookStyle.sampleGenre===textbook.name))||hasTextbookStyle(node.children,id));
+}
+
 export function refreshHouseStyles(book:Novel): Novel {
   const version=book.publishStyleCatalogVersion??0;
   if(version<2 || version>=houseStyleCatalogVersion)return book;
@@ -453,12 +474,22 @@ export function refreshHouseStyles(book:Novel): Novel {
       if(matches.length===1)replacements.set(matches[0],revision.style);
     }
   }
-  const publish=replacements.size?nodes.map(node=>node===library?{
-    ...node,children:node.children.map(child=>{
+  let publish=nodes;
+  if(library){
+    let children=library.children;
+    if(replacements.size)children=children.map(child=>{
       const style=replacements.get(child);
       return style?{...child,bookStyle:structuredClone(style)}:child;
-    })
-  }:node):nodes;
+    });
+    // A stable ID makes the same catalog upgrade converge across devices.
+    const id=library.id+'-house-textbook';
+    if(!hasTextbookStyle(nodes,id)&&!hasTextbookStyle(book.trash.filter(item=>item.section==='publish').map(item=>item.node),id)){
+      const now=library.createdAt;
+      children=[...children,{id,title:textbook.name,kind:'doc',icon:DEFAULT_NOTE_ICON,createdAt:now,updatedAt:now,
+        synopsis:'',notes:'',content:'',status:'',label:'',children:[],bookStyle:structuredClone(textbook.style)}];
+    }
+    if(children!==library.children)publish=nodes.map(node=>node===library?{...node,children}:node);
+  }
   const trash=version===2?book.trash.map(item=>item.section==='publish'?{...item,node:attachGenreSamples([item.node])[0]}:item):book.trash;
   return {...book,sections:{...book.sections,publish},trash,publishStyleCatalogVersion:houseStyleCatalogVersion};
 }

@@ -3,6 +3,8 @@ import type {HouseGenre} from './house-genres';
 type Passage =
   | string
   | {heading:string}
+  | {subheading:string}
+  | {aside:string}
   | {quote:string}
   | {stanza:string[]}
   | {steps:string[]}
@@ -195,5 +197,22 @@ export const genreSamples:Record<HouseGenre,GenreSample> = {
       '[^threshold]: The two-second threshold is a convention for this example.',
       {references:['Sacks, Harvey, Emanuel A. Schegloff, and Gail Jefferson. “A Simplest Systematics for the Organization of Turn-Taking for Conversation.” Language 50, no. 4 (1974): 696–735. https://doi.org/10.2307/412243.']},
     ]
-  }
+  },
+  Textbook: {
+    title:'Reading a Motion Graph',
+    passages:[
+      {heading:'1.1 From measurements to a graph'},
+      'A cart rolls along a straight track. A stopwatch records the elapsed time, and a ruler measures the distance from the start. Plot time on the horizontal axis and distance on the vertical axis.',
+      {table:{caption:'Table 1.1. Distance recorded at one-second intervals.',columns:['Time (s)','Distance (m)'],rows:[['0','0.0'],['1','0.4'],['2','0.8'],['3','1.2']]}},
+      {picture:'textbook-distance-time',alt:'The plotted points at 0, 1, 2 and 3 seconds lie on a rising straight line. The distances are 0, 0.4, 0.8 and 1.2 metres.',
+        caption:'Figure 1.1. The cart travels the same distance in each one-second interval.'},
+      {subheading:'Worked example'},
+      {aside:'From 1 to 3 s, the distance increases from 0.4 to 1.2 m. Divide the change in distance (0.8 m) by the change in time (2 s). The speed is 0.4 m/s.'},
+      {heading:'1.2 Practice exercises'},
+      {steps:[
+        'Calculate the speed from 0 to 2 s. Compare it with the answer in the worked example.',
+        'If the cart keeps moving at the same speed, predict its distance at 5 s. Show how you obtained your answer.',
+      ]},
+    ],
+  },
 };
