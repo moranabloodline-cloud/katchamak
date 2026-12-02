@@ -63,7 +63,7 @@ export {applyLibraryNotePatch, validLibraryNotePatch} from "./src/lib/kachamak/c
     stdin: {
       contents: `export {draftopusAuthConfig, openDraftopusAuth, handleDraftopusAuth} from "./scripts/draftopus-auth-session.mjs";
 export {sendDraftopusAuthEmail} from "./scripts/draftopus-auth-email.mjs";
-export {draftopusAccountPage, draftopusPublicHome, draftopusSupport} from "./scripts/draftopus-auth-ui.mjs";
+export {draftopusAccountPage, draftopusAuthPage, draftopusPublicHome, draftopusSupport} from "./scripts/draftopus-auth-ui.mjs";
 export {legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccount} from "./scripts/draftopus-identities.mjs";
 export {paddleCommerceWebhook, commerceAvailable, commerceBilling, commerceReadiness, readAccountCloudEntitlement, readCommerceLifetime} from "./scripts/paddle-commerce.mjs";
 export {projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell} from "./scripts/project-cloud-runtime.mjs";
@@ -77,7 +77,7 @@ export {getAdminMember, importSitesInvitations, memberKey, normalizeMemberEmail,
     },
     bundle: true, write: false, format: "iife", globalName: "draftopusAccounts", platform: "browser", target: "es2022", loader:{".sql":"text"},
   });
-  const independentAccounts = accountsBundle.outputFiles[0].text + "\nconst {draftopusAuthConfig, openDraftopusAuth, handleDraftopusAuth, sendDraftopusAuthEmail, draftopusAccountPage, draftopusPublicHome, draftopusSupport, legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccount, demoWorkspaceData, readOnlyDemo, paddleCommerceWebhook, commerceAvailable, commerceBilling, commerceReadiness, readAccountCloudEntitlement, readCommerceLifetime, projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell, manageProjectApiKeys, readProjectWithApiKey, acknowledgeRecovery, cloudNoticeState, maintainCloudRecoveryNotices, notifyCloudCapacity, authorizeCloudMaintenance, accountDeletionApi, accountDeletionEnabled, maintainAccountDeletions, adminDeleteAccount, getAdminMember, importSitesInvitations, memberKey, normalizeMemberEmail, protectedMember, readAdminActivity, readAdminMember, readAdminMembers, readAdminOverview, validMemberEmail} = draftopusAccounts;\n";
+  const independentAccounts = accountsBundle.outputFiles[0].text + "\nconst {draftopusAuthConfig, openDraftopusAuth, handleDraftopusAuth, sendDraftopusAuthEmail, draftopusAccountPage, draftopusAuthPage, draftopusPublicHome, draftopusSupport, legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccount, demoWorkspaceData, readOnlyDemo, paddleCommerceWebhook, commerceAvailable, commerceBilling, commerceReadiness, readAccountCloudEntitlement, readCommerceLifetime, projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell, manageProjectApiKeys, readProjectWithApiKey, acknowledgeRecovery, cloudNoticeState, maintainCloudRecoveryNotices, notifyCloudCapacity, authorizeCloudMaintenance, accountDeletionApi, accountDeletionEnabled, maintainAccountDeletions, adminDeleteAccount, getAdminMember, importSitesInvitations, memberKey, normalizeMemberEmail, protectedMember, readAdminActivity, readAdminMember, readAdminMembers, readAdminOverview, validMemberEmail} = draftopusAccounts;\n";
   const oidc = await readFile("scripts/github-oidc.mjs", "utf8");
   const store = await readFile("scripts/release-store.mjs", "utf8");
   const automation = JSON.parse(await readFile(".openai/automation.json", "utf8"));

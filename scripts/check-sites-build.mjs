@@ -72,4 +72,68 @@ try {
   globalThis.fetch=fetchProvider;
 }
 
+// Exercise the sign-in form through the packaged Worker with a verified session
+// whose subject has no mapping to the original Draftopus account.
+const checkoutOrigin = "https://app.draftopus.com";
+const checkoutIssuer = "https://release-fixture.supabase.co";
+const legacyAccount = { id: "legacy-account", email: "legacy@example.test" };
+const unmappedSubject = "00000000-0000-4000-8000-000000000001";
+const mappedSubject = "00000000-0000-4000-8000-000000000002";
+const checkoutEnv = {
+  DRAFTOPUS_AUTH_ENABLED: "1",
+  DRAFTOPUS_LEGACY_EMAILS: JSON.stringify([legacyAccount.email]),
+  SUPABASE_URL: checkoutIssuer,
+  SUPABASE_PUBLISHABLE_KEY: "sb_publishable_fixture",
+  DB: {
+    prepare(sql) {
+      assert.match(sql, /FROM draftopus_identity_accounts i/);
+      return { bind(issuer, subject) {
+        assert.equal(issuer, checkoutIssuer);
+        assert.ok([unmappedSubject, mappedSubject].includes(subject));
+        return { async first() { return subject === mappedSubject ? legacyAccount : null; } };
+      } };
+    },
+  },
+};
+const checkoutRequest = (path, subject, selection) => {
+  const session = Buffer.from(JSON.stringify({
+    access_token: subject,
+    refresh_token: "fixture-refresh",
+    expires_at: Math.floor(Date.now() / 1000) + 3600,
+  })).toString("base64url");
+  const cookie = "__Host-draftopus-auth-release-fixture=base64-" + session;
+  return new Request(checkoutOrigin + path, { headers: { Cookie: selection ? cookie + "; " + selection : cookie } });
+};
+try {
+  globalThis.fetch = async (url, init) => {
+    assert.equal(String(url), checkoutIssuer + "/auth/v1/user");
+    const subject = new Headers(init.headers).get("Authorization")?.slice("Bearer ".length);
+    assert.ok([unmappedSubject, mappedSubject].includes(subject));
+    return Response.json({ id: subject, email: legacyAccount.email, email_confirmed_at: new Date().toISOString() });
+  };
+  const transaction = "txn_" + "t".repeat(26);
+  const continuePath = "/auth/continue?next=membership";
+  for (const [offer, reference] of [["lifetime", ""], ["cloud", transaction]]) {
+    const checkoutPath = "/checkout?offer=" + offer + (reference ? "&_ptxn=" + reference : "");
+    const initial = await app.fetch(checkoutRequest(checkoutPath, unmappedSubject), checkoutEnv);
+    assert.equal(initial.status, 200);
+    assert.match(await initial.text(), /<form[^>]*method="post" action="\/auth\/sign-in\?next=membership"/);
+    const selection = "__Host-draftopus-checkout=" + offer + (reference ? "." + reference : "");
+    assert.match(initial.headers.get("Set-Cookie"), /; Path=\/; Secure; HttpOnly; SameSite=Lax$/);
+    assert.equal(initial.headers.get("Set-Cookie").split(";")[0], selection);
+
+    const unresolved = await app.fetch(checkoutRequest(continuePath, unmappedSubject, selection), checkoutEnv);
+    assert.equal(unresolved.status, 200);
+    assert.match(await unresolved.text(), /action="\/auth\/sign-in\?next=membership"/);
+    assert.equal(unresolved.headers.get("Set-Cookie"), null);
+
+    const resumed = await app.fetch(checkoutRequest(continuePath, mappedSubject, selection), checkoutEnv);
+    assert.equal(resumed.status, 303);
+    assert.equal(resumed.headers.get("Location"), checkoutPath);
+    assert.match(resumed.headers.get("Set-Cookie"), /^__Host-draftopus-checkout=; Max-Age=0;/);
+  }
+} finally {
+  globalThis.fetch = fetchProvider;
+}
+
 console.log(JSON.stringify({ status: "verified", ...expected, buildId: version.buildId }));

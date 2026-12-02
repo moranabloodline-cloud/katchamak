@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-02 — Ispravka Sites paketa za checkout.** Sites Worker sada izlaže obrazac za prijavu koji checkout koristi kad trenutna prijava nije povezana sa postojećim nalogom. Provera paketa pokriva ovaj tok i nastavak izabrane ponude.
+
 > **2026-12-02 — Prijava postojećeg korisnika u checkoutu.** Ako trenutna prijava nije povezana sa postojećim Draftopus nalogom, checkout prikazuje obrazac za prijavu i čuva Lifetime ili Cloud izbor. Potvrđen i povezan nalog nastavlja na izabranu ponudu. Obrazac podrške traži korake i podatke potrebne za prijavu problema.
 
 > **2026-12-01 — Performanse pretrage i linkova.** Pregled i umetanje linka do poznate beleške koriste samo lokaciju te beleške. Pretraga izvlači običan tekst po potrebi i ponovo ga koristi za neizmenjene beleške. Na probnom projektu sa 400 beležaka 12 pretraga je trajalo oko 73 ms, ranije 239 ms.
@@ -956,6 +958,10 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-02 — Ispravka Sites paketa za checkout
+
+Obrazac je postojao u izvornom kodu, ali ga prethodni Sites paket nije povezao sa rutom. Sada se funkcija izvozi iz paketa za naloge i koristi pri prikazu checkouta. Provera izvršava spakovani Worker sa testnom sesijom i potvrđuje obrazac za prijavu, sačuvan izbor ponude i nastavak nakon prijave povezanim nalogom.
 
 ### 2026-12-02 — Prijava postojećeg korisnika u checkoutu
 
