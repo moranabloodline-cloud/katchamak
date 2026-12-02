@@ -1419,7 +1419,7 @@ export const useKachamak = create<KachamakState>()(
     },get),
     {
       name: STORAGE_KEY,
-      version: 89,
+      version: 90,
       storage: createSessionStorage<KachamakState>(),
       /* v0 → v1: original-style statuses, free-text labels instead of label ids
          v2 → v3: every note gets its icon + colour (like the original app —
@@ -1579,6 +1579,7 @@ export const useKachamak = create<KachamakState>()(
         }
         if (version < 88 && s.novels) s.novels = s.novels.map(refreshHouseStyles);
         if (version === 88 && s.novels) s.novels = s.novels.map(refreshHouseStyles);
+        if (version === 89 && s.novels) s.novels = s.novels.map(refreshHouseStyles);
         if (version >= 5) return s;
         if ((s as { view?: string }).view === "grid") s.view = "corkboard";
         const OLD_DEFAULT_STATUSES = [

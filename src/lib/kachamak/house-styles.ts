@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 5;
+export const houseStyleCatalogVersion = 6;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -69,13 +69,22 @@ const fantasy = preset('Fantasy', paperbackFiction, {
   blocks:{...paperbackFiction.blocks,Quote:{italic:true,size:1,align:'left',rule:false}},
 });
 
+const legacyScienceFiction = preset('Science Fiction', fiction, {
+  trim:'5.5 × 8.5 in', bodyFont:'Cambria', headingFont:'Arial', headingSize:25,
+  chapterAlign:'left', ornament:'Rule', divider:'Rule', sink:5, accent:'#405967'
+});
+const scienceFiction = preset('Science Fiction', paperbackFiction, {
+  trim:'5.5 × 8.5 in', size:11.5, indent:1.25,
+  numbering:'Arabic', chapterAlign:'left', sink:5, divider:'Rule', recto:false,
+  top:18, outer:17,
+  // The folio is centered in the bottom margin. Leave half an inch of trim clearance.
+  bottom:30,
+});
+
 export const houseStyles = [
   literaryFiction,
   fantasy,
-  preset('Science Fiction', fiction, {
-    trim:'5.5 × 8.5 in', bodyFont:'Cambria', headingFont:'Arial', headingSize:25,
-    chapterAlign:'left', ornament:'Rule', divider:'Rule', sink:5, accent:'#405967'
-  }),
+  scienceFiction,
   preset('Mystery', fiction, {
     trim:'5.25 × 8 in', bodyFont:'Georgia', headingFont:'Cambria',
     headingSize:22, sink:6, divider:'Diamonds', indent:1, outer:15
@@ -180,8 +189,9 @@ function settingsKey(style:BookStyle){
 const revisions = [
   {version:4, previous:legacyLiteraryFiction, replacement:literaryFiction},
   {version:5, previous:legacyFantasy, replacement:fantasy},
+  {version:6, previous:legacyScienceFiction, replacement:scienceFiction},
 ].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
-const originalGenres=new Map([...houseStyles,legacyLiteraryFiction,legacyFantasy].map(p=>[settingsKey(p.style),p.name]));
+const originalGenres=new Map([...houseStyles,legacyLiteraryFiction,legacyFantasy,legacyScienceFiction].map(p=>[settingsKey(p.style),p.name]));
 
 export function refreshHouseStyles(book:Novel): Novel {
   const version=book.publishStyleCatalogVersion??0;

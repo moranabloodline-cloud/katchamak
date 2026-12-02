@@ -269,6 +269,24 @@ assert.deepEqual([fantasy.bookStyle.trim,fantasy.bookStyle.bodyFont,fantasy.book
   ['6 × 9 in','EB Garamond',11.5,26,true]);
 const fantasyHtml=htmlEdition(publication(book(),fantasy.bookStyle),fantasy.bookStyle);
 assert.ok(fantasyHtml.includes('.scene+p{text-indent:0}')&&fantasyHtml.includes('float:left;font-size:3em'));
+const science=house().children[2];
+const oldScience={...legacy,sampleGenre:'Science Fiction',trim:'5.5 × 8.5 in',bodyFont:'Cambria',headingFont:'Arial',
+  size:11,leading:1.35,headingSize:25,numbering:'Arabic',chapterAlign:'left',ornament:'Rule',divider:'Rule',sink:5,accent:'#405967'};
+const oldScienceNode={...science,links:[fantasy.id],bookStyle:oldScience};
+const scienceBook={...fantasyBook,publishStyleCatalogVersion:5,sections:{...fantasyBook.sections,
+  publish:[{...house(),children:[...fantasyBook.sections.publish[0].children,oldScienceNode]}]}};
+const scienceUpgrade=refreshHouseStyles(scienceBook);
+assert.equal(scienceUpgrade.sections.publish[0].children[1],oldFantasyNode,
+  'The Science Fiction update does not reapply the previous Fantasy update');
+assert.deepEqual(scienceUpgrade.sections.publish[0].children[2],{...oldScienceNode,bookStyle:science.bookStyle});
+assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[scienceBook]},89).novels,[scienceUpgrade]);
+const editedScience=structuredClone(scienceBook);
+editedScience.sections.publish[0].children[2].bookStyle.copyright='A custom copyright page';
+assert.equal(refreshHouseStyles(editedScience).sections.publish[0].children[2].bookStyle.copyright,'A custom copyright page');
+assert.deepEqual([science.bookStyle.trim,science.bookStyle.bodyFont,science.bookStyle.size,science.bookStyle.headingSize,science.bookStyle.recto],
+  ['5.5 × 8.5 in','EB Garamond',11.5,24,false]);
+const scienceHtml=htmlEdition(publication(book(),science.bookStyle),science.bookStyle);
+assert.ok(scienceHtml.includes('.scene+p{text-indent:0}')&&scienceHtml.includes('article.chapter{break-before:page}'));
 assert.deepEqual([literary.bookStyle.bodyFont,literary.bookStyle.headingFont,literary.bookStyle.size,literary.bookStyle.leading],
   ['EB Garamond','EB Garamond',12,1.35]);
 assert.deepEqual([literary.bookStyle.inner,literary.bookStyle.outer,literary.bookStyle.top,literary.bookStyle.bottom],[23,18,19,22]);
