@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 22;
+export const houseStyleCatalogVersion = 23;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -290,6 +290,27 @@ const memoir = preset('Memoir', paperbackFiction, {
   pages:['Title page','Copyright','Contents'],
 });
 
+const legacySelfHelp = preset('Self-Help', nonfiction, {
+  trim:'5.25 × 8 in', bodyFont:'Georgia', size:11, leading:1.4, paragraphGap:.55,
+  headingFont:'Trebuchet MS', headingSize:22, outer:15,
+  blocks:{...nonfiction.blocks,Aside:{italic:false,size:1,align:'left',rule:true}},
+});
+// The Garamond prose and strong sans-serif hierarchy in Clear Thinking,
+// on the 5.5 × 8.25 in US trade trim used by The Healthy Mind Toolkit.
+const selfHelp = preset('Self-Help', paperbackFiction, {
+  trim:'5.5 × 8.25 in', headingFont:'Source Sans 3', size:12, leading:1.3,
+  headingSize:21, chapterWeight:'Bold', numbering:'Arabic', indent:1,
+  sink:9, chapterGap:1.75, divider:'None', dividerGap:1, recto:false,
+  inner:23, outer:18, top:20, bottom:25, running:true,
+  blocks:{
+    ...paperbackFiction.blocks,
+    Quote:{italic:true,size:1,align:'left',rule:false},
+    Subheading:{italic:false,size:1.25,align:'left',rule:false},
+    Aside:{italic:false,size:1,align:'left',rule:true},
+  },
+  pages:['Title page','Copyright','Contents'],
+});
+
 export const houseStyles = [
   literaryFiction,
   fantasy,
@@ -310,11 +331,7 @@ export const houseStyles = [
   youngAdult,
   biography,
   memoir,
-  preset('Self-Help', nonfiction, {
-    trim:'5.25 × 8 in', bodyFont:'Georgia', size:11, leading:1.4, paragraphGap:.55,
-    headingFont:'Trebuchet MS', headingSize:22, outer:15,
-    blocks:{...nonfiction.blocks,Aside:{italic:false,size:1,align:'left',rule:true}}
-  }),
+  selfHelp,
   preset('Business', nonfiction, {
     trim:'5.5 × 8.25 in', size:11, leading:1.35, headingSize:22, ornament:'Rule',
     outer:16, blocks:{...nonfiction.blocks,Subheading:{italic:false,size:1.2,align:'left',rule:false}}
@@ -364,6 +381,7 @@ const revisions = [
   {version:20, previous:legacyYoungAdult, replacement:youngAdult},
   {version:21, previous:legacyBiography, replacement:biography},
   {version:22, previous:legacyMemoir, replacement:memoir},
+  {version:23, previous:legacySelfHelp, replacement:selfHelp},
 ].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
 const originalGenres=new Map([...houseStyles.map(p=>[settingsKey(p.style),p.name] as const),
   ...revisions.map(p=>[p.originalKey,p.name] as const)]);

@@ -364,6 +364,8 @@ export function bookCss(s:BookStyle,medium:'print'|'screen'|'ebook'){
   const poetry=s.sampleGenre==='Poetry';
   const graphicNovels=s.sampleGenre==='Graphic Novels';
   const narrativeNonfiction=s.sampleGenre==='Biography'||s.sampleGenre==='Memoir';
+  const selfHelp=s.sampleGenre==='Self-Help';
+  const quietFrontMatter=narrativeNonfiction||selfHelp;
   const fictionLayout=s.bodyFont==='EB Garamond'
     ? s.sampleGenre==='Literary Fiction'||s.sampleGenre==='Fantasy'||s.sampleGenre==='Science Fiction'||
       s.sampleGenre==='Suspense'||s.sampleGenre==='Romance'||s.sampleGenre==='Adventure'||s.sampleGenre==='Historical Fiction'||
@@ -413,12 +415,14 @@ article.chapter .comic-specimen figcaption{position:absolute;inset:0;margin:0}
 ${graphicNovels?'.comic-narration{max-width:62%}.comic-balloon::after{left:16%}':''}
 ${graphicNovels&&print?`article.chapter figure:not(.comic-specimen):has(figcaption){margin-inline:0;break-inside:avoid}
 article.chapter figure:not(.comic-specimen):has(figcaption) img{display:block;margin-inline:auto;max-height:${graphicNovelCaptionedArtHeight(s)}mm}`:''}
-${fictionLayout||narrativeNonfiction?'.scene+p{text-indent:0}':''}
+${fictionLayout||quietFrontMatter?'.scene+p{text-indent:0}':''}
+${selfHelp?`.chapter-head .number{font-family:${fontStacks[s.headingFont]};font-weight:700}
+article.chapter :is(h2,h3,h4,h5,h6)+p{text-indent:0}`:''}
 ${s.initial==='Normal'?'':'.opening::first-letter{font-family:'+fontStacks[s.headingFont]+';color:'+accent+';'+(s.initial==='Drop cap'?'float:left;font-size:3em;line-height:.85;margin:.07em .08em 0 0':'font-size:1.9em;line-height:.9')+'}'}
 .title-page{text-align:center;padding-top:${print?h*.19+'mm':'4em'}}.title-page p{text-align:center;text-indent:0}.contents p{text-indent:0;text-align:left;margin:.4em 0}.contents a{text-decoration:none}
 ${rules}
 ${print?`@page{size:${w}mm ${h}mm;margin:${pageMargins(s)};@top-center{content:${s.running?'string(booktitle)':'none'};font:9pt ${fontStacks[s.headingFont]};color:${accent}}@bottom-center{content:${s.folios?'counter(page)':'none'};font:9pt ${fontStacks[s.bodyFont]}}}
-@page titleleaf{@top-center{content:none}@bottom-center{content:none}}article#matter-title-page${fictionLayout||poetry||graphicNovels||narrativeNonfiction?',article#matter-copyright,article#matter-dedication':''}${narrativeNonfiction?',article#matter-contents':''}{page:titleleaf}
+@page titleleaf{@top-center{content:none}@bottom-center{content:none}}article#matter-title-page${fictionLayout||poetry||graphicNovels||quietFrontMatter?',article#matter-copyright,article#matter-dedication':''}${quietFrontMatter?',article#matter-contents':''}{page:titleleaf}
 @page:left{margin-left:${s.outer}mm;margin-right:${s.inner}mm}@page:blank{@top-center{content:none}@bottom-center{content:none}}
 article{break-before:page}article.chapter{break-before:${s.recto?'right':'page'}}article:first-child{break-before:auto}.book-name{string-set:booktitle content();height:0;overflow:hidden;line-height:0}`:'.book-name{display:none}article+article{margin-top:3em;break-before:page}'}
 `;

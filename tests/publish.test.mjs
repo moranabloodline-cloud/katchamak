@@ -799,6 +799,51 @@ const memoirTitle=[...memoirXml.getElementsByTagName('w:p')].find(p=>
 );
 assert.equal(memoirTitle.getElementsByTagName('w:sz')[0].getAttribute('w:val'),'38');
 assert.ok([...memoirTitle.getElementsByTagName('w:b')].every(b=>b.getAttribute('w:val')==='false'));
+const selfHelpNode=house().children[18];
+const selfHelpStyle=selfHelpNode.bookStyle;
+const legacySelfHelp={...legacy,sampleGenre:'Self-Help',trim:'5.25 × 8 in',
+  bodyFont:'Georgia',headingFont:'Trebuchet MS',size:11,headingSize:22,paragraphGap:.55,
+  indent:0,align:'left',hyphens:false,chapterAlign:'left',numbering:'Arabic',sink:3,
+  divider:'Rule',chapterGap:1.1,outer:15,heading:'#24343b',accent:'#455b64',
+  blocks:{...baseStyle.blocks,Aside:{italic:false,size:1,align:'left',rule:true}},
+};
+const stockSelfHelp={...selfHelpNode,bookStyle:legacySelfHelp,links:[memoirNode.id]};
+const customSelfHelp={...stockSelfHelp,id:'custom-self-help',bookStyle:{...legacySelfHelp,outer:20}};
+const catalogV22={...memoirUpgrade,publishStyleCatalogVersion:22,sections:{...memoirUpgrade.sections,
+  publish:[{...house(),children:[memoirNode,stockSelfHelp,customSelfHelp]}],
+}};
+const selfHelpUpgrade=refreshHouseStyles(catalogV22);
+assert.deepEqual(selfHelpUpgrade.sections.publish[0].children,[
+  memoirNode,{...stockSelfHelp,bookStyle:selfHelpStyle},customSelfHelp,
+]);
+assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV22]},106).novels,[selfHelpUpgrade]);
+assert.equal(refreshHouseStyles(selfHelpUpgrade),selfHelpUpgrade);
+assert.deepEqual([selfHelpStyle.trim,selfHelpStyle.bodyFont,selfHelpStyle.headingFont,selfHelpStyle.size,
+  selfHelpStyle.leading,selfHelpStyle.headingSize,selfHelpStyle.size*selfHelpStyle.blocks.Subheading.size],
+  ['5.5 × 8.25 in','EB Garamond','Source Sans 3',12,1.3,21,15]);
+const selfHelpBook={...biographyBook,sections:{...biographyBook.sections,binder:[
+  {...biographyBook.sections.binder[0],content:'<p>Pick a task.</p><h2>Try it today</h2><p>Write one action.</p><ol><li>Circle the first step.</li><li>Set a timer.</li></ol>'},
+  biographyBook.sections.binder[1],
+]}};
+const selfHelpEdition=publication(selfHelpBook,selfHelpStyle);
+assert.deepEqual(selfHelpEdition.sections.map(section=>section.title),['Title page','Copyright','Contents','Opening night','Encore']);
+const selfHelpHtml=htmlEdition(selfHelpEdition,selfHelpStyle);
+assert.match(selfHelpHtml,/size:139\.7mm 209\.55mm;margin:20mm 18mm 25mm 23mm/);
+assert.match(selfHelpHtml,/h2,h3,h4,h5,h6\{font-size:1\.25em;font-style:normal;text-align:left;/);
+assert.match(selfHelpHtml,/article#matter-title-page,article#matter-copyright,article#matter-dedication,article#matter-contents\{page:titleleaf\}/);
+const selfHelpEpub=unzipSync(new Uint8Array(await epubEdition(selfHelpEdition,selfHelpStyle).arrayBuffer()));
+assert.match(strFromU8(selfHelpEpub['Book/section-4.xhtml']),/<h2>Try it today<\/h2>[^]*<ol>/);
+const selfHelpWord=unzipSync(new Uint8Array(await (await wordEdition(selfHelpEdition,selfHelpStyle)).arrayBuffer()));
+const selfHelpXml=xml(strFromU8(selfHelpWord['word/document.xml']));
+const selfHelpParagraphs=[...selfHelpXml.getElementsByTagName('w:p')];
+const selfHelpSubheading=selfHelpParagraphs.find(p=>p.textContent==='Try it today');
+assert.equal(selfHelpSubheading.getElementsByTagName('w:pStyle')[0].getAttribute('w:val'),'Heading2');
+assert.equal(selfHelpSubheading.getElementsByTagName('w:sz')[0].getAttribute('w:val'),'30');
+assert.equal(selfHelpSubheading.getElementsByTagName('w:rFonts')[0].getAttribute('w:ascii'),'Source Sans 3');
+assert.equal(selfHelpSubheading.getElementsByTagName('w:b').length,1);
+const afterSubheading=selfHelpParagraphs.find(p=>p.textContent==='Write one action.');
+assert.equal(afterSubheading.getElementsByTagName('w:ind')[0].getAttribute('w:firstLine'),'0');
+assert.equal(selfHelpXml.getElementsByTagName('w:numPr').length,2);
 const {bookFontCss,bookFontAssets}=await import('../src/lib/kachamak/publish-fonts.ts');
 const {readFileSync}=await import('node:fs');
 const staticFaces=['roman','italic','bold','bold-italic'];
@@ -809,7 +854,7 @@ for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif
   [adventure,['eb-garamond','cormorant-garamond']],[historical,['eb-garamond','forum']],[shortStories,['source-serif-4','oswald']],
   [poetryNode,['eb-garamond']],[comicsNode,['balsamiq-sans','oswald']],[graphicNovelsNode,['balsamiq-sans','source-sans-3']],
   [childrensNode,['nunito','balsamiq-sans']],[youngAdultNode,['eb-garamond','montserrat']],
-  [biographyNode,['eb-garamond']],[memoirNode,['source-serif-4','eb-garamond']]]){
+  [biographyNode,['eb-garamond']],[memoirNode,['source-serif-4','eb-garamond']],[selfHelpNode,['eb-garamond','source-sans-3']]]){
   const s=node.bookStyle,assets=bookFontAssets(s);
   assert.deepEqual(assets.licenses,expected.map(prefix=>prefix+'-LICENSE.txt'));
   assert.deepEqual(assets.faces.map(({file})=>file),expected.flatMap(prefix=>
