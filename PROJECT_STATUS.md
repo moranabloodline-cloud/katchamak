@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-02 — Početni prikaz vizuelnih tabli.** Mind map i slobodni canvas se pri prvom otvaranju uklapaju komandom Fit board; canvas sa redovima koristi Fit width. Grid je podrazumevano isključen. Storyboard zadržava postojeći početni Fit board. Sačuvani zoom i eksplicitan izbor mreže imaju prednost. Inicijalizacija čeka dimenzije skrivenog panela i meri visinu kartica pre uklapanja. TypeScript, canvas-board, unified-canvas i canvas-guides-import testovi i Sites build prolaze. Browser provera na izdvojenim karticama potvrđuje isti rezultat početnog i ručnog Fit board, odsustvo mreže i pamćenje ručnog zoom/grid izbora posle reload-a; screenshot pregledan.
+
 > **2026-12-02 — Levo stablo tokom kucanja.** Izmene teksta više ne pokreću renderovanje celog stabla. U React profilu sa 984 vidljiva reda medijana renderovanja po unosu pala je sa 51,8 ms na manje od 0,1 ms. Navigacija, čuvanje i ponovno učitavanje teksta potvrđeni su na izdvojenom projektu.
 
 > **2026-12-02 — Registracija iz checkouta.** Prijava, registracija i obaveštenje o potvrdi mejla prikazuju izabranu ponudu. Ako trenutna prijava nije povezana s Draftopus nalogom, kupac može da završi tu sesiju i otvori registraciju uz sačuvan izbor ponude.
@@ -962,6 +964,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-12-02:** Početni Fit board za mind map/slobodni canvas, Fit width za redove, grid isključen bez sačuvanog izbora; provere i browser QA prošli.
 
 ### 2026-12-02 — Odziv levog stabla pri izmeni teksta
 

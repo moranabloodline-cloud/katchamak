@@ -64,7 +64,7 @@ export function CanvasBoard({novel,page,byId,change,open,describe,showTree,openM
   const positionKey='kachamak-board:'+novel.id+':'+page.id+(page.viewKey?':'+page.viewKey:'');
   const cameraKey=positionKey+':world';
   const snapping=useZoomSetting(positionKey,'snap-edges')!=='off';
-  const showGrid=useZoomSetting(positionKey,'grid')!=='hidden';
+  const showGrid=useZoomSetting(positionKey,'grid')==='visible';
   const storedZoom=Number(useZoomSetting(positionKey,'zoom'));
   const zoom=storedZoom>=0.02&&storedZoom<=3?storedZoom:1;
   const [pan,setPan]=useState<Point>(()=>{
@@ -165,19 +165,30 @@ export function CanvasBoard({novel,page,byId,change,open,describe,showTree,openM
     setPan(p=>({x:pivot.x-(pivot.x-p.x)*ratio,y:pivot.y-(pivot.y-p.y)*ratio}));
   },[zoom]);
   useLayoutEffect(()=>{
-    const el=surface.current,first=rows[0];
-    if(!el||storedZoom)return;
-    try{if(sessionStorage.getItem(cameraKey))return;}catch{}
-    if(page.viewKey){
-      const {level,x,y}=canvasOpeningView({...page,blocks:[...rows,...page.blocks]},el.clientWidth);
-      previousZoom.current=level;setZoom(level);setPan({x,y});return;
-    }
-    if(!first)return;
-    const level=Math.min(1,Math.max(.02,Math.floor((el.clientWidth-48)/rowWidth*100)/100));
-    if(level<1){
-      previousZoom.current=level;setZoom(level);
-      setPan({x:24-(first.at?.x??page.legacyRowX??legacyRowLeft)*level,y:32-(first.at?.y??0)*level});
-    }
+    const el=surface.current;
+    if(!el||storedZoom>=.02&&storedZoom<=3)return;
+    let frame=0,opened=false;
+    const initialize=()=>{
+      if(opened||el.clientWidth<=48||el.clientHeight<=48)return;
+      opened=true;
+      if(rows.length){
+        const {level,x,y}=canvasOpeningView({...page,blocks:[...rows,...page.blocks]},el.clientWidth);
+        previousZoom.current=level;setZoom(level);setPan({x,y});
+      }else{
+        const measured=new Map<string,number>();
+        world.current?.querySelectorAll<HTMLElement>('[data-board-card]:not([data-board-column])').forEach(card=>{
+          measured.set(card.dataset.boardCard!,card.offsetHeight);
+        });
+        fit([...boardRects(page.blocks,measured).values()]);
+      }
+      observer?.disconnect();
+    };
+    const observer=typeof ResizeObserver==='undefined'?undefined:new ResizeObserver(()=>{
+      cancelAnimationFrame(frame);frame=requestAnimationFrame(initialize);
+    });
+    observer?.observe(el);
+    frame=requestAnimationFrame(initialize);
+    return ()=>{cancelAnimationFrame(frame);observer?.disconnect();};
   },[cameraKey]);
   useLayoutEffect(()=>{
     const el=surface.current;
