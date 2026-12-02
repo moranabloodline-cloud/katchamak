@@ -2,7 +2,7 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
-> **2026-12-02 — Literary Fiction u Publishu.** Fabrički stil za meki povez bez prepusta koristi 6 × 9 in, EB Garamond 12/16,2 pt, naslove od 24 pt i crnu štampu. Isti font je dostupan u pregledu i ugrađen u PDF, EPUB i samostalni HTML izvoz. Postojeća standardna izdanja prelaze na nov stil uz isti ID i veze. Prilagođeni stilovi čuvaju korisničke izbore.
+> **2026-12-02 — Literary Fiction u Publishu.** Fabrički stil za meki povez bez prepusta koristi 6 × 9 in, EB Garamond 12/16,2 pt, naslove od 24 pt i crnu štampu. Isti font je dostupan u pregledu i ugrađen u PDF, EPUB i samostalni HTML izvoz. Probni PDF potvrdio je dimenzije od 432 × 648 pt, ugrađeni osnovni, podebljani i kurzivni font i ispravan prikaz srpske latinice i ćirilice. Postojeća standardna izdanja prelaze na nov stil uz isti ID i veze. Prilagođeni stilovi čuvaju korisničke izbore.
 
 > **2026-12-02 — Ikonice tabova.** Publish koristi ikonu zatvorene knjige sa strelicom. Svaki sistemski tab ima svoj simbol i nijanse za svetlu i tamnu temu. Tab otvoren iz beleške prikazuje njenu sačuvanu ikonu i boju.
 

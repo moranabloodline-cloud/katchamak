@@ -257,13 +257,13 @@ assert.deepEqual([literary.bookStyle.inner,literary.bookStyle.outer,literary.boo
 const {bookFontCss,bookFontFiles,bookFontLicense}=await import('../src/lib/kachamak/publish-fonts.ts');
 const {readFileSync}=await import('node:fs');
 const faces=new Map(bookFontFiles(literary.bookStyle).map(name=>[name,readFileSync('public/fonts/'+name)]));
-assert.equal(faces.size,8);
+assert.equal(faces.size,2);
 const fontArchive=unzipSync(new Uint8Array(await epubEdition(publication(book(),literary.bookStyle),literary.bookStyle,
   {faces,license:readFileSync('public/fonts/'+bookFontLicense,'utf8')}).arrayBuffer()));
-assert.equal(strFromU8(fontArchive['Book/style.css']).match(/@font-face/g).length,8);
-assert.equal(strFromU8(fontArchive['Book/package.opf']).match(/media-type="font\/woff2"/g).length,8);
+assert.equal(strFromU8(fontArchive['Book/style.css']).match(/@font-face/g).length,2);
+assert.equal(strFromU8(fontArchive['Book/package.opf']).match(/media-type="font\/ttf"/g).length,2);
 assert.ok(strFromU8(fontArchive['META-INF/'+bookFontLicense]).includes('SIL OPEN FONT LICENSE'));
-assert.match(bookFontCss(literary.bookStyle),/eb-garamond-latin-ext-wght-italic\.woff2/);
+assert.match(bookFontCss(literary.bookStyle),/eb-garamond-book-italic\.ttf/);
 const names=['Literary Fiction','Fantasy','Science Fiction','Mystery','Thriller','Suspense','Horror','Romance','Adventure','Historical Fiction','Short Stories','Poetry','Comics','Graphic Novels',"Children's Books",'Young Adult','Biography','Memoir','Self-Help','Business','Investing','Academic'];
 assert.deepEqual(house().children.map(n=>n.title),names);
 assert.equal(new Set(houseStyles.map(p=>JSON.stringify(p.style))).size,22);
