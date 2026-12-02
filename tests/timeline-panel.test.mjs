@@ -4,6 +4,7 @@ const dom=new JSDOM('<!doctype html><html><body></body></html>',{url:'https://te
 for(const key of ['window','document','Document','DocumentFragment','HTMLElement','HTMLInputElement','HTMLButtonElement','HTMLSelectElement','Element','Node','NodeFilter','DOMParser','Event','MouseEvent','CustomEvent','KeyboardEvent','MutationObserver','getComputedStyle','navigator'])Object.defineProperty(globalThis,key,{configurable:true,value:key==='window'?dom:typeof dom[key]==='function'&&!/^[A-Z]/.test(key)?dom[key].bind(dom):dom[key]});
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;globalThis.requestAnimationFrame=callback=>setTimeout(callback,0);globalThis.cancelAnimationFrame=clearTimeout;
 dom.matchMedia=()=>({matches:false});dom.HTMLElement.prototype.scrollIntoView=()=>{};
+globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 const React=await import('react'),{createRoot}=await import('react-dom/client');
 const {NotesSection}=await import('../src/components/kachamak/NotesSection.tsx');
 const {useKachamak}=await import('../src/lib/kachamak/store.ts');

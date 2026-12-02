@@ -19,10 +19,11 @@ nejasno — **pitaj Nikolu, ne pretpostavljaj**.
 
 ## 2. Projekat u jednoj rečenici
 
-**Kachamak** — privatna pisalačka radionica (Next.js 16 App Router + React +
-TypeScript + Tailwind + shadcn/ui + Zustand, podaci u localStorage, store **v5**)
-za roman **„Morana: Bloodline"**; gradi se piksel-po-piksel po Nikolaovim
-screenshotovima i arhitektura dokumentu.
+**Draftopus** je pisalačka radionica za više projekata, sa web i Windows
+izdanjem. Koristi Next.js App Router, React, TypeScript, Tailwind i Zustand.
+Projekti se čuvaju u lokalnoj biblioteci ili putem Draftopus Cloud, prema
+načinu čuvanja naloga i projekta. [README.md](README.md) i
+[PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) opisuju aktuelni razvoj i proizvod.
 
 ## 3. Tvrdi pravila (nikad se ne krše)
 
@@ -38,8 +39,8 @@ screenshotovima i arhitektura dokumentu.
    `bunx tsc --noEmit` (greške su OK samo u `examples/` i `skills/`), pa
    screenshot-provera i prijava na srpskom, pa **čekaj potvrdu**.
 6. **Promena šeme podataka = novi `version` u `src/lib/kachamak/store.ts` +
-   nova migrate grana.** Postojeće migracione grane se nikad ne diraju
-   (trenutno: v5, lanci v0→…→v5).
+   nova `migrate` grana.** Važeća verzija šeme je `version` u konfiguraciji
+   `persist` u istom fajlu. Postojeće migracione grane se nikad ne diraju.
 7. **Nikad ne prepisuj radni kod:**
    - izmene se rade **uređivanjem** postojećih fajlova, ne regeneracijom celog
      fajla od nule;

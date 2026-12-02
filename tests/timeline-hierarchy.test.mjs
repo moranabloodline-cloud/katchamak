@@ -29,6 +29,8 @@ const state=useKachamak.getState();state.setTab('timeline');assert.equal(useKach
 state.moveNodeTo('timeline','inner','timeline','other');
 const changed=useKachamak.getState().novels[0];assert.equal(findNode(changed.sections.timeline,'inner').event.start,10);assert.equal(findNode(changed.sections.timeline,'instant').event.start,25);assert.equal(findNode(changed.sections.timeline,'instant').content,'<p>Preserve text</p>');assert.match(timelineWarnings(changed.sections.timeline,findNode(changed.sections.timeline,'instant'))[0],/other/);
 state.moveNodeTo('timeline','other','timeline','instant');assert.equal(changed.sections.timeline[1].id,'other','Cycle is rejected');
+// This test creates a Timeline note at desktop width without mounting the UI.
+globalThis.window = { matchMedia: () => ({ matches: false }) };
 const fresh=addTimelineNote('timeline','deep','period');assert.equal(findNode(changed.sections.timeline,fresh).timelineKind,'period');assert.equal(findNode(changed.sections.timeline,fresh).event,undefined,'Creating a period never invents dates');assert.equal(timelineDateLabel(findNode(changed.sections.timeline,fresh),c),'Set dates');
 state.deleteNode('timeline','inner');assert.ok(changed.sections.timeline[1]);const live=useKachamak.getState().novels[0];assert.ok(live.trash[0].node.children.length,'Trash preserves the nested period subtree');
 const huge=n('cosmos',first,dateToMinute(c,date(3000)));huge.event.precision='year';huge.event.endPrecision='year';live.sections.timeline.push(huge);live.timeline={rootId:null,detail:'titles',compact:false,calendar:c};

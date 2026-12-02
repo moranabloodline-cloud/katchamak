@@ -5,6 +5,7 @@ for(const key of ['window','document','Document','DocumentFragment','HTMLElement
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;dom.matchMedia=()=>({matches:false});
 globalThis.requestAnimationFrame=callback=>setTimeout(callback,0);globalThis.cancelAnimationFrame=clearTimeout;
 dom.HTMLElement.prototype.scrollIntoView=()=>{};dom.HTMLElement.prototype.setPointerCapture=()=>{};
+globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 const React=await import('react'),{createRoot}=await import('react-dom/client');
 const {TimelineAxis}=await import('../src/components/kachamak/TimelineAxis.tsx');
 const {TimelineEventEditor}=await import('../src/components/kachamak/TimelineEventEditor.tsx');
