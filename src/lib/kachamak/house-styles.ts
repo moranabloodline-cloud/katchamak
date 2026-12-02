@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 19;
+export const houseStyleCatalogVersion = 20;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -250,6 +250,18 @@ const childrensBooks = preset("Children's Books", illustrated, {
   ink:'#000000', heading:'#000000', accent:'#000000', pages:['Title page','Copyright'],
 });
 
+const legacyYoungAdult = preset('Young Adult', fiction, {
+  trim:'5 × 7 in', size:11.5, leading:1.4, headingFont:'Trebuchet MS',
+  headingSize:21, indent:1, sink:5, top:15, bottom:18, inner:20, outer:14,
+});
+// The US YA trade trim and the serif/sans pairing seen in McManus's interiors.
+// Montserrat is the open geometric sans used for the preset's chapter headings.
+const youngAdult = preset('Young Adult', paperbackFiction, {
+  trim:'5.5 × 8.25 in', headingFont:'Montserrat', size:11.5, leading:1.32, headingSize:16,
+  chapterAlign:'left', numbering:'None', sink:10, divider:'Stars', dividerGap:1,
+  outer:16, top:18, bottom:30, recto:false,
+});
+
 export const houseStyles = [
   literaryFiction,
   fantasy,
@@ -267,10 +279,7 @@ export const houseStyles = [
   comics,
   graphicNovels,
   childrensBooks,
-  preset('Young Adult', fiction, {
-    trim:'5 × 7 in', size:11.5, leading:1.4, headingFont:'Trebuchet MS',
-    headingSize:21, indent:1, sink:5, top:15, bottom:18, inner:20, outer:14
-  }),
+  youngAdult,
   preset('Biography', nonfiction, {
     trim:'6 × 9 in', bodyFont:'Cambria', headingFont:'Georgia', size:11.5,
     leading:1.4, indent:1.2, align:'justify', paragraphGap:0, hyphens:true,
@@ -331,6 +340,7 @@ const revisions = [
   {version:17, previous:legacyComics, replacement:comics},
   {version:18, previous:legacyGraphicNovels, replacement:graphicNovels},
   {version:19, previous:legacyChildrensBooks, replacement:childrensBooks},
+  {version:20, previous:legacyYoungAdult, replacement:youngAdult},
 ].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
 const originalGenres=new Map([...houseStyles.map(p=>[settingsKey(p.style),p.name] as const),
   ...revisions.map(p=>[p.originalKey,p.name] as const)]);

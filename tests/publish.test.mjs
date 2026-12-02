@@ -674,6 +674,48 @@ assert.equal(pictureXml.getElementsByTagName('w:pgSz')[0].getAttribute('w:h'),St
 assert.equal(pictureParagraph('The end.').getElementsByTagName('w:sz')[0].getAttribute('w:val'),'48');
 assert.equal(pictureParagraph('Visible story title').getElementsByTagName('w:sz')[0].getAttribute('w:val'),'84');
 assert.equal(pictureParagraph('Copyright').getElementsByTagName('w:sz')[0].getAttribute('w:val'),'40');
+const youngAdultNode=house().children[15];
+const youngAdultStyle=youngAdultNode.bookStyle;
+const legacyYoungAdult={...legacy,sampleGenre:'Young Adult',trim:'5 × 7 in',bodyFont:'Georgia',
+  headingFont:'Trebuchet MS',headingSize:21,leading:1.4,numbering:'Arabic',divider:'Stars',
+  indent:1,sink:5,top:15,bottom:18,inner:20,outer:14};
+const stockYoungAdult={...youngAdultNode,bookStyle:legacyYoungAdult,links:[childrensNode.id]};
+const customYoungAdult={...stockYoungAdult,id:'custom-young-adult',bookStyle:{...legacyYoungAdult,leading:1.55}};
+const catalogV19={...childrensUpgrade,publishStyleCatalogVersion:19,sections:{...childrensUpgrade.sections,
+  publish:[{...house(),children:[childrensNode,stockYoungAdult,customYoungAdult]}],
+}};
+const youngAdultUpgrade=refreshHouseStyles(catalogV19);
+assert.deepEqual(youngAdultUpgrade.sections.publish[0].children,[
+  childrensNode,{...stockYoungAdult,bookStyle:youngAdultStyle},customYoungAdult,
+]);
+assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV19]},103).novels,[youngAdultUpgrade]);
+assert.equal(refreshHouseStyles(youngAdultUpgrade),youngAdultUpgrade);
+assert.deepEqual([youngAdultStyle.trim,youngAdultStyle.bodyFont,youngAdultStyle.headingFont,
+  youngAdultStyle.size,youngAdultStyle.leading,youngAdultStyle.headingSize],
+  ['5.5 × 8.25 in','EB Garamond','Montserrat',11.5,1.32,16]);
+const youngAdultBook={...comicBook,sections:{...comicBook.sections,binder:[
+  {...poem,id:'opening-night',title:'Opening night',content:'<p>Čačak и Жича.</p><p>Another paragraph.</p><hr><p>После паузе.</p>'},
+  {...poem,id:'encore',title:'Encore',content:'<p><a href="#note/opening-night">The first night</a>.</p>'},
+]}};
+const youngAdultEdition=publication(youngAdultBook,youngAdultStyle);
+assert.deepEqual(youngAdultEdition.sections.map(section=>section.title),['Title page','Copyright','Opening night','Encore']);
+const youngAdultHtml=htmlEdition(youngAdultEdition,youngAdultStyle);
+assert.match(youngAdultHtml,/size:139\.7mm 209\.55mm;margin:18mm 16mm 30mm 23mm/);
+assert.match(youngAdultHtml,/\.chapter-head\{text-align:left/);
+assert.match(youngAdultHtml,/article\.chapter\{break-before:page\}/);
+assert.match(youngAdultHtml,/\.scene\+p\{text-indent:0\}/);
+assert.match(youngAdultHtml,/article#matter-title-page,article#matter-copyright,article#matter-dedication\{page:titleleaf\}/);
+assert.ok(!youngAdultHtml.includes('<div class="number">'));
+const youngAdultEpub=unzipSync(new Uint8Array(await epubEdition(youngAdultEdition,youngAdultStyle).arrayBuffer()));
+assert.match(strFromU8(youngAdultEpub['Book/section-4.xhtml']),/section-3.xhtml#entry-0/);
+const youngAdultWord=unzipSync(new Uint8Array(await (await wordEdition(youngAdultEdition,youngAdultStyle)).arrayBuffer()));
+const youngAdultXml=xml(strFromU8(youngAdultWord['word/document.xml']));
+const youngAdultPage=youngAdultXml.getElementsByTagName('w:pgSz')[0];
+assert.equal(youngAdultPage.getAttribute('w:w'),String(5.5*1440));
+assert.equal(youngAdultPage.getAttribute('w:h'),String(8.25*1440));
+const youngAdultTitle=[...youngAdultXml.getElementsByTagName('w:p')].find(p=>p.textContent==='Opening night');
+assert.equal(youngAdultTitle.getElementsByTagName('w:rFonts')[0].getAttribute('w:ascii'),'Montserrat');
+assert.equal(youngAdultTitle.getElementsByTagName('w:sz')[0].getAttribute('w:val'),'32');
 const {bookFontCss,bookFontAssets}=await import('../src/lib/kachamak/publish-fonts.ts');
 const {readFileSync}=await import('node:fs');
 const staticFaces=['roman','italic','bold','bold-italic'];
@@ -683,7 +725,7 @@ for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif
   [suspense,['eb-garamond']],[horror,['alegreya','ibm-plex-mono']],[romance,['eb-garamond','nunito']],
   [adventure,['eb-garamond','cormorant-garamond']],[historical,['eb-garamond','forum']],[shortStories,['source-serif-4','oswald']],
   [poetryNode,['eb-garamond']],[comicsNode,['balsamiq-sans','oswald']],[graphicNovelsNode,['balsamiq-sans','source-sans-3']],
-  [childrensNode,['nunito','balsamiq-sans']]]){
+  [childrensNode,['nunito','balsamiq-sans']],[youngAdultNode,['eb-garamond','montserrat']]]){
   const s=node.bookStyle,assets=bookFontAssets(s);
   assert.deepEqual(assets.licenses,expected.map(prefix=>prefix+'-LICENSE.txt'));
   assert.deepEqual(assets.faces.map(({file})=>file),expected.flatMap(prefix=>

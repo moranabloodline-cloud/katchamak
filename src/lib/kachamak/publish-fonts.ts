@@ -14,6 +14,7 @@ const bundledFonts: Partial<Record<BookStyle['bodyFont'], {prefix:string; variab
   Forum: {prefix:'forum',uprightOnly:true},
   Oswald: {prefix:'oswald',variableWeights:'200 700',uprightOnly:true},
   'Balsamiq Sans': {prefix:'balsamiq-sans'},
+  Montserrat: {prefix:'montserrat',variableWeights:'100 900'},
 };
 export const bookFontMediaType = 'font/ttf';
 
