@@ -35,7 +35,7 @@ import { RightPanel } from "./RightPanel";
 import { changeNoteInspectorTab } from "@/lib/kachamak/note-inspector-settings";
 import { TrashInfo, TrashSections, TrashView } from "./TrashView";
 import { CtrlZoom, usePanelZoom } from "./CtrlZoom";
-import { ProjectFileStatus } from "./ProjectFileStorage";
+import { LibrarySaveStatus } from "./WebLibraryStorage";
 import { useWebLibrary } from "@/lib/kachamak/cloud-library";
 import { useKachamak } from "@/lib/kachamak/store";
 import type { NoteNode, SectionKey, ViewMode } from "@/lib/kachamak/types";
@@ -172,7 +172,7 @@ function SaveInfoButton() {
       >
         <p className="mb-2 font-semibold text-foreground">Save information</p>
         <p role="status" className={failed ? "text-red-300" : cloud.retrying ? "text-amber-200" : "text-foreground"}>
-          <ProjectFileStatus />
+          <LibrarySaveStatus />
         </p>
         <p className="mt-2 text-muted-foreground">{hint}</p>
       </PopoverContent>
@@ -313,7 +313,6 @@ function NoteMetaBar({ section, node }: { section: SectionKey; node: NoteNode })
 export function NotesSection({ section, rootId, revealSearch, trash = false, gallery = false }: { section: SectionKey; rootId?: string; revealSearch?: boolean; trash?: boolean; gallery?: boolean }) {
   const novels = useKachamak((s) => s.novels);
   const activeNovelId = useKachamak((s) => s.activeNovelId);
-  const select = useKachamak((s) => s.select);
   const storedView = useKachamak((s) => s.view);
   const finance=section==='finance' && !trash && !gallery && storedView!=='homepage';
   const maps = section==='maps' && !trash && !gallery && storedView!=='homepage';

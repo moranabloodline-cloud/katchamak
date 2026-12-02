@@ -162,7 +162,7 @@ export function Corkboard({ section, rootId }: { section: SectionKey; rootId?: s
     <div
       className="min-h-full bg-background text-foreground"
       onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
+      onDrop={() => {
         /* drop on the bare cork (gaps, "+" button) → move to the end of the level */
         const srcId = dragSrcId.current;
         dragSrcId.current = null;

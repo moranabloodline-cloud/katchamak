@@ -12,7 +12,5 @@ export function createSessionStorage<State>(): PersistStorage<State> {
   };
 }
 let saved = () => false;
-let flush: () => Promise<void> = async () => { throw new Error('Open your account library first.'); };
-export const registerFolderStorage = (check: () => boolean, save: () => Promise<void>) => { saved = check; flush = save; };
+export const registerFolderStorage = (check: () => boolean) => { saved = check; };
 export const folderSaved = () => saved();
-export const saveFolder = () => flush();

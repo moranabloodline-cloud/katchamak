@@ -16,7 +16,7 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { AccountMenu } from "./AccountMenu";
 import { CollectionIcon } from './CollectionIcon';
 import { HelpCenter } from "./HelpCenter";
-import { ProjectFileStatus } from "./ProjectFileStorage";
+import { LibrarySaveStatus } from "./WebLibraryStorage";
 import { toast } from "sonner";
 
 // Each surface owns one menu, shared by right-click and its ellipsis button.
@@ -244,7 +244,7 @@ export function DashboardLibrary(props: Props) {
           </section>)}
           {!folders.length && !projects.length && <div className="flex min-h-48 flex-col items-center justify-center gap-3 text-center text-muted-foreground"><FolderOpen className="h-10 w-10 text-[#8d7548]" /><p className="text-sm">{query ? "No matching collections or projects." : "This location is empty."}</p>{!query && <p className="max-w-64 text-xs leading-relaxed">Create a collection or project, or drag items here from the tree.</p>}</div>}
         </div>
-        <footer className="shrink-0 border-t border-white/[0.07] px-4 py-2 text-xs text-muted-foreground">{layout === "grid" ? "Ctrl + scroll to resize covers" : "List view"}<span className="float-right"><ProjectFileStatus /></span></footer>
+        <footer className="shrink-0 border-t border-white/[0.07] px-4 py-2 text-xs text-muted-foreground">{layout === "grid" ? "Ctrl + scroll to resize covers" : "List view"}<span className="float-right"><LibrarySaveStatus /></span></footer>
       </main>
     </div>
     {props.children}

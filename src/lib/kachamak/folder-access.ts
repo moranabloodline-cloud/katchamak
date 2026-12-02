@@ -28,10 +28,6 @@ export function needsFolderWindow() {
   catch { return true; }
 }
 
-export function isFolderAccessWindow() {
-  return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('folder-access') === '1';
-}
-
 export async function pickNativeFolder(): Promise<FolderHandle> {
   const picker = (window as unknown as { showDirectoryPicker?: (options: { mode: string; id: string }) => Promise<FolderHandle> }).showDirectoryPicker;
   if (!picker) throw new Error('This browser does not provide writable local folders. Open this same application in desktop Chrome or Edge.');

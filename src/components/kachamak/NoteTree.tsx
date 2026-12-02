@@ -6,7 +6,6 @@ import { memo, useEffect, useRef, useState } from "react";
 import {
   Hourglass,
   Zap,
-  Diamond,
   ChevronDown,
   ChevronRight,
   Eye,
@@ -14,7 +13,6 @@ import {
   FolderOpen,
   Landmark,
   Library,
-  MoreHorizontal,
   MoreVertical,
   BookText,
 } from "lucide-react";
@@ -30,7 +28,6 @@ import {
   DropdownMenuContent,
   DropdownMenuCheckboxItem,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";

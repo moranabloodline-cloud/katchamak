@@ -9,6 +9,11 @@ import { DraftopusLoading } from './DraftopusLoading';
 import { LocalRecovery, LocalRecoveryNotice } from './LocalRecovery';
 import { useLocalRecovery } from '@/lib/kachamak/local-recovery';
 import { checkpointLocalDraft, exportPendingBackups } from '@/lib/kachamak/cloud-library';
+export function LibrarySaveStatus() {
+  const state = useWebLibrary();
+  return <>{state.retrying ? 'Retrying save…' : state.error ? 'Save failed' : state.busy || state.pending ? 'Saving…' : state.onDevice ? 'Saved on this device' : 'Saved to your account'}</>;
+}
+
 export function WebLibraryStorage({ children }: { children: ReactNode }) {
   const state = useWebLibrary();
   const [reviewOpen,setReviewOpen] = useState(false);

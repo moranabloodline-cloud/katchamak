@@ -124,18 +124,6 @@ export function nodeWords(n: NoteNode): number {
   return ownWords(n) + n.children.reduce((a, c) => a + nodeWords(c), 0);
 }
 
-export function countScenes(roots: NoteNode[]): number {
-  let k = 0;
-  forEachNode(roots, (n) => {
-    if (n.kind === "scene") k++;
-  });
-  return k;
-}
-
-export function sectionWords(novel: Novel, key: SectionKey): number {
-  return (novel.sections[key] ?? []).reduce((a, r) => a + nodeWords(r), 0);
-}
-
 export function manuscriptTreeWords(roots: NoteNode[]): number {
   let words = 0;
   forEachNode(roots, (node) => {
@@ -146,10 +134,6 @@ export function manuscriptTreeWords(roots: NoteNode[]): number {
 
 export function novelWords(novel: Novel): number {
   return manuscriptTreeWords(novel.sections.binder ?? []);
-}
-
-export function novelScenes(novel: Novel): number {
-  return countScenes(novel.sections.binder);
 }
 
 /** All ancestor ids of a node (for auto-expanding the tree). */
@@ -185,13 +169,4 @@ export function canPlaceNotes(roots: NoteNode[], parentId: string | null, branch
   const fits = (node: NoteNode, at: number): boolean =>
     at <= limit && node.children.every(child => fits(child, at + 1));
   return branches.every(branch=>fits(branch,level));
-}
-
-/** Leaf notes = notes without children (they are the cards in Corkboard). */
-export function isLeaf(n: NoteNode): boolean {
-  return n.children.length === 0;
-}
-
-export function hasVisibleChildren(n: NoteNode): boolean {
-  return n.children.length > 0;
 }

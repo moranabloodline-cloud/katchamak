@@ -47,7 +47,8 @@ const oldBlobUrl=URL.createObjectURL,oldRevoke=URL.revokeObjectURL;
 URL.createObjectURL=blob=>{exportedBlob=blob;return 'blob:https://test.local/backup';};
 URL.revokeObjectURL=()=>{};
 dom.HTMLAnchorElement.prototype.click=function(){exportedName=this.download;};
-await React.act(async()=>root.render(React.createElement(ProjectSettings,{open:true,onOpenChange(){}})));
+const renderSettings=section=>root.render(React.createElement(ProjectSettings,{open:true,onOpenChange(){},section}));
+await React.act(async()=>renderSettings('backups'));
 const button=text=>[...document.querySelectorAll('button')].find(el=>el.textContent.trim()===text);
 const exportButton=button('Export JSON backup');
 assert.ok(exportButton);
@@ -58,6 +59,7 @@ assert.ok(help.compareDocumentPosition(exportButton)&dom.Node.DOCUMENT_POSITION_
 await React.act(async()=>exportButton.click());
 assert.equal(exportedName,'New_title-kachamak-backup.json');
 assert.deepEqual(JSON.parse(await exportedBlob.text()),useKachamak.getState().novels[0],'JSON format and embedded cover are unchanged');
+await React.act(async()=>renderSettings('project'));
 await React.act(async()=>button('Delete Novel').click());
 const safetyExport=button('Export backup');
 assert.match(document.getElementById(safetyExport.getAttribute('aria-describedby')).textContent,/download each attachment/);

@@ -1066,7 +1066,7 @@ export async function keepBothCloudVersions(id:string){
   if(snapshot()===before)apply(next);
   else throw new Error('Both versions were saved while the editor changed. Export open edits before reloading.');
 }
-registerFolderStorage(() => useWebLibrary.getState().ready && !useWebLibrary.getState().error && !useWebLibrary.getState().pending && snapshot() === saved, flushWebLibrary);
+registerFolderStorage(() => useWebLibrary.getState().ready && !useWebLibrary.getState().error && !useWebLibrary.getState().pending && snapshot() === saved);
 
 export async function removeWebProject(id:string) {
   await flushWebLibrary();

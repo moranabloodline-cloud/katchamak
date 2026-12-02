@@ -2,7 +2,7 @@
 
 import {useState, type ReactNode} from 'react';
 import {CalendarCog} from 'lucide-react';
-import {dateToMinute, formatDate, minutesPerDay, minuteToDate, TIMELINE_LIMIT, type StoryCalendar} from '@/lib/kachamak/story-calendar';
+import {dateToMinute, minutesPerDay, minuteToDate, TIMELINE_LIMIT, type StoryCalendar} from '@/lib/kachamak/story-calendar';
 import {DateFields} from './TimelineEventEditor';
 import {timeButton} from './CalendarSettings';
 

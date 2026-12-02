@@ -65,7 +65,6 @@ import {
   Flame,
   Folder,
   FolderOpen,
-  Gem,
   Ghost,
   Globe,
   Heart,

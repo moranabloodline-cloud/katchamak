@@ -7,7 +7,7 @@ import type {EventRow} from '@/lib/kachamak/timeline-data';
 import {useKachamak} from '@/lib/kachamak/store';
 import {findNode} from '@/lib/kachamak/utils';
 import {ColourPalette} from './PresetColourPicker';
-export function TimelineCardMenu({row,color,opacity,detail,onEdit,children}:{row:EventRow;color:string;opacity:number;detail:string;onEdit:()=>void;children:ReactNode}) {
+export function TimelineCardMenu({row,opacity,detail,onEdit,children}:{row:EventRow;opacity:number;detail:string;onEdit:()=>void;children:ReactNode}) {
   const patch=(value:Partial<StoryEvent>)=>{const state=useKachamak.getState(),novel=state.novels.find(n=>n.id===state.activeNovelId),live=novel&&findNode(novel.sections[row.section],row.node.id);if(live?.event)state.updateNode(row.section,row.node.id,{event:{...live.event,...value}});};
   return <><ContextMenu><ContextMenuTrigger asChild>{children}</ContextMenuTrigger><ContextMenuContent aria-label={`Event actions for ${row.node.title}`} className="w-56 font-sans [&_[role=menuitem]]:text-xs">
     <div className="p-1"><ColourPalette label="Card color" value={row.event.cardColor} onChange={value=>patch({cardColor:value||undefined})}/></div>

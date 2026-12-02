@@ -35,7 +35,7 @@ export function TimelineCards({gallery,rows,calendar,groups,compact,synopsis,sel
         <div className="hidden pt-1 text-right sm:block"><time className="block break-words text-xs font-semibold leading-snug">{formatDate(calendar,row.event.start,row.event.precision)}</time></div>
         <div className="relative flex justify-center"><div className="mb-3 mt-7 w-px bg-border"/><span className="absolute top-1.5 h-3.5 w-3.5 rotate-45 border bg-background" style={{borderColor:color,backgroundColor:group||row.event.cardColor?color+'77':undefined}}/></div>
         <div className="min-w-0">
-          {readOnly ? card : <TimelineCardMenu row={row} color={color} opacity={opacity} detail={cardDetail} onEdit={()=>onEdit(row)}>{card}</TimelineCardMenu>}
+          {readOnly ? card : <TimelineCardMenu row={row} opacity={opacity} detail={cardDetail} onEdit={()=>onEdit(row)}>{card}</TimelineCardMenu>}
           {linked && <div className="-mt-1 mb-3">{linked}</div>}
         </div>
       </article>;

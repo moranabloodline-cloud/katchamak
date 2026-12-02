@@ -6,7 +6,6 @@ import {Archive,Download,ImagePlus,Trash2,Upload} from 'lucide-react';
 import {useKachamak,exportNovelJson} from '@/lib/kachamak/store';
 import {saveWebLibrary,prepareWebImport,importWebProject,removeWebProject} from '@/lib/kachamak/cloud-library';
 import {PROJECT_BACKUP_ATTACHMENT_NOTICE} from '@/lib/kachamak/project-settings';
-import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {AlertDialog,AlertDialogContent,AlertDialogHeader,AlertDialogTitle,AlertDialogDescription,AlertDialogFooter,AlertDialogCancel} from '@/components/ui/alert-dialog';
 import {ManuscriptExport} from './ManuscriptExport';
 import {toast} from 'sonner';
@@ -15,7 +14,7 @@ const field='mt-1 w-full rounded-md border border-border bg-background px-2.5 py
 const button='inline-flex items-center justify-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-40';
 const card='border-t border-border py-4';
 export function ProjectSettings({open,onOpenChange,section,onBusyChange}:{
-  open:boolean;onOpenChange:(open:boolean)=>void;section?:'project'|'backups'|'hidden';onBusyChange?:(busy:boolean)=>void;
+  open:boolean;onOpenChange:(open:boolean)=>void;section:'project'|'backups'|'hidden';onBusyChange?:(busy:boolean)=>void;
 }) {
   const novels=useKachamak(s=>s.novels),active=useKachamak(s=>s.activeNovelId),novel=novels.find(n=>n.id===active);
   const [title,setTitle]=useState(''),[author,setAuthor]=useState(''),[series,setSeries]=useState(''),[seriesIndex,setSeriesIndex]=useState('');
@@ -35,7 +34,7 @@ export function ProjectSettings({open,onOpenChange,section,onBusyChange}:{
     await saveWebLibrary();
   };
   const run=async(action:()=>Promise<void>)=>{if(working)return;setWorking(true);onBusyChange?.(true);try{await action();}catch(error){toast.error(error instanceof Error?error.message:String(error));}finally{setWorking(false);onBusyChange?.(false);}};
-  const showProject=section===undefined||section==='project',showBackups=section===undefined||section==='backups';
+  const showProject=section==='project',showBackups=section==='backups';
   const content=section==='hidden'?null:
       <div className={showProject?'grid gap-5 @lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]':'grid gap-5'}>
         <div className="min-w-0 space-y-5">
@@ -58,12 +57,7 @@ export function ProjectSettings({open,onOpenChange,section,onBusyChange}:{
         {showProject&&<section className={card+' @lg:col-span-2'}><h2 className="text-sm font-semibold">Archive or delete</h2><p className="mt-2 text-xs leading-relaxed text-muted-foreground">Archiving keeps all your work. Export a backup before permanently deleting the novel.</p><div className="mt-3 flex flex-wrap gap-2"><button className={button} disabled={working} onClick={()=>void run(async()=>{await persist(!novel.archived);onOpenChange(false);useKachamak.getState().closeNovel();toast.success(novel.archived?'Novel restored to the library.':'Novel archived. Find it under Archived in the library.');})}><Archive className="h-3.5 w-3.5"/>{novel.archived?'Unarchive Novel':'Archive Novel'}</button><button className={button+' text-red-500'} disabled={working} onClick={()=>{setConfirmTitle('');setDeleteOpen(true);}}><Trash2 className="h-3.5 w-3.5"/>Delete Novel</button></div></section>}
       </div>;
   return <>
-    {section!==undefined ? content : <Dialog open={open} onOpenChange={value=>{if(!working)onOpenChange(value);}}>
-      <DialogContent aria-describedby={undefined} className="@container max-h-[92dvh] overflow-y-auto sm:max-w-4xl">
-        <DialogHeader><DialogTitle>Project settings</DialogTitle></DialogHeader>
-        {content}
-      </DialogContent>
-    </Dialog>}
+    {content}
     <ManuscriptExport open={exportOpen} onOpenChange={setExportOpen}/>
     <AlertDialog open={deleteOpen} onOpenChange={value=>{if(!working)setDeleteOpen(value);}}><AlertDialogContent className="border-white/15 bg-[#1b1b1b]"><AlertDialogHeader><AlertDialogTitle>Delete {novel.title}?</AlertDialogTitle><AlertDialogDescription>This removes the novel, its notes and its library memberships. Export a JSON backup before continuing. Type the novel title to confirm.</AlertDialogDescription><p id={backupNoticeId+'-delete'} className="text-xs leading-relaxed text-muted-foreground">{PROJECT_BACKUP_ATTACHMENT_NOTICE}</p></AlertDialogHeader><input aria-label="Confirm novel title" className={field} value={confirmTitle} onChange={e=>setConfirmTitle(e.target.value)} disabled={working}/><button className={button} aria-describedby={backupNoticeId+'-delete'} onClick={()=>exportNovelJson(novel)}>Export backup</button><AlertDialogFooter><AlertDialogCancel disabled={working}>Cancel</AlertDialogCancel><button className="rounded bg-red-600 px-4 py-2 text-sm text-white disabled:opacity-40" disabled={working||confirmTitle!==novel.title} onClick={()=>void run(async()=>{await removeWebProject(novel.id);setDeleteOpen(false);onOpenChange(false);toast.success('Novel deleted.');})}>Delete permanently</button></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </>;

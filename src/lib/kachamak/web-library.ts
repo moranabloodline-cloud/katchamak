@@ -256,7 +256,6 @@ export async function chooseWebLibraryRoot(choose = true, signal?: AbortSignal) 
   }
 }
 // Dashboard Open and Account Choose both select the single library root.
-export const connectWebFolder = chooseWebLibraryRoot;
 
 /** Called directly by Save/Retry so the browser can renew access on a user gesture.
  * Do not reinitialize the library: that would discard the open editor's unsaved text.
@@ -438,7 +437,7 @@ export async function addProjectAttachment(file: File) {
   const stream = await (await folder.getFileHandle(name, { create: true })).createWritable();
   try { await stream.write(file); await stream.close(); } catch (error) { await stream.abort?.(); throw error; }
 }
-registerFolderStorage(() => useWebLibrary.getState().ready && !useWebLibrary.getState().pending && !useWebLibrary.getState().error && snapshot() === savedSnapshot, flushWebLibrary);
+registerFolderStorage(() => useWebLibrary.getState().ready && !useWebLibrary.getState().pending && !useWebLibrary.getState().error && snapshot() === savedSnapshot);
 
 
 

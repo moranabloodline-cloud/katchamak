@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useKachamak } from "@/lib/kachamak/store";
 import { DraftopusLoading } from "@/components/kachamak/DraftopusLoading";
 import { Dashboard } from "@/components/kachamak/Dashboard";
-import { ProjectFileStorage } from "@/components/kachamak/ProjectFileStorage";
+import { WebLibraryStorage } from "@/components/kachamak/WebLibraryStorage";
 import { Workspace } from "@/components/kachamak/Workspace";
 import { isDemoWorkspace, openDemoWorkspace } from "@/lib/kachamak/demo-workspace";
 
@@ -66,6 +66,6 @@ export default function Page() {
   if (!mounted || !hydrated) return <DraftopusLoading />;
   if (isDemoWorkspace()) return <DemoWorkspace/>;
 
-  return <ProjectFileStorage>{activeNovelId ? <Workspace /> : <Dashboard />}</ProjectFileStorage>;
+  return <WebLibraryStorage>{activeNovelId ? <Workspace /> : <Dashboard />}</WebLibraryStorage>;
 }
 
