@@ -417,7 +417,7 @@ ${graphicNovels&&print?`article.chapter figure:not(.comic-specimen):has(figcapti
 article.chapter figure:not(.comic-specimen):has(figcaption) img{display:block;margin-inline:auto;max-height:${graphicNovelCaptionedArtHeight(s)}mm}`:''}
 ${fictionLayout||quietFrontMatter?'.scene+p{text-indent:0}':''}
 ${selfHelp?`.chapter-head .number{font-family:${fontStacks[s.headingFont]};font-weight:700}
-article.chapter :is(h2,h3,h4,h5,h6)+p{text-indent:0}`:''}
+.chapter h2+p,.chapter h3+p,.chapter h4+p,.chapter h5+p,.chapter h6+p{text-indent:0}`:''}
 ${s.initial==='Normal'?'':'.opening::first-letter{font-family:'+fontStacks[s.headingFont]+';color:'+accent+';'+(s.initial==='Drop cap'?'float:left;font-size:3em;line-height:.85;margin:.07em .08em 0 0':'font-size:1.9em;line-height:.9')+'}'}
 .title-page{text-align:center;padding-top:${print?h*.19+'mm':'4em'}}.title-page p{text-align:center;text-indent:0}.contents p{text-indent:0;text-align:left;margin:.4em 0}.contents a{text-decoration:none}
 ${rules}

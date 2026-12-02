@@ -830,6 +830,7 @@ assert.deepEqual(selfHelpEdition.sections.map(section=>section.title),['Title pa
 const selfHelpHtml=htmlEdition(selfHelpEdition,selfHelpStyle);
 assert.match(selfHelpHtml,/size:139\.7mm 209\.55mm;margin:20mm 18mm 25mm 23mm/);
 assert.match(selfHelpHtml,/h2,h3,h4,h5,h6\{font-size:1\.25em;font-style:normal;text-align:left;/);
+assert.match(selfHelpHtml,/\.chapter h2\+p,\.chapter h3\+p,\.chapter h4\+p,\.chapter h5\+p,\.chapter h6\+p\{text-indent:0\}/);
 assert.match(selfHelpHtml,/article#matter-title-page,article#matter-copyright,article#matter-dedication,article#matter-contents\{page:titleleaf\}/);
 const selfHelpEpub=unzipSync(new Uint8Array(await epubEdition(selfHelpEdition,selfHelpStyle).arrayBuffer()));
 assert.match(strFromU8(selfHelpEpub['Book/section-4.xhtml']),/<h2>Try it today<\/h2>[^]*<ol>/);
