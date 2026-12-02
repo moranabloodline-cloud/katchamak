@@ -137,7 +137,7 @@ export async function wordEdition(book:Publication,s:BookStyle){
       const italicTitle=chapter&&node.parentElement?.classList.contains('chapter-head')&&s.chapterItalic;
       const poetry=s.sampleGenre==='Poetry';
       const stanza=poetry&&node.matches('pre,.verse');
-      const startsStanza=stanza&&node.previousElementSibling?.matches('pre,.verse');
+      const startsStanza=stanza&&node.classList.contains('stanza-gap');
       const emptyVerseLine=poetry&&tag==='P'&&node.childNodes.length===1&&node.firstElementChild?.tagName==='BR';
       const format:IRunOptions={font:h?s.headingFont:s.bodyFont,color:h?s.heading.slice(1):decoration?accent:ink,bold:(h&&!italicTitle)||!!node.closest('th'),italics:italicTitle||block?.italic,size:Math.round(2*(chapter?s.headingSize:s.size*(block?.size??1)))};
       let lead:TextRun|undefined;

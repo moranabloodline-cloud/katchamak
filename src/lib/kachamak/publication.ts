@@ -105,6 +105,11 @@ function markVerseStanzas(body:HTMLElement){
       paragraph.classList.add('verse');
     }
   }
+  // Paged.js rewrites adjacent-sibling CSS before pagination. Mark the gap
+  // explicitly so preview, print and the reflowable edition use the same break.
+  for(const stanza of body.querySelectorAll('pre,.verse')){
+    if(stanza.previousElementSibling?.matches('pre,.verse'))stanza.classList.add('stanza-gap');
+  }
 }
 function openingBody(html:string,poetry=false){
   const doc=document.createElement('div');doc.innerHTML=html;
@@ -174,7 +179,7 @@ function genreOpening(s:BookStyle,genre:NonNullable<BookStyle['sampleGenre']>,ar
     const availableHeight=trims[s.trim][1]-s.top-s.bottom;
     return '<figure style="margin:0;break-inside:avoid"><img src="publish-samples/'+p.picture+'.webp" alt="'+escapeText(p.alt)+'" style="display:block;width:100%;max-height:'+Math.round(availableHeight*.72)+'mm;object-fit:contain"/><figcaption style="margin-top:.7em">'+escapeText(p.caption)+'</figcaption></figure>';
   }).join('');
-  const html=chapterHead(sample.title,1,s,art)+opening(passages);
+  const html=chapterHead(sample.title,1,s,art)+openingBody(passages,genre==='Poetry').innerHTML;
   return {title:sample.title,lang:'en',author:'',sections:[{id:'genre-sample',kind:'chapter',title:sample.title,html}]};
 }
 function bookLanguage(language?:string){
@@ -365,7 +370,7 @@ pre,.verse{white-space:pre-wrap;font-family:inherit}blockquote,aside,.letter,pre
 .opening{text-indent:${s.firstIndent?s.indent:0}em}.lead{font-variant:${s.smallCaps?'small-caps':'normal'}}
 ${poetry?`article.chapter p{white-space:pre-wrap}article.chapter p:empty{min-height:${s.leading}em}
 article.chapter .verse,article.chapter pre{margin:0;orphans:2;widows:2}
-article.chapter .verse+.verse,article.chapter .verse+pre,article.chapter pre+.verse,article.chapter pre+pre{margin-top:${s.paragraphGap||s.leading}em}
+article.chapter .stanza-gap{margin-top:${s.paragraphGap||s.leading}em}
 article.chapter .verse .lead{font-variant:normal}`:''}
 ${fictionLayout?'.scene+p{text-indent:0}':''}
 ${s.initial==='Normal'?'':'.opening::first-letter{font-family:'+fontStacks[s.headingFont]+';color:'+accent+';'+(s.initial==='Drop cap'?'float:left;font-size:3em;line-height:.85;margin:.07em .08em 0 0':'font-size:1.9em;line-height:.9')+'}'}

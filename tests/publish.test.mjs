@@ -514,11 +514,11 @@ const poem={...book().sections.binder[0],id:'poem-1',title:'Low tide in Čačak'
 const poetryBook={...book(),sections:{...book().sections,binder:[poem]},publishManuscript:undefined};
 const poetryEdition=publication(poetryBook,poetryStyle);
 const poetryBody=poetryEdition.sections.find(section=>section.kind==='chapter').html;
-assert.match(poetryBody,/<p class="verse">Even the tide was slow\.<br>    A bell rang twice\.<\/p><pre>Први стих\nДруги стих<\/pre><p><br><\/p>/);
+assert.match(poetryBody,/<p class="verse">Even the tide was slow\.<br>    A bell rang twice\.<\/p><pre class="stanza-gap">Први стих\nДруги стих<\/pre><p><br><\/p>/);
 assert.match(poetryBody,/<p class="opening"><span class="lead">A line by itself\.<\/span><\/p><p>Another separate line\.<\/p>/);
 const poetryHtml=htmlEdition(poetryEdition,poetryStyle);
 assert.match(poetryHtml,/chapter-head h1\{[^}]*font-style:italic;font-weight:400/);
-assert.match(poetryHtml,/article\.chapter pre\+pre\{margin-top:1\.32em\}/);
+assert.match(poetryHtml,/article\.chapter \.stanza-gap\{margin-top:1\.32em\}/);
 assert.ok(!publication(poetryBook,shortStoriesStyle).sections.find(section=>section.kind==='chapter').html.includes('class="verse"'));
 const poetryEpub=unzipSync(new Uint8Array(await epubEdition(poetryEdition,poetryStyle).arrayBuffer()));
 const poemXhtml=strFromU8(poetryEpub['Book/section-4.xhtml']);
@@ -574,6 +574,7 @@ for(const node of house().children){
   if(node.title==='Poetry'){
     assert.equal(sampleDOM.querySelectorAll('p.verse').length,3);
     assert.equal(sampleDOM.querySelectorAll('p.verse br').length,9);
+    assert.equal(sampleDOM.querySelectorAll('p.verse.stanza-gap').length,2);
   }
   if(['Comics','Graphic Novels',"Children's Books"].includes(node.title)){
     assert(sampleDOM.querySelector('figure img').getAttribute('src').endsWith('.webp'));
