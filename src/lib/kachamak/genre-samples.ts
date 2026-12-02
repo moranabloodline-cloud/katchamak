@@ -127,7 +127,7 @@ export const genreSamples:Record<HouseGenre,GenreSample> = {
   },
   "Children's Books": {
     title:'A Moon for Pip',
-    passages:[{picture:'pocket-moon',alt:'Pip, a little mouse in a yellow coat, peers into a moonlit garden puddle.',caption:'Pip found the moon in a puddle. “There you are!”'}]
+    passages:[{picture:'pocket-moon',alt:'Pip, a little mouse in a yellow coat, peers into a moonlit garden puddle.',caption:'Pip found the moon in a puddle.\n“There you are!”'}]
   },
   'Young Adult': {
     title:'The Backup Singer',

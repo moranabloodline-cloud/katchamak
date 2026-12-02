@@ -29,6 +29,7 @@ export const trims = {
   A5:[148,210], A4:[210,297], 'US Letter':[215.9,279.4]
 } as const;
 export const alignments = ['left','center','right','justify'] as const;
+export const maxBookBodySize = 32;
 export const ornaments = ['None','Rule','Diamonds','Stars','Fleuron'] as const;
 export const glyphs = {None:'',Rule:'―',Diamonds:'◇',Stars:'✧  ✧  ✧',Fleuron:'❦'};
 export const blockNames = ['Quote','Subheading','Letter','Verse','Aside'] as const;
@@ -38,7 +39,7 @@ const color=z.string().regex(/^#[a-f0-9]{6}$/i);
 const block=z.object({italic:z.boolean(),size:number(.7,2),align:z.enum(alignments),rule:z.boolean()});
 const schema=z.object({
   sampleGenre:z.enum(houseGenres).optional(),
-  bodyFont:z.enum(fonts), headingFont:z.enum(fonts), size:number(8,20), headingSize:number(14,48),
+  bodyFont:z.enum(fonts), headingFont:z.enum(fonts), size:number(8,maxBookBodySize), headingSize:number(14,48),
   leading:number(1,2.4), paragraphGap:number(0,2), indent:number(0,3), align:z.enum(alignments), hyphens:z.boolean(),
   numbering:z.enum(['Arabic','Roman','None']), chapterAlign:z.enum(['left','center','right']), chapterItalic:z.boolean().optional(), sink:number(0,30),
   ornament:z.enum(ornaments), chapterGap:number(.3,4), chapterImage:z.string().regex(/^gallery:.+$/).optional(),
@@ -46,6 +47,7 @@ const schema=z.object({
   divider:z.enum(ornaments), dividerGap:number(.25,4), blocks:z.object({Quote:block,Subheading:block,Letter:block,Verse:block,Aside:block}),
   trim:z.enum(Object.keys(trims) as [keyof typeof trims,...(keyof typeof trims)[]]),
   artworkOnlyPages:z.boolean().optional(),
+  pictureBookPages:z.boolean().optional(),
   top:number(8,40),bottom:number(8,40),inner:number(8,40),outer:number(8,40),
   folios:z.boolean(),running:z.boolean(),recto:z.boolean(),ink:color,heading:color,accent:color,
   pages:z.array(z.enum(specialPages)).max(specialPages.length),
@@ -55,6 +57,9 @@ export type BookStyle=z.infer<typeof schema>;
 // Leave room for a chapter heading and caption on a page with an illustration.
 export function graphicNovelCaptionedArtHeight(s:BookStyle){
   return Math.floor((trims[s.trim][1]-s.top-s.bottom)*.78);
+}
+export function pictureBookArtHeight(s:BookStyle){
+  return Math.floor((trims[s.trim][1]-s.top-s.bottom)*.68);
 }
 export type BlockName=typeof blockNames[number];
 export type SpecialPage=typeof specialPages[number];

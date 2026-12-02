@@ -1,7 +1,7 @@
 'use client';
 import {useState,type ReactNode} from 'react';
 import {ChevronDown} from 'lucide-react';
-import {alignments,baseStyle,blockNames,fonts,ornaments,specialPages,trims,type BlockName,type BookStyle} from '@/lib/kachamak/book-style';
+import {alignments,baseStyle,blockNames,fonts,maxBookBodySize,ornaments,specialPages,trims,type BlockName,type BookStyle} from '@/lib/kachamak/book-style';
 import type {Novel} from '@/lib/kachamak/types';
 import type {Proof} from '@/lib/kachamak/publication';
 import {GalleryImagePicker} from './GalleryImagePicker';
@@ -40,7 +40,7 @@ export function PublishTools({novel,name,style:s,change,save,inspect,print}:{nov
       {(s.sampleGenre==='Comics'||s.sampleGenre==='Graphic Novels')&&<p className="text-xs text-muted-foreground">These fonts apply to editable text and captions. Lettering in imported artwork is part of the image.</p>}
       <Pick label="Body font" options={fonts} value={s.bodyFont} change={v=>patch('bodyFont',v)}/>
       <Pick label="Heading font" options={fonts} value={s.headingFont} change={v=>patch('headingFont',v)}/>
-      <Amount label="Body size (pt)" value={s.size} min={8} max={20} step={.5} change={v=>patch('size',v)}/>
+      <Amount label="Body size (pt)" value={s.size} min={8} max={maxBookBodySize} step={.5} change={v=>patch('size',v)}/>
       <Amount label="Heading size (pt)" value={s.headingSize} min={14} max={48} step={1} change={v=>patch('headingSize',v)}/>
       <Amount label="Line height" value={s.leading} min={1} max={2.4} step={.05} change={v=>patch('leading',v)}/>
       <Amount label="Paragraph gap (em)" value={s.paragraphGap} min={0} max={2} change={v=>patch('paragraphGap',v)}/>
@@ -49,6 +49,8 @@ export function PublishTools({novel,name,style:s,change,save,inspect,print}:{nov
       <Check label="Automatic hyphenation" value={s.hyphens} change={v=>patch('hyphens',v)}/>
     </Group>
     <Group title="Chapter design">
+      {(s.sampleGenre==="Children's Books"||s.pictureBookPages)&&<Check label="Picture-book pages" value={s.pictureBookPages??false} change={v=>patch('pictureBookPages',v||undefined)}/>}
+      {s.pictureBookPages&&<p className="text-xs text-muted-foreground">Binder items start on separate pages. Their titles stay in navigation.</p>}
       <Pick label="Numbering" options={['Arabic','Roman','None']} value={s.numbering} change={v=>patch('numbering',v)}/>
       <Pick label="Title alignment" options={['left','center','right']} value={s.chapterAlign} change={v=>patch('chapterAlign',v)}/>
       {s.sampleGenre==='Poetry'&&<Check label="Italic titles" value={s.chapterItalic??false} change={v=>patch('chapterItalic',v||undefined)}/>}

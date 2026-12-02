@@ -1,5 +1,5 @@
 import {AlignmentType,Bookmark,BorderStyle,Document,ExternalHyperlink,Footer,Header,HeadingLevel,ImageRun,InternalHyperlink,LevelFormat,Packer,PageNumber,Paragraph,SectionType,Table,TableBorders,TableCell,TableLayoutType,TableRow,TextRun,VerticalAlignTable,WidthType,type INumberingOptions,type IParagraphOptions,type IRunOptions,type ISectionOptions,type ParagraphChild} from 'docx';
-import {type BookStyle,graphicNovelCaptionedArtHeight,trims} from './book-style';
+import {type BookStyle,graphicNovelCaptionedArtHeight,pictureBookArtHeight,trims} from './book-style';
 import {imageBytes} from './publish-export';
 import type {Publication} from './publication';
 import {tableProperties} from './editor-table-format';
@@ -22,8 +22,10 @@ export async function wordEdition(book:Publication,s:BookStyle){
       return {data:imageBytes(canvas.toDataURL('image/png')),width:picture.width,height:picture.height};
     })());
     const img=await art.get(src)!;
-    const maxHeight=graphicNovels&&el.closest('figure')?.querySelector('figcaption')?
-      graphicNovelCaptionedArtHeight(s):height-s.top-s.bottom-5;
+    const figure=el.closest('figure');
+    let maxHeight=height-s.top-s.bottom-5;
+    if(s.pictureBookPages&&!figure?.classList.contains('comic-sheet'))maxHeight=pictureBookArtHeight(s);
+    else if(graphicNovels&&figure?.querySelector('figcaption'))maxHeight=graphicNovelCaptionedArtHeight(s);
     const factor=Math.min(1,(width-s.inner-s.outer)*96/25.4/img.width,maxHeight*96/25.4/img.height,el.classList.contains('chapter-art')?85/img.height:1);
     return new ImageRun({type:'png',data:img.data,transformation:{width:Math.max(1,Math.round(img.width*factor)),height:Math.max(1,Math.round(img.height*factor))},altText:{name:el.alt||'Illustration',description:el.alt||'',title:el.alt||''}});
   };
@@ -144,7 +146,10 @@ export async function wordEdition(book:Publication,s:BookStyle){
       const startsStanza=stanza&&node.classList.contains('stanza-gap');
       const emptyVerseLine=poetry&&tag==='P'&&node.childNodes.length===1&&node.firstElementChild?.tagName==='BR';
       const comicCaption=(s.sampleGenre==='Comics'||graphicNovels)&&tag==='FIGCAPTION';
-      const format:IRunOptions={font:h?s.headingFont:s.bodyFont,color:h?s.heading.slice(1):decoration?accent:ink,bold:(h&&!italicTitle)||!!node.closest('th'),italics:italicTitle||comicCaption||block?.italic,size:Math.round(2*(chapter?s.headingSize:s.size*(block?.size??1)))};
+      const copyright=s.pictureBookPages&&!!node.closest('#matter-copyright');
+      const authorCredit=s.pictureBookPages&&tag==='P'&&node.parentElement?.classList.contains('title-page');
+      const size=copyright?(h?20:11):authorCredit?14:chapter?s.headingSize:s.size*(block?.size??1);
+      const format:IRunOptions={font:h?s.headingFont:s.bodyFont,color:h?s.heading.slice(1):decoration?accent:ink,bold:(h&&!italicTitle)||!!node.closest('th'),italics:italicTitle||comicCaption||block?.italic,size:Math.round(2*size)};
       let lead:TextRun|undefined;
       if(open && s.initial!=='Normal'){
         // Match the opening punctuation and the first letter with its combining marks as a single initial.
@@ -174,11 +179,12 @@ export async function wordEdition(book:Publication,s:BookStyle){
       // figure content in either caption order, stopping at the figure boundary.
       const nextInFigure=header?.tagName==='FIGURE'?node.nextElementSibling:null;
       const keepWithCaption=nextInFigure!==null&&(tag==='FIGCAPTION'||nextInFigure.tagName==='FIGCAPTION');
+      const pictureBookImage=s.pictureBookPages&&(tag==='IMG'||(tag==='P'&&!node.textContent?.trim()&&node.querySelector('img')));
       const settings:IParagraphOptions={
         heading:h?headingLevels[Number(tag[1])-1]:undefined,keepNext:h||chapterHeader||keepWithCaption,widowControl:stanza||undefined,
-        alignment:decorated?AlignmentType.CENTER:opts.alignment??alignment[block?.align??s.align],
+        alignment:decorated||pictureBookImage?AlignmentType.CENTER:opts.alignment??alignment[block?.align??s.align],
         indent:opts.indent??{firstLine:tag==='P'&&!node.closest('td,th')&&!block&&!opts.alignment&&(!open||s.firstIndent)?Math.round(s.indent*space):0},
-        spacing:{line:Math.round(240*s.leading),before:headerStart?mm(height*(titlePage ? .19 : s.sink/100)):decorated?Math.round(space*s.dividerGap):startsStanza?Math.round(space*(s.paragraphGap||s.leading)):undefined,after:Math.round(space*(titleEnd?s.chapterGap:decorated?s.dividerGap:stanza?0:s.paragraphGap))},
+        spacing:{line:Math.round(240*(copyright?1.35:authorCredit?1.3:s.leading)),before:headerStart?mm(height*(titlePage ? .19 : s.sink/100)):decorated?Math.round(space*s.dividerGap):startsStanza?Math.round(space*(s.paragraphGap||s.leading)):undefined,after:Math.round(space*(titleEnd?s.chapterGap:decorated?s.dividerGap:stanza?0:s.paragraphGap))},
         border:block?.rule?{left:{style:BorderStyle.SINGLE,color:accent,size:8,space:6}}:undefined,
         children:content
       };
@@ -188,7 +194,7 @@ export async function wordEdition(book:Publication,s:BookStyle){
   }
   const sections:ISectionOptions[]=[];
   for(const section of book.sections){
-    const root=document.createElement('article');root.innerHTML=section.html;
+    const root=document.createElement('article');root.id=section.id;root.innerHTML=section.html;
     const children=await blocks(root);
     children.unshift(new Paragraph({spacing:{line:1,after:0},children:[new Bookmark({id:ids.get(section.id)!,children:[new TextRun({text:'',size:2})]})]}));
     sections.push({properties:{titlePage:section.id==='matter-title-page',type:s.recto&&section.kind==='chapter'?SectionType.ODD_PAGE:SectionType.NEXT_PAGE,page:{size:{width:mm(width),height:mm(height)},margin:{top:mm(s.top),bottom:mm(s.bottom),left:mm(s.inner),right:mm(s.outer),header:mm(s.top/2),footer:mm(s.bottom/2)}}},

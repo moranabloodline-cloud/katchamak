@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 18;
+export const houseStyleCatalogVersion = 19;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -236,6 +236,20 @@ const graphicNovels = preset('Graphic Novels', illustrated, {
   ink:'#000000', heading:'#000000', accent:'#000000',
 });
 
+const legacyChildrensBooks = preset("Children's Books", illustrated, {
+  trim:'8.5 × 8.5 in', bodyFont:'Trebuchet MS', headingFont:'Georgia', size:16,
+  leading:1.45, headingSize:28, chapterAlign:'center', paragraphGap:.65, chapterGap:.75,
+  top:18, bottom:20, inner:22, outer:18, pages:['Title page','Copyright'],
+});
+// K Is for Kindness and Not Pop-Pop use the square trim. Book Dash's
+// A House for Mouse and Little Goat leave room for short, large-type passages.
+const childrensBooks = preset("Children's Books", illustrated, {
+  trim:'8.5 × 8.5 in', bodyFont:'Nunito', headingFont:'Balsamiq Sans',
+  size:24, leading:1.25, headingSize:42, chapterAlign:'center', chapterGap:.8, paragraphGap:.45,
+  pictureBookPages:true, top:16, bottom:16, inner:18, outer:16,
+  ink:'#000000', heading:'#000000', accent:'#000000', pages:['Title page','Copyright'],
+});
+
 export const houseStyles = [
   literaryFiction,
   fantasy,
@@ -252,12 +266,7 @@ export const houseStyles = [
   poetry,
   comics,
   graphicNovels,
-  // Picture-book treatment for ages 3–7: https://www.taylor.com/blog/a-guide-to-printing-childrens-books
-  preset("Children's Books", illustrated, {
-    trim:'8.5 × 8.5 in', bodyFont:'Trebuchet MS', headingFont:'Georgia', size:16,
-    leading:1.45, headingSize:28, chapterAlign:'center', paragraphGap:.65, chapterGap:.75,
-    top:18, bottom:20, inner:22, outer:18, pages:['Title page','Copyright']
-  }),
+  childrensBooks,
   preset('Young Adult', fiction, {
     trim:'5 × 7 in', size:11.5, leading:1.4, headingFont:'Trebuchet MS',
     headingSize:21, indent:1, sink:5, top:15, bottom:18, inner:20, outer:14
@@ -321,6 +330,7 @@ const revisions = [
   {version:16, previous:legacyPoetry, replacement:poetry},
   {version:17, previous:legacyComics, replacement:comics},
   {version:18, previous:legacyGraphicNovels, replacement:graphicNovels},
+  {version:19, previous:legacyChildrensBooks, replacement:childrensBooks},
 ].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
 const originalGenres=new Map([...houseStyles.map(p=>[settingsKey(p.style),p.name] as const),
   ...revisions.map(p=>[p.originalKey,p.name] as const)]);
