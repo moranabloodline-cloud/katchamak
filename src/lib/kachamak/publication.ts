@@ -320,7 +320,7 @@ export function projectStyleProof(book:Novel,s:BookStyle,proof:Proof,sample:Chap
 export function bookCss(s:BookStyle,medium:'print'|'screen'|'ebook'){
   const print=medium==='print',reader=medium==='ebook';
   const fictionLayout=s.bodyFont==='EB Garamond'
-    ? s.sampleGenre==='Literary Fiction'||s.sampleGenre==='Fantasy'||s.sampleGenre==='Science Fiction'
+    ? s.sampleGenre==='Literary Fiction'||s.sampleGenre==='Fantasy'||s.sampleGenre==='Science Fiction'||s.sampleGenre==='Suspense'
     : (s.bodyFont==='Source Serif 4'&&(s.sampleGenre==='Fantasy'||s.sampleGenre==='Mystery'))||
       (s.bodyFont==='Tinos'&&s.sampleGenre==='Thriller');
   const accent=reader?'currentColor':s.accent;
