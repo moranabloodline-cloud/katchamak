@@ -303,10 +303,31 @@ assert.deepEqual(currentCatalog.sections.publish[0].children,[
 ]);
 assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[previousCatalog]},90).novels,[currentCatalog]);
 assert.equal(refreshHouseStyles(currentCatalog),currentCatalog);
+const mystery=house().children[3];
+const legacyMystery={...legacy,sampleGenre:'Mystery',trim:'5.25 × 8 in',bodyFont:'Georgia',headingFont:'Cambria',
+  size:11,leading:1.35,headingSize:22,numbering:'Arabic',sink:6,indent:1,outer:15};
+const stockMystery={...mystery,bookStyle:legacyMystery,links:[literary.id]};
+const editedMystery={...stockMystery,id:'edited-mystery',bookStyle:{...legacyMystery,leading:1.45}};
+const catalogV7={...currentCatalog,publishStyleCatalogVersion:7,sections:{...currentCatalog.sections,
+  publish:[{...house(),children:[literary,fantasy,science,stockMystery,editedMystery]}]
+}};
+const mysteryUpgrade=refreshHouseStyles(catalogV7);
+assert.deepEqual(mysteryUpgrade.sections.publish[0].children,[
+  literary,fantasy,science,{...stockMystery,bookStyle:mystery.bookStyle},editedMystery,
+]);
+assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV7]},91).novels,[mysteryUpgrade]);
+assert.equal(refreshHouseStyles(mysteryUpgrade),mysteryUpgrade);
+const mysteryStyle=mystery.bookStyle;
+assert.deepEqual([mysteryStyle.trim,mysteryStyle.bodyFont,mysteryStyle.headingFont,mysteryStyle.size,mysteryStyle.leading,mysteryStyle.headingSize],
+  ['5.25 × 8 in','Source Serif 4','Source Serif 4',11.5,1.32,23]);
+assert.deepEqual([mysteryStyle.inner,mysteryStyle.outer,mysteryStyle.top,mysteryStyle.bottom],[23,16,18,30]);
+assert.deepEqual(mysteryStyle.pages,['Title page','Copyright']);
+const mysteryHtml=htmlEdition(publication(book(),mysteryStyle),mysteryStyle);
+assert.ok(mysteryHtml.includes('.scene+p{text-indent:0}')&&mysteryHtml.includes('article.chapter{break-before:page}'));
 const {bookFontCss,bookFontAssets}=await import('../src/lib/kachamak/publish-fonts.ts');
 const {readFileSync}=await import('node:fs');
 for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif-4','cormorant-garamond']],
-  [science,['eb-garamond','source-sans-3']]]){
+  [science,['eb-garamond','source-sans-3']],[mystery,['source-serif-4']]]){
   const s=node.bookStyle,assets=bookFontAssets(s);
   assert.deepEqual(assets.licenses,expected.map(prefix=>prefix+'-LICENSE.txt'));
   assert.deepEqual(assets.faces.map(({file})=>file),

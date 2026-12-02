@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 7;
+export const houseStyleCatalogVersion = 8;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -91,14 +91,23 @@ const scienceFiction = preset('Science Fiction', previousScienceFiction.style, {
   headingFont:'Source Sans 3',
 });
 
+const legacyMystery = preset('Mystery', fiction, {
+  trim:'5.25 × 8 in', bodyFont:'Georgia', headingFont:'Cambria',
+  headingSize:22, sink:6, divider:'Diamonds', indent:1, outer:15,
+});
+// Horowitz's Penguin paperbacks use Fournier for the body and chapter headings.
+const mystery = preset('Mystery', paperbackFiction, {
+  trim:'5.25 × 8 in', bodyFont:'Source Serif 4', headingFont:'Source Serif 4',
+  size:11.5, leading:1.32, headingSize:23, indent:1.1,
+  numbering:'Arabic', chapterAlign:'center', sink:9, recto:false,
+  top:18, bottom:30, inner:23, outer:16,
+});
+
 export const houseStyles = [
   literaryFiction,
   fantasy,
   scienceFiction,
-  preset('Mystery', fiction, {
-    trim:'5.25 × 8 in', bodyFont:'Georgia', headingFont:'Cambria',
-    headingSize:22, sink:6, divider:'Diamonds', indent:1, outer:15
-  }),
+  mystery,
   preset('Thriller', fiction, {
     trim:'5.25 × 8 in', bodyFont:'Cambria', headingFont:'Arial', headingSize:25,
     chapterAlign:'left', sink:3, chapterGap:1, leading:1.3, indent:1, outer:15
@@ -202,6 +211,7 @@ const revisions = [
   {version:6, previous:legacyScienceFiction, replacement:scienceFiction},
   {version:7, previous:previousFantasy, replacement:fantasy},
   {version:7, previous:previousScienceFiction, replacement:scienceFiction},
+  {version:8, previous:legacyMystery, replacement:mystery},
 ].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
 const originalGenres=new Map([...houseStyles.map(p=>[settingsKey(p.style),p.name] as const),
   ...revisions.map(p=>[p.originalKey,p.name] as const)]);

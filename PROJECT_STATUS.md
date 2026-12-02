@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-02 — Mystery u Publishu.** Fabrički stil koristi 5,25 × 8 in, ugrađeni Source Serif 4 za osnovni tekst 11,5/15,18 pt i centrirane naslove poglavlja od 23 pt. Katalog v8 ažurira fabrički Mystery uz isti ID i veze. Prilagođeni stilovi čuvaju podešavanja.
+
 > **2026-12-02 — Tipografija žanrovskih izdanja u Publishu.** Fabrički Literary Fiction koristi EB Garamond za tekst i naslove. Fantasy koristi Source Serif 4 za tekst i Cormorant Garamond za naslove. Science Fiction koristi EB Garamond za tekst i Source Sans 3 za naslove. Katalog v7 ažurira postojeće fabričke stilove i čuva podešavanja koja je korisnik menjao. Pregled i izvoz koriste pune fontove sa otvorenim licencama.
 
 > **2026-12-02 — Science Fiction u Publishu.** Fabrički stil za crno-beli meki povez bez prepusta zadržava format 5,5 × 8,5 in i koristi ugrađeni EB Garamond 11,5/15,5 pt, naslove od 24 pt i crnu štampu. Postojeći fabrički stil dobija izmene kataloga v6 uz isti ID i veze.
@@ -986,6 +988,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-12-02 — Podešavanja za Mystery.** Penguinova meka izdanja [The Word Is Murder](https://cdn.penguin.co.uk/dam-assets/books/9781784757236/9781784757236-sample.pdf) i [Marble Hall Murders](https://cdn.penguin.co.uk/dam-assets/books/9781804943007/9781804943007-sample.pdf) koriste Fournier za tekst i naslove. [The Thursday Murder Club](https://cdn.penguin.co.uk/dam-assets/books/9780241988268/9780241988268-sample.pdf) koristi Garamond za tekst i Cheddar Gothic Serif za brojeve poglavlja. Fabrički stil koristi [otvorenu interpretaciju Fourniera](https://blog.adobe.com/en/publish/2021/03/04/source-serif-gets-optical-sizes), obostrane margine 23 mm unutra i 16 mm spolja, 18 mm gore i 30 mm dole. Pasusi su obostrano poravnati, bez dodatnog razmaka i sa uvlačenjem od 1,1 em. Početak poglavlja i pasus posle preloma scene su bez uvlačenja. Poglavlja počinju na sledećoj strani, brojevi strana stoje dole u sredini, a naslovna i autorskopravna strana su uključene. [KDP mere i margine](https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6).
 
 - **2026-12-02 — Fontovi prema tipografiji objavljenih izdanja.** Izdanja [Giovanni’s Room](https://www.foliosociety.com/uk/giovanni-s-room) i [Their Eyes Were Watching God](https://www.foliosociety.com/uk/their-eyes-were-watching-god) koriste Garamond za tekst. [The Hobbit](https://www.foliosociety.com/uk/the-hobbit) i [The Lord of the Rings](https://www.foliosociety.com/uk/the-lord-of-the-rings) koriste Fournier i naslovni font Omnia. Fantasy koristi [Adobeovu interpretaciju Fourniera](https://blog.adobe.com/en/publish/2021/03/04/source-serif-gets-optical-sizes) uz [Cormorant Garamond](https://github.com/CatharsisFonts/Cormorant), napravljen za naslove. Kombinacija Garamonda i savremenog naslovnog fonta u Science Fiction prati izdanja [Consider Phlebas](https://www.foliosociety.com/uk/consider-phlebas) i [Use of Weapons](https://www.foliosociety.com/uk/use-of-weapons).
 
