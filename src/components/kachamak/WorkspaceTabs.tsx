@@ -114,7 +114,8 @@ export function WorkspaceTabs({novel,openTab}:{novel:Novel;openTab:(key:TabKey)=
   const demo=isDemoWorkspace();
   const [pendingDelete,setPendingDelete]=useState<{key:TabKey;label:string;projectId:string}|null>(null);
   const [pendingClone,setPendingClone]=useState<{key:WorkspaceTabKey;label:string;color?:string;projectId:string}|null>(null);
-  useEffect(()=>{setPendingDelete(null);setPendingClone(null);},[novel.id]);
+  const [dialogProject,setDialogProject]=useState(novel.id);
+  if(dialogProject!==novel.id){setDialogProject(novel.id);setPendingDelete(null);setPendingClone(null);}
   useEffect(()=>{
     const current=useKachamak.getState();
     if(current.activeNovelId!==novel.id || !current.novels.includes(novel))return;

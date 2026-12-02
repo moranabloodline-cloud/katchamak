@@ -207,7 +207,7 @@ export function CanvasStoryBoard({page, board, novel, change, openNote, onShowPa
   const hasSavedZoom = savedZoom >= minStoryZoom && savedZoom <= maxStoryZoom;
   const zoom = hasSavedZoom ? savedZoom : 1;
   const zoomRef = useRef(zoom);
-  zoomRef.current = zoom;
+  useLayoutEffect(() => { zoomRef.current = zoom; }, [zoom]);
 
   const setZoom = useCallback((next: number, precision = 100) => {
     const level = Math.max(minStoryZoom, Math.min(maxStoryZoom, Math.round(next * precision) / precision));

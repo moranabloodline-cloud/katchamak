@@ -136,6 +136,7 @@ export function CanvasBoard({novel,page,byId,change,open,describe,showTree,openM
     setSelected(rowId);setSelectedCell({rowId,column:Number(lane.dataset.column)});
   }
   const edgePrefix=useId();
+  const titleId=useId();
   const columnEdges=useMemo(()=>{
     const inside=new Map<string,string[]>();
     for(const b of [...page.blocks,...heldLines]){
@@ -611,9 +612,9 @@ export function CanvasBoard({novel,page,byId,change,open,describe,showTree,openM
   };
   const resetTool=()=>{setTool('select');setFrom(null);cancelGesture();};
   const btn=(label:string,Icon:typeof Plus,fn:()=>void,pressed?:boolean)=><button type="button" title={label} aria-label={label} aria-pressed={pressed} className="cv-icon" onClick={fn}><Icon size={16}/></button>;
-  return <section className="cv-board-shell flex-1" aria-label="Canvas board" aria-description={page.title}>
+  return <section className="cv-board-shell flex-1" role="region" aria-label="Canvas board" aria-describedby={titleId}>
     <div className="cv-board-main"><header className="cv-board-head"><button type="button" className="md:hidden" aria-label="Show canvas tree" onClick={showTree}><ListTree size={16}/></button>
-      {mindMap?<GitFork size={16} className="cv-icon-tone" data-tool-category="connections"/>:<Layers size={16}/>}<h2>{page.title}</h2>
+      {mindMap?<GitFork size={16} className="cv-icon-tone" data-tool-category="connections"/>:<Layers size={16}/>}<h2 id={titleId}>{page.title}</h2>
       {focused&&!page.locked&&tool==='select'&&<div className="cv-selection-tools">
         {canAddBranch(focused)&&<button type="button" aria-label="Add branch" title="Add branch"
           className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"

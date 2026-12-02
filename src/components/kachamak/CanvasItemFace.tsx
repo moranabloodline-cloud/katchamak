@@ -19,7 +19,8 @@ export function CanvasItemFace({block:b,novel,source,locked,open,describe,toggle
   const video=b.videoUrl&&canvasVideo(b.videoUrl);
   const destination=b.target && (b.target.kind==='web'?<a className="cv-link" href={b.target.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={13}/>{b.title||describe(b.target)}</a>:
     <button type="button" className="cv-link" onClick={()=>b.target&&open(b.target)}><ArrowUpRight size={14}/>{describe(b.target)}</button>);
-  const excerpt=useMemo(()=>b.layout==='note'&&source?contentText(source.content).slice(0,190):'',[source?.content,b.layout]);
+  const sourceContent=source?.content;
+  const excerpt=useMemo(()=>b.layout==='note'&&sourceContent?contentText(sourceContent).slice(0,190):'',[sourceContent,b.layout]);
   const body=b.text || excerpt;
   return <div className={'cv-face cv-face-'+b.layout}>
     {b.layout==='color'&&<div className="cv-swatch" style={{backgroundColor:b.color}}/>}

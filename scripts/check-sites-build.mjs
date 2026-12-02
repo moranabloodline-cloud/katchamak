@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
+import path from "node:path";
+import { previousStaticAssets } from "./package-sites.mjs";
 import { sourceVersion } from "./source-version.mjs";
 
 const expected = sourceVersion();
@@ -12,6 +14,21 @@ assert.equal(version.sourceTree, expected.sourceTree, "The package must match al
 assert.equal(version.dirty, false);
 const snapshot = await (await app.fetch(new Request("https://kachamak.invalid/app-version.json"))).json();
 assert.deepEqual(snapshot, expected);
+const expectedStaticAssets = {};
+const previousWorkers = (process.env.KATCHAMAK_PREVIOUS_SITES_WORKER ?? '').split(path.delimiter).filter(Boolean);
+if (previousWorkers.length) {
+  const primaryAssets = JSON.parse(source.slice('const ASSETS='.length, source.indexOf(';\nconst APP_BUILD=')));
+  for (const workerPath of previousWorkers) {
+    Object.assign(expectedStaticAssets, await previousStaticAssets(workerPath, {...expectedStaticAssets, ...primaryAssets}));
+  }
+  for (const [asset, base64] of Object.entries(expectedStaticAssets)) {
+    const response = await app.fetch(new Request(new URL(asset, 'https://kachamak.invalid')));
+    assert.equal(response.status, 200, 'Previous Sites asset remains available: ' + asset);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), Buffer.from(base64, 'base64'), asset);
+    assert.match(response.headers.get('Cache-Control'), /immutable/);
+  }
+  console.log('Verified retained Sites static assets: ' + Object.keys(expectedStaticAssets).length);
+}
 const anonymous = await app.fetch(new Request("https://kachamak.invalid/"));
 assert.equal(anonymous.status, 302);
 const root = await app.fetch(new Request("https://kachamak.invalid/", { headers: { "oai-authenticated-user-id": "release-test" } }));

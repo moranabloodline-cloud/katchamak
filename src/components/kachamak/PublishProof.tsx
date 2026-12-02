@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {ChevronLeft,ChevronRight} from 'lucide-react';
 import {bookArticles,bookCss,escapeText,type Publication} from '@/lib/kachamak/publication';
 import {useKachamak} from '@/lib/kachamak/store';
@@ -91,7 +91,7 @@ export function PublishProof({source,mode,darkReader,frameRef,onLoaded,zoom,anch
   const current = useRef(0);
   const sheets = useRef<HTMLElement[]>([]);
   const latestAnchor = useRef(anchor);
-  latestAnchor.current = anchor;
+  useLayoutEffect(() => { latestAnchor.current = anchor; }, [anchor]);
 
   function showPage(index: number) {
     const next = Math.min(sheets.current.length - 1, Math.max(0, index));

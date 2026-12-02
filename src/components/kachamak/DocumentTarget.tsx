@@ -21,7 +21,9 @@ export function DocumentTarget({node,section}:{node:NoteNode|null;section:Sectio
     if(last?.key===key)for(const message of crossedTargetMilestones(last.count,progress.count,settings))toast.success(`${node?.title||'Untitled note'}: ${message}.`);
     previous.current={key,count:progress.count};
   },[key,progress.count]);
-  useEffect(()=>{setOpen(false);},[projectId,node?.id]);
+  const scope=JSON.stringify([projectId,node?.id]);
+  const [previousScope,setPreviousScope]=useState(scope);
+  if(scope!==previousScope){setPreviousScope(scope);setOpen(false);}
   const changeOpen=(value:boolean)=>{if(value){setDraft({...settings});setError('');}setOpen(value);};
   const current=documentTargetProgress(node?.content??'',draft);
   const unit=settings.unit==='words'?'words':'characters';

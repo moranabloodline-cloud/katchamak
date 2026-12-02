@@ -13,7 +13,8 @@ export function LinkHighlights({ editorRef, noteId, colorize=true }: { editorRef
   const novels=useKachamak(s=>s.novels), activeNovelId=useKachamak(s=>s.activeNovelId);
   const novel=novels.find(n=>n.id===activeNovelId), hit=novel?findNodeInNovel(novel,noteId):null;
   const prefix='codex'+useId().replace(/[^a-z0-9]/gi,'');
-  const [matches,setMatches]=useState<NoteMatch[]>([]);
+  const [resolvedMatches,setMatches]=useState<NoteMatch[]>([]);
+  const matches=hit?.node.linkChoices?.length?resolvedMatches:[];
   const [popup,setPopup]=useState<{match:NoteMatch;x:number;y:number}|null>(null);
   const [listOpen,setListOpen]=useState(false);
   const [preview,setPreview]=useState<string|null>(null);
@@ -30,7 +31,7 @@ export function LinkHighlights({ editorRef, noteId, colorize=true }: { editorRef
   useEffect(()=>{
     const editor=editorRef.current;
     if(!editor || !novel || !hit) return;
-    if(!hit.node.linkChoices?.length){setMatches(previous=>previous.length?[]:previous);return;}
+    if(!hit.node.linkChoices?.length)return;
     const style=document.createElement('style'); document.head.append(style);
     const keys:string[]=[];
     const registry=(globalThis.CSS as unknown as {highlights?: Map<string,unknown>})?.highlights;
@@ -73,8 +74,14 @@ export function LinkHighlights({ editorRef, noteId, colorize=true }: { editorRef
     document.addEventListener('pointerdown',close);document.addEventListener('keydown',close);
     return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',close);};
   },[popup]);
-  useEffect(()=>{setPopup(null);setListOpen(false);setPreview(null);},[noteId,activeNovelId]);
-  useEffect(()=>{setPopup(null);},[hit?.node.content]);
+  const scope=JSON.stringify([activeNovelId,noteId]);
+  const content=hit?.node.content;
+  const [previous,setPrevious]=useState({scope,content});
+  if(previous.scope!==scope||previous.content!==content){
+    setPrevious({scope,content});
+    setPopup(null);
+    if(previous.scope!==scope){setListOpen(false);setPreview(null);setMatches([]);}
+  }
   if(!novel || !hit || (!matches.length&&!groups.length)) return null;
   const choose=(match:NoteMatch,targetId:string|null|undefined)=>{
     const state=useKachamak.getState(), current=state.novels.find(n=>n.id===activeNovelId);

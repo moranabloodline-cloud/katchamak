@@ -44,7 +44,7 @@ prenos koristi postojeći izvoz i uvoz projekata.
 ## Objava web izdanja
 
 1. Uskladiti izmene sa GitHub granom `main` i poslati proveren kod. Workflow `.github/workflows/build.yml` pokreće testove i proveru paketa.
-2. Isti skup izmena preneti u izvor postojećeg Sites projekta iz `.openai/hosting.json`. Iz commitovanog izvora uraditi `bun run build:sites` i `bun run check:release`.
+2. Isti skup izmena preneti u izvor postojećeg Sites projekta iz `.openai/hosting.json`. Iz commitovanog izvora pokrenuti `bun run build:sites:release <arhiva trenutno objavljene verzije>`. Po potrebi dodati jednu stariju arhivu kao drugi argument. Komanda prenosi verzionisane statičke fajlove i proverava da Worker služi njihov originalni sadržaj. Običan `bun run build:sites` služi za lokalni i CI build.
 3. Sačuvati i objaviti verziju kroz Sites sa manifestom i Workerom na putanji `dist/server/index.js`. Zadržati postojeću publiku projekta.
 4. Proveriti produkciju preko `/api/app-version`. `sourceCommit`, `sourceTree` i `buildId` identifikuju stvarno objavljeni paket. Isti paket koristi MCP alat `open_novel_studio`.
 

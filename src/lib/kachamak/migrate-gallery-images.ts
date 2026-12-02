@@ -43,7 +43,7 @@ function normalizeArtwork(book: Novel): Novel {
     }
   }
 
-  function useExisting(ref: string) {
+  function retainExisting(ref: string) {
     const retained = canonical.get(ref) ?? ref;
     for (const id of copies.get(retained) ?? []) remove.add(id);
     copies.delete(retained);
@@ -51,10 +51,10 @@ function normalizeArtwork(book: Novel): Novel {
   }
 
   function reference(image: string | undefined, name: string) {
-    if (isGalleryImageRef(image)) return useExisting(image);
+    if (isGalleryImageRef(image)) return retainExisting(image);
     if (!image?.startsWith('data:image/') || !validCoverImage(image)) return image;
     const existing = byImage.get(image);
-    if (existing) return useExisting(existing);
+    if (existing) return retainExisting(existing);
     // Two windows upgrading the same book must produce the same references.
     const baseId = namedUuid(book.id + '/' + image, namedUuid.URL);
     let id = baseId;
@@ -72,9 +72,9 @@ function normalizeArtwork(book: Novel): Novel {
     for (const embedded of embeddedNoteImages(note)) reference(embedded, note.title);
     const banner = reference(note.event?.banner, note.title);
     const children = note.children && mapChanged(note.children, noteArtwork);
-    const content = note.content && mapEditorImageRefs(note.content,useExisting);
-    const synopsis = note.synopsis && mapEditorImageRefs(note.synopsis,useExisting);
-    const notes = note.notes && mapEditorImageRefs(note.notes,useExisting);
+    const content = note.content && mapEditorImageRefs(note.content,retainExisting);
+    const synopsis = note.synopsis && mapEditorImageRefs(note.synopsis,retainExisting);
+    const notes = note.notes && mapEditorImageRefs(note.notes,retainExisting);
     if (note.image === image && note.event?.banner === banner && children === note.children &&
         content === note.content && synopsis === note.synopsis && notes === note.notes) return note;
     return { ...note, ...(image !== note.image && { image }),
@@ -86,8 +86,8 @@ function normalizeArtwork(book: Novel): Novel {
       const image = reference(block.image, block.title || name);
       return image === block.image ? block : { ...block, image };
     });
-    const synopsis=page.synopsis&&mapEditorImageRefs(page.synopsis,useExisting);
-    const notes=page.notes&&mapEditorImageRefs(page.notes,useExisting);
+    const synopsis=page.synopsis&&mapEditorImageRefs(page.synopsis,retainExisting);
+    const notes=page.notes&&mapEditorImageRefs(page.notes,retainExisting);
     return blocks === page.blocks && synopsis === page.synopsis && notes === page.notes ? page : { ...page, blocks, synopsis, notes };
   }
 

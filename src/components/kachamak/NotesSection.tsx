@@ -332,7 +332,6 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   const [galleryDrag,setGalleryDrag]=useState<GalleryDrag|null>(null);
   const [closedFolders,setClosedFolders]=useState<Set<string>>(new Set());
   const [publishInspector,setPublishInspector]=useState<'tools'|'manuscript'>('tools');
-  useEffect(()=>setPublishInspector('tools'),[activeNovelId,section]);
   const [canvasToolsHost,setCanvasToolsHost]=useState<HTMLDivElement|null>(null);
   const [mapFeaturesHost,setMapFeaturesHost]=useState<HTMLDivElement|null>(null);
   const [galleryPreviewHost,setGalleryPreviewHost]=useState<HTMLDivElement|null>(null);
@@ -342,19 +341,13 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   const [promptToolsHost,setPromptToolsHost]=useState<HTMLDivElement|null>(null);
   const [promptToolsActive,setPromptToolsActive]=useState(true);
   const [compactTimeline,setCompactTimeline]=useState(false);
-  useEffect(()=>{
-    setTimelineToolsActive(true);
-    setCompactTimeline(false);
-  },[activeNovelId,view]);
   const showTimelineTools=()=>{
     setTimelineToolsActive(true);
     setCompactTimeline(true);
     if(!inspectorOpen(useKachamak.getState()))useKachamak.getState().setRightPanelOpen(true);
   };
   const [compactCanvas,setCompactCanvas]=useState(false);
-  useEffect(()=>setCompactCanvas(false),[activeNovelId,view]);
   const [compactFamily,setCompactFamily]=useState(false);
-  useEffect(()=>setCompactFamily(false),[activeNovelId,section,selectedNodeId]);
   const activePane = useKachamak((s) => s.activePane);
   const setView = useKachamak((s) => s.setView);
   const leftPanelOpen = useKachamak((s) => s.leftPanelOpen);
@@ -416,7 +409,6 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   const noteInspector = selected && (selectedSection==='binder' || selectedSection==='codex') &&
     (view==='write' || view==='split' || view==='continuous' || view==='corkboard' || view==='list');
   const promptBlocks = view==='write' ? selected?.promptBlocks : undefined;
-  useEffect(()=>setPromptToolsActive(true),[activeNovelId,selectedNodeId,!!promptBlocks]);
   const homeSelection = useKachamak(s=>s.activeHomePageId);
   const homePage = view==='homepage' && novel ? homepageEntry(novel,homeSelection) ?? homepageEntry(novel,HOME_ROOT) ?? novel.homePages?.[0] : undefined;
   const homeId = homePage?.id ?? HOME_ROOT;
@@ -427,9 +419,32 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
     setMobilePages(false);
     if (!rightPanelOpen && window.matchMedia('(min-width:64rem)').matches) toggleRightPanel();
   }, [rightPanelOpen, toggleRightPanel]);
-  useEffect(()=>{setClosedFolders(new Set());setCollapsedPages(new Set());setMobilePages(false);},[activeNovelId]);
-  useEffect(()=>{if(view!=='homepage')setMobilePages(false);},[view]);
-  useEffect(()=>{if (section==='planning' || publish || maps) setMobilePages(false);},[section,publish,maps,selectedNodeId]);
+  const [previousWorkspace,setPreviousWorkspace]=useState({
+    activeNovelId,view,section,selectedNodeId,publish,maps,hasPrompt:!!promptBlocks
+  });
+  const projectChanged=activeNovelId!==previousWorkspace.activeNovelId;
+  const viewChanged=view!==previousWorkspace.view;
+  const sectionChanged=section!==previousWorkspace.section;
+  const selectionChanged=selectedNodeId!==previousWorkspace.selectedNodeId;
+  const toolsChanged=publish!==previousWorkspace.publish||maps!==previousWorkspace.maps;
+  const promptChanged=!!promptBlocks!==previousWorkspace.hasPrompt;
+  if(projectChanged||viewChanged||sectionChanged||selectionChanged||toolsChanged||promptChanged){
+    setPreviousWorkspace({activeNovelId,view,section,selectedNodeId,publish,maps,hasPrompt:!!promptBlocks});
+    if(projectChanged||sectionChanged)setPublishInspector('tools');
+    if(projectChanged||viewChanged){
+      setTimelineToolsActive(true);
+      setCompactTimeline(false);
+      setCompactCanvas(false);
+    }
+    if(projectChanged||sectionChanged||selectionChanged)setCompactFamily(false);
+    if(projectChanged||selectionChanged||promptChanged)setPromptToolsActive(true);
+    if(projectChanged){
+      setClosedFolders(new Set());
+      setCollapsedPages(new Set());
+    }
+    if(projectChanged||(viewChanged&&view!=='homepage')||
+      ((sectionChanged||selectionChanged||toolsChanged)&&(section==='planning'||publish||maps)))setMobilePages(false);
+  }
   const mapReady=maps&&selected?.kind!=='folder'&&!!projectImageSrc(novel?.gallery,selected?.image);
   const workspaceInspector=maps ? {
     label:'Maps inspector',

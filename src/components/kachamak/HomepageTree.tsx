@@ -157,14 +157,18 @@ export function HomepageTree({novel,selected,collapsed,setCollapsed,onDismiss}:{
     else setError('The page tree has changed. Close this dialog and try again.');
   };
   const dialogTitle=dialog?.action==='rename'?'Rename canvas':dialog?.id?'New nested canvas':'New canvas';
+  const visibleRows:typeof rows=[];
   let hiddenBelow=Infinity;
+  for(const row of rows){
+    if(row.depth>hiddenBelow)continue;
+    hiddenBelow=collapsed.has(row.id)?row.depth:Infinity;
+    visibleRows.push(row);
+  }
   const leftZoom=usePanelZoom("left");
   return <div className="flex h-full flex-col">
     <WorkspaceNavigation includeHomePages/>
     <nav ref={tree} style={{zoom:leftZoom}} {...dropTarget(null)} aria-label="Canvas tree" className="flex min-h-0 flex-1 flex-col overflow-auto px-3 pb-1 pt-3">
-      {rows.map(row=>{
-        if(row.depth>hiddenBelow)return null;
-        hiddenBelow=collapsed.has(row.id)?row.depth:Infinity;
+      {visibleRows.map(row=>{
         const active=selected===row.id;
         const kind=pageKinds.get(row.id);
         const isHome=row.id===HOME_ROOT;

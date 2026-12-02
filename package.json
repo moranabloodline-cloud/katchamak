@@ -16,6 +16,7 @@
     "lint": "eslint .",
     "dev:sites": "node scripts/dev-sync.mjs",
     "build:sites": "node scripts/run-target.mjs sites scripts/build-project.mjs",
+    "build:sites:release": "node scripts/build-sites-release.mjs",
     "desktop:dev": "node scripts/desktop-dev.mjs tauri",
     "desktop:build": "node scripts/tauri.mjs build",
     "tauri": "node scripts/tauri.mjs",

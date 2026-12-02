@@ -63,7 +63,8 @@ export function Workspace() {
   const rightPanelWidth = useKachamak(inspectorWidth);
 
   const [focusMode,setFocusMode]=useState(false);
-  useEffect(()=>{setFocusMode(false);},[activeNovelId]);
+  const [focusProject,setFocusProject]=useState(activeNovelId);
+  if(focusProject!==activeNovelId){setFocusProject(activeNovelId);setFocusMode(false);}
   useEffect(()=>{
     if(!focusMode)return;
     const exit=(event:KeyboardEvent)=>{if(event.key==='Escape'&&!event.defaultPrevented&&!document.querySelector('[role="dialog"]'))setFocusMode(false);};

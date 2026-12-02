@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
+import {useRef,useState} from 'react';
 import {ImagePlus,X} from 'lucide-react';
 import type {NoteNode,SectionKey} from '@/lib/kachamak/types';
 import {useKachamak} from '@/lib/kachamak/store';
@@ -15,7 +15,9 @@ export function NoteImage({node,section}:{node:NoteNode;section:SectionKey}) {
   const [preview,setPreview]=useState(false);
   const [imageRatio,setImageRatio]=useState(1);
   const image=projectImageSrc(novel?.gallery,node.image);
-  useEffect(()=>setPreview(false),[novel?.id,node.id]);
+  const scope=JSON.stringify([novel?.id,node.id]);
+  const [previousScope,setPreviousScope]=useState(scope);
+  if(scope!==previousScope){setPreviousScope(scope);setPreview(false);}
   if(!novel)return null;
   const apply=(value?:string)=>{
     const state=useKachamak.getState();

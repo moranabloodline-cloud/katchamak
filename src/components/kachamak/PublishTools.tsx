@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useState,type ReactNode} from 'react';
+import {useState,type ReactNode} from 'react';
 import {ChevronDown} from 'lucide-react';
 import {alignments,baseStyle,blockNames,fonts,ornaments,specialPages,trims,type BlockName,type BookStyle} from '@/lib/kachamak/book-style';
 import type {Novel} from '@/lib/kachamak/types';
@@ -15,7 +15,9 @@ function Pick<T extends string>({label,value,options,change,viewOnly=false}:{lab
   return <Field label={label}><select data-demo-edit-action={!viewOnly || undefined} className={input} value={value} onChange={e=>change(e.target.value as T)}>{options.map(v=><option key={v}>{v}</option>)}</select></Field>;
 }
 function Amount({label,value,change,min,max,step=.1}:{label:string;value:number;min:number;max:number;step?:number;change:(v:number)=>void}){
-  const [text,setText]=useState(String(value));useEffect(()=>setText(String(value)),[value]);
+  const [text,setText]=useState(String(value));
+  const [previousValue,setPreviousValue]=useState(value);
+  if(value!==previousValue){setPreviousValue(value);setText(String(value));}
   return <Field label={label}><input data-demo-edit-action type="number" min={min} max={max} step={step} className={input} value={text}
     onBlur={()=>setText(String(value))} onChange={e=>{setText(e.target.value);const n=e.target.valueAsNumber;if(Number.isFinite(n)&&n>=min&&n<=max)change(n);}}/></Field>;
 }

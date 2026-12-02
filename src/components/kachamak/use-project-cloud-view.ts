@@ -14,6 +14,7 @@ export function useProjectCloudView(accountId:string, includeJobs=false) {
   const owner=useLocalRecovery(s=>s.owner);
   const enabled=ready&&owner===accountId;
   const [result,setResult]=useState<{owner:string; view:CloudView|null; error:string|null}|null>(null);
+  if(!enabled&&result)setResult(null);
   const latest=useRef(0);
   const refresh=useCallback(async ()=>{
     if(!enabled)return;
@@ -27,7 +28,7 @@ export function useProjectCloudView(accountId:string, includeJobs=false) {
   },[accountId,enabled,includeJobs]);
 
   useEffect(()=>{
-    if(!enabled){setResult(null);return;}
+    if(!enabled)return;
     let stopped=false;
     let timer:ReturnType<typeof setTimeout>;
     async function poll(initial=false){

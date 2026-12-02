@@ -54,8 +54,9 @@ export function GalleryTree({novel,folderId,openFolder,collapsed,setCollapsed,dr
   const source=drag?.bookId===novel.id ? drag : undefined;
   // null is the Gallery root. undefined means the pointer is outside a target.
   const [over,setOver]=useState<string|null|undefined>(undefined);
+  if (!source && over !== undefined) setOver(undefined);
   useEffect(()=>{
-    if (!source) { setOver(undefined); return; }
+    if (!source) return;
     if (!over || !collapsed.has(over)) return;
     const timer=setTimeout(()=>setCollapsed(previous=>{
       const expanded=new Set(previous);
@@ -106,7 +107,7 @@ export function GalleryTree({novel,folderId,openFolder,collapsed,setCollapsed,dr
 
   const parents=useMemo(()=>new Map((entries??[]).filter(item=>item.kind==='folder').map(item=>[item.id,item.parentId])),[entries]);
   const draggedFolders=useMemo(()=>new Set(source?.kind==='folder'?source.sources.map(item=>item.id):[]),[source]);
-  const topSources=useMemo(()=>source?.kind==='folder'?source.sources.filter(item=>!insideBranches(item.parentId,draggedFolders,parents)):[],[source,parents,draggedFolders]);
+  const topSources=source?.kind==='folder'?source.sources.filter(item=>!insideBranches(item.parentId,draggedFolders,parents)):[];
   const rows=useMemo(()=>{
     const folders=new Map<string|null,GalleryEntry[]>();
     for (const entry of (entries??[]).filter(entry=>entry.kind==='folder').sort(compareNames)) {

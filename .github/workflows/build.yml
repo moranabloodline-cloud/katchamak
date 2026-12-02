@@ -59,8 +59,10 @@ jobs:
         run: bun run tests/rich-editor.test.mjs
       - name: Test knowledge links, aliases, manuscript export and migration
         run: bun run tests/knowledge.test.mjs
-      - name: Test pasted formatting and theme colors
-        run: bun run tests/paste-content.test.mjs
+      - name: Test page format, pasted formatting and theme colors
+        run: |
+          bun run tests/page-format.test.mjs
+          bun run tests/paste-content.test.mjs
       - name: Test note tree keyboard navigation
         run: bun run tests/note-tree-keyboard.test.mjs
       - name: Test adding notes inside the selected item
@@ -115,6 +117,8 @@ jobs:
           bun run tests/project-files.test.mjs
           bun run tests/folder-access.test.mjs
           bun run tests/web-library.test.mjs
+      - name: Lint application and build scripts
+        run: bun x --no-install eslint src scripts --max-warnings 0
       - name: Type-check application
         run: bun run typecheck
       - name: Build Sites application

@@ -46,7 +46,7 @@ async function cloudMaintenanceRun(env) {
     readCloudCapacity(env).then(stats=>notifyCloudCapacity(env,stats))]);
   if(jobs.some(job=>job.status==='rejected'))throw new Error("Cloud maintenance needs attention.");
 }
-export default {
+const sitesWorker = {
   async scheduled(_event, env, ctx) {
     ctx.waitUntil(cloudMaintenanceRun(env));
   },
@@ -303,3 +303,5 @@ export default {
   },
 };
 
+
+export default sitesWorker;

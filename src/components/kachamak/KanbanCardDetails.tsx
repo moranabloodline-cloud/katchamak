@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useRef, useState} from 'react';
+import {useRef, useState} from 'react';
 import {AlignLeft, CalendarDays, Check, CheckSquare, Circle, CircleCheck, Copy, Ellipsis, Flag, ImagePlus, MessageSquare, Plus, Tag, Trash2, Users, X} from 'lucide-react';
 import {Dialog, DialogContent, DialogTitle} from '@/components/ui/dialog';
 import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from '@/components/ui/dropdown-menu';
@@ -71,8 +71,10 @@ export function KanbanCardDetails({novel, board, card, columnId, existing, autho
   const [title,setTitle]=useState(card.title), [description,setDescription]=useState(card.description);
   const [color,setColor]=useState(NOTE_COLORS[0]), [comment,setComment]=useState(''), [details,setDetails]=useState(false);
   const commentRef=useRef<HTMLTextAreaElement>(null);
-  useEffect(()=>setTitle(card.title),[card.title]);
-  useEffect(()=>setDescription(card.description),[card.description]);
+  const [previousTitle,setPreviousTitle]=useState(card.title);
+  const [previousDescription,setPreviousDescription]=useState(card.description);
+  if(card.title!==previousTitle){setPreviousTitle(card.title);setTitle(card.title);}
+  if(card.description!==previousDescription){setPreviousDescription(card.description);setDescription(card.description);}
   const selectedLabels=card.labels??[], members=card.members??[], lists=card.checklists??[];
   const feed=card.feed??[];
   const lastActivity=feed.findLast(entry=>entry.kind==='activity');

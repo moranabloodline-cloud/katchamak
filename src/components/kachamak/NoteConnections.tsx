@@ -35,7 +35,8 @@ export function NoteConnections({node,section,mode,timelineSettings}:{node:NoteN
     const frame=requestAnimationFrame(()=>{timer=setTimeout(scanBatch,0);});
     return()=>{cancelAnimationFrame(frame);clearTimeout(timer);};
   },[mode,novel,node]);
-  const [aliases,setAliases]=useState(''),[preview,setPreview]=useState<string|null>(null),[aliasDirty,setAliasDirty]=useState(false);
+  const [aliasDraft,setAliases]=useState(''),[preview,setPreview]=useState<string|null>(null),[aliasDirty,setAliasDirty]=useState(false);
+  const aliases=aliasDirty?aliasDraft:(node.aliases??[]).join('\n');
   const update=useKachamak(s=>s.updateNode);
   const saveAliases=(value:string,finish=false)=>{
     if(useKachamak.getState().activeNovelId!==novel?.id)return;
@@ -56,8 +57,9 @@ export function NoteConnections({node,section,mode,timelineSettings}:{node:NoteN
       ...(key==='map'&&visible&&canAddMap?{detailBlockOrder:[...order,'map']}:{}),
     });
   };
-  useEffect(()=>{setAliases((node.aliases??[]).join('\n'));setAliasDirty(false);setPreview(null);},[node.id]);
-  useEffect(()=>{if(!aliasDirty)setAliases((node.aliases??[]).join('\n'));},[node.aliases,aliasDirty]);
+  const scope=JSON.stringify([novel?.id,node.id]);
+  const [previousScope,setPreviousScope]=useState(scope);
+  if(scope!==previousScope){setPreviousScope(scope);setAliasDirty(false);setPreview(null);}
   const showCodex=mode==='details'&&!hidden.includes('codex');
   const outgoing=useMemo(()=>showCodex&&novel&&node.links?.length?groupLinkedNotes(novel,node.links):[],[showCodex,novel,node.links]);
   const relatives=useMemo(()=>mode==='details'&&section==='codex'&&novel?noteRelationships(novel,node.id):[],[mode,section,novel,node.id]);

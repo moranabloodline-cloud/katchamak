@@ -185,7 +185,8 @@ for(const label of ['Timeline','Relationships','Canvas','Trash','Binder']){
     assert.equal(useKachamak.getState().novels[0].homepage.notes,canvasNotes);
     await React.act(async()=>{dom.getSelection().removeAllRanges();document.dispatchEvent(new Event('selectionchange'));});
   }else{
-    assert.ok(document.querySelector('[aria-label="Note inspector"]'));
+    const inspectorLabel=label==='Timeline'?'Timeline inspector':'Note inspector';
+    assert.ok(document.querySelector('[role="tablist"][aria-label="'+inspectorLabel+'"]'));
   }
   if(label!=='Binder')assert.ok(toolbar.querySelector('[aria-label="Format selected text"]').disabled);
 }

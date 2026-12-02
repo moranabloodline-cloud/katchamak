@@ -60,9 +60,7 @@ export function TimelineView({section='binder',rootId,onRevealNote,toolsHost,onS
   const savedMode=novel?.timeline?.display;
   // Older projects may still have Outline selected. Read it as Timeline without rewriting the project.
   const mode=savedMode==='outline'?'axis':savedMode??(section==='timeline'?'axis':'chronicle');
-  useEffect(()=>{
-    if(viewSelection?.id!==state.selectedNodeId)setViewSelection(null);
-  },[state.selectedNodeId,viewSelection]);
+  if(viewSelection&&viewSelection.id!==state.selectedNodeId)setViewSelection(null);
   const selectedScope=novel&&state.selectedNodeId?findNodeInNovel(novel,state.selectedNodeId):null;
   const linkedEvent = section==='timeline' && linkId===state.selectedNodeId
     && selectedScope?.section==='timeline' ? selectedScope.node.event : undefined;
@@ -90,14 +88,20 @@ export function TimelineView({section='binder',rootId,onRevealNote,toolsHost,onS
       for (const entry of flattenNotes(novel,area)) if (!entry.node.hidden) index.set(entry.node.id,entry);
     }
     return index;
+    // Index only changes when the immutable project snapshot changes.
+    // eslint-disable-next-line react-hooks/preserve-manual-memoization
   },[novel]);
   const addRequest=useTimelineAddRequest();
   useEffect(()=>{
     if(!novel||!addRequest||addRequest.novelId!==novel.id||addRequest.section!==section
       ||addRequest.noteId!==state.selectedNodeId||!usesTimelineDialog())return;
+    // An external add request opens the editor once, then is consumed.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setEditing({id:addRequest.noteId,start:timelineDefaultStart(novel.sections[section],addRequest.noteId)});
     finishTimelineAdd(addRequest);
   },[addRequest,novel,section,state.selectedNodeId]);
+  // Viewport and calendar controls can render often. Keep the existing project/section/scope cache.
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const all=useMemo(()=>novel?timelineRows(novel,section,scopeId,true):[],[novel,section,scopeId]);
 
   if(!novel)return null;

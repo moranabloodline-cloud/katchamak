@@ -5,7 +5,7 @@ import path from "node:path";
 import { sourceVersion } from "./source-version.mjs";
 import { build as bundle } from "esbuild";
 
-async function previousStaticAssets(workerPath, currentAssets) {
+export async function previousStaticAssets(workerPath, currentAssets) {
   if (!workerPath) return {};
   const worker = await readFile(workerPath, "utf8");
   const start = "const ASSETS=";
@@ -35,7 +35,11 @@ export async function packageSite(manifest) {
   }
   await visit("out");
   const build = createHash("sha256").update(JSON.stringify(assets)).digest("hex");
-  const fallbackAssets = await previousStaticAssets(process.env.KATCHAMAK_PREVIOUS_SITES_WORKER, assets);
+  const fallbackAssets = {};
+  const previousWorkers = (process.env.KATCHAMAK_PREVIOUS_SITES_WORKER ?? '').split(path.delimiter).filter(Boolean);
+  for (const workerPath of previousWorkers) {
+    Object.assign(fallbackAssets, await previousStaticAssets(workerPath, {...fallbackAssets, ...assets}));
+  }
   const fallback = Object.keys(fallbackAssets).length
     ? "Object.assign(ASSETS," + JSON.stringify(fallbackAssets) + ");\n"
     : "";

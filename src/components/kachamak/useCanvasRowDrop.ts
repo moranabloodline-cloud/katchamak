@@ -1,8 +1,9 @@
-import {useCallback,useEffect,useRef,type RefObject} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useRef,type RefObject} from 'react';
 import type {HomeCell} from '@/lib/kachamak/homepage';
 
 export function useCanvasRowDrop(surface:RefObject<HTMLDivElement|null>,panBy:(dx:number,dy:number,clientX:number,clientY:number)=>void) {
-  const pan=useRef(panBy);pan.current=panBy;
+  const pan=useRef(panBy);
+  useLayoutEffect(()=>{pan.current=panBy;},[panBy]);
   const active=useRef<HTMLElement|null>(null);
   const frame=useRef(0);
   const caption=useRef('');

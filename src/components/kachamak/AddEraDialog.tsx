@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useState} from 'react';
+import {useState} from 'react';
 import {Check} from 'lucide-react';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {NOTE_COLORS} from '@/lib/kachamak/icons';
@@ -8,7 +8,11 @@ import {DEFAULT_ERA_COLOR,type StoryCalendar} from '@/lib/kachamak/story-calenda
 type Era=NonNullable<StoryCalendar['eras']>[number];
 export function AddEraDialog({open,onOpenChange,eras,onAdd}:{open:boolean;onOpenChange:(open:boolean)=>void;eras:Era[];onAdd:(era:Era)=>void}){
   const [name,setName]=useState(''),[abbreviation,setAbbreviation]=useState(''),[color,setColor]=useState(DEFAULT_ERA_COLOR);
-  useEffect(()=>{if(open){setName('');setAbbreviation('');setColor(DEFAULT_ERA_COLOR);}},[open]);
+  const [wasOpen,setWasOpen]=useState(open);
+  if(open!==wasOpen){
+    setWasOpen(open);
+    if(open){setName('');setAbbreviation('');setColor(DEFAULT_ERA_COLOR);}
+  }
   const startYear=(eras.at(-1)?.startYear??1)+100;
   const canSave=!!name.trim()&&!!abbreviation.trim()&&eras.length<32&&Number.isSafeInteger(startYear)&&startYear<=1e9;
   const field='mt-2 w-full rounded-md border border-border bg-background px-3 py-3 text-sm outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400';

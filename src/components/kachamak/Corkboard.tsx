@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { createElement, useRef, useState } from "react";
 import { FileText } from "lucide-react";
 import type { NoteNode, SectionKey } from "@/lib/kachamak/types";
 import { useKachamak } from "@/lib/kachamak/store";
@@ -87,7 +87,7 @@ function IndexCard({
       {/* title line — icon + title, thin rule under it, like the original card */}
       <div className="grid grid-cols-[0.875rem_minmax(0,1fr)_0.875rem] items-center gap-1.5 border-b border-border px-3 py-2">
         {Icon ? (
-          <Icon className="h-3.5 w-3.5 shrink-0" style={{ color: node.color || "var(--muted-foreground)" }} />
+          createElement(Icon, { className: "h-3.5 w-3.5 shrink-0", style: { color: node.color || "var(--muted-foreground)" } })
         ) : (
           <FileText className="h-3.5 w-3.5 shrink-0" style={{color:node.color||"var(--muted-foreground)"}} />
         )}

@@ -55,7 +55,7 @@ function database(){
   return opening;
 }
 // Wait for transaction completion, including deletes, before reporting a completed checkpoint.
-async function transaction<T>(mode:IDBTransactionMode,use:(store:IDBObjectStore,done:(value:T)=>void)=>void){
+async function transaction<T>(mode:IDBTransactionMode,run:(store:IDBObjectStore,done:(value:T)=>void)=>void){
   const db=await database();
   return new Promise<T>((resolve,reject)=>{
     const tx=db.transaction('books',mode);
@@ -63,7 +63,7 @@ async function transaction<T>(mode:IDBTransactionMode,use:(store:IDBObjectStore,
     const timeout=setTimeout(()=>tx.abort(),5000);
     tx.oncomplete=()=>{clearTimeout(timeout);resolve(result);};
     tx.onabort=()=>{clearTimeout(timeout);reject(tx.error??new Error('Undo history transaction was interrupted.'));};
-    try{use(tx.objectStore('books'),value=>{result=value;});}
+    try{run(tx.objectStore('books'),value=>{result=value;});}
     catch(error){clearTimeout(timeout);tx.abort();reject(error);}
   });
 }

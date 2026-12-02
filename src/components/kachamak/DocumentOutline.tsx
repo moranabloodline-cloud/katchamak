@@ -14,6 +14,12 @@ export function DocumentOutline({ children, title, scopeKey, pane }: {
 }) {
   const contentRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const outlineScope = JSON.stringify([scopeKey, pane]);
+  const [previousScope, setPreviousScope] = useState(outlineScope);
+  if (previousScope !== outlineScope) {
+    setPreviousScope(outlineScope);
+    setOpen(false);
+  }
   const menuId = useId();
   const [headings, setHeadings] = useState<Heading[]>([]);
   const [active, setActive] = useState<HTMLElement | null>(null);
@@ -22,7 +28,7 @@ export function DocumentOutline({ children, title, scopeKey, pane }: {
     const root = contentRef.current;
     if (!root) return;
     let frame = 0;
-    let current: Heading[] = [];
+    let current: Heading[] | undefined;
     const scope = () => pane ? root.querySelector<HTMLElement>(`[data-pane="${pane}"]`) : root;
     const refresh = () => {
       const next: Heading[] = [];
@@ -32,7 +38,7 @@ export function DocumentOutline({ children, title, scopeKey, pane }: {
           if (text) next.push({ element, text, level: Number(element.tagName[1]) });
         });
       });
-      if (next.length !== current.length || next.some((h, i) => h.element !== current[i].element || h.text !== current[i].text)) {
+      if (!current || next.length !== current.length || next.some((h, i) => h.element !== current?.[i].element || h.text !== current[i].text)) {
         current = next;
         setHeadings(next);
       }
@@ -43,7 +49,7 @@ export function DocumentOutline({ children, title, scopeKey, pane }: {
       const top = bounds?.top ?? 0;
       let visible: HTMLElement | null = null;
       let firstInView: HTMLElement | null = null;
-      for (const heading of current) {
+      for (const heading of current ?? []) {
         const rect = heading.element.getBoundingClientRect();
         if (!firstInView && rect.top >= top && rect.top < (bounds?.bottom ?? Infinity)) firstInView = heading.element;
         if (rect.top <= top + 80) visible = heading.element;
@@ -65,9 +71,8 @@ export function DocumentOutline({ children, title, scopeKey, pane }: {
         return !!target?.closest(headingSelector) || Array.from(record.addedNodes).some(containsHeading) || Array.from(record.removedNodes).some(containsHeading);
       })) { refresh(); onScroll(); }
     });
-    setHeadings([]);
-    setActive(null);
     refresh();
+    onScroll();
     observer.observe(root, { subtree: true, childList: true, characterData: true });
     root.addEventListener("scroll", onScroll, true);
     return () => {
@@ -76,8 +81,6 @@ export function DocumentOutline({ children, title, scopeKey, pane }: {
       if (frame) cancelAnimationFrame(frame);
     };
   }, [scopeKey, pane]);
-
-  useEffect(() => { setOpen(false); }, [scopeKey, pane]);
 
   const baseLevel = headings.reduce((level, heading) => Math.min(level, heading.level), 6);
   return <div className="flex h-full min-h-0 min-w-0">
