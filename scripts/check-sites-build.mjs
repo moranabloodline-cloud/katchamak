@@ -22,7 +22,7 @@ if (previousWorkers.length) {
     Object.assign(expectedStaticAssets, await previousStaticAssets(workerPath, {...expectedStaticAssets, ...primaryAssets}));
   }
   for (const [asset, base64] of Object.entries(expectedStaticAssets)) {
-    const response = await app.fetch(new Request(new URL(asset, 'https://kachamak.invalid')));
+    const response = await app.fetch(new Request(new URL(asset, 'https://kachamak.invalid'), { headers: { 'oai-authenticated-user-id': 'release-test' } }));
     assert.equal(response.status, 200, 'Previous Sites asset remains available: ' + asset);
     assert.deepEqual(Buffer.from(await response.arrayBuffer()), Buffer.from(base64, 'base64'), asset);
     assert.match(response.headers.get('Cache-Control'), /immutable/);
