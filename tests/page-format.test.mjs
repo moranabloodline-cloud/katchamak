@@ -136,6 +136,13 @@ const oldProject=structuredClone(useKachamak.getState().novels);
 const migrated=useKachamak.persist.getOptions().migrate({novels:oldProject,editorFont:'Georgia',editorSize:18},25);
 assert.deepEqual(migrated.novels,oldProject);assert.equal(migrated.editorFont,'Georgia');assert.deepEqual(migrated.pageFormat,DEFAULT_PAGE_FORMAT);
 assert.equal(validEditorAppearance({font:'Georgia',size:18,spacing:'2.0',page:{...DEFAULT_PAGE_FORMAT,indent:99}}),false);
+const canvasProjectId=useKachamak.getState().activeNovelId;
+await React.act(async()=>{
+  assert.ok(actions.createHomePage(canvasProjectId,null,'Formatting Canvas','canvas','blank',{projectHome:true}));
+  actions.setTab('binder');
+  actions.select(id);
+});
+const canvasId=useKachamak.getState().novels[0].projectHomeId;
 await React.act(async()=>root.render(React.createElement(Workspace)));
 const headerActions=()=>[...document.querySelectorAll('header [aria-label="Workspace actions"] button')];
 const expectedActions=['Focus','Format','Trash','Account settings'];
@@ -167,12 +174,17 @@ async function formatInfoWord(label,word,size){
   assert.equal(formatted.style.fontSize,size*.75+'pt');
   return field.innerHTML;
 }
-for(const label of ['Timeline','Relationships','Canvas','Trash','Binder']){
+assert.equal(document.querySelector('header button[title="Canvas"]'),null);
+for(const label of ['Timeline','Relationships','Planning','Trash','Binder']){
   await React.act(async()=>document.querySelector('header button[title="'+label+'"]').click());
+  if(label==='Planning'){
+    await React.act(async()=>document.querySelector('button[aria-label="Project Home"]').click());
+    assert.equal(useKachamak.getState().activeHomePageId,canvasId);
+  }
   assert.equal(document.querySelectorAll('[data-editor-toolbar]').length,1);
   assert.equal(document.querySelector('[data-editor-toolbar]'),toolbar,label+' keeps the same toolbar');
   assert.ok(document.querySelector('[data-project-search]'));
-  if(label==='Canvas'){
+  if(label==='Planning'){
     for(let i=0;i<2;i++){
       assert.equal(inspectorOpen(useKachamak.getState()),true);
       assert.deepEqual([...document.querySelectorAll('[aria-label="Canvas inspector"] [role="tab"]')].map(t=>t.textContent),['Info','Tools']);
@@ -180,9 +192,10 @@ for(const label of ['Timeline','Relationships','Canvas','Trash','Binder']){
       assert.ok(document.querySelector('[role="textbox"][aria-label="Notes"]'));
       await React.act(async()=>document.querySelector('[aria-label="Canvas board"] button:is([aria-label="Unlock canvas"],[aria-label="Lock canvas"])').click());
     }
-    await React.act(async()=>actions.changeHomepage(useKachamak.getState().activeNovelId,{type:'info',field:'notes',value:'<p>Canvas observation.</p>'}));
+    await React.act(async()=>assert.ok(actions.changeHomepage(canvasProjectId,
+      {type:'info',field:'notes',value:'<p>Canvas observation.</p>'},canvasId)));
     const canvasNotes=await formatInfoWord('Notes','observation',18);
-    assert.equal(useKachamak.getState().novels[0].homepage.notes,canvasNotes);
+    assert.equal(findNodeInNovel(useKachamak.getState().novels[0],canvasId).node.notes,canvasNotes);
     await React.act(async()=>{dom.getSelection().removeAllRanges();document.dispatchEvent(new Event('selectionchange'));});
   }else{
     const inspectorLabel=label==='Timeline'?'Timeline inspector':'Note inspector';
