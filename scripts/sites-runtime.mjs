@@ -33,10 +33,12 @@ async function publicSalesOpen(request,env) {
   return publicCapacity.value;
 }
 
-function checkoutAfterSignIn(request) {
+function pendingCheckoutFrom(request) {
   const value = (request.headers.get("Cookie") || "").split(/;\s*/).find(item=>item.startsWith(checkoutCookie+"="))?.slice(checkoutCookie.length+1);
   const parts = /^(lifetime|cloud)(?:\.(txn_[a-z0-9]{26}))?$/.exec(value || "");
-  return parts ? "/checkout?offer=" + parts[1] + (parts[2] ? "&_ptxn=" + parts[2] : "") : null;
+  if (!parts) return null;
+  const [, offer, transaction] = parts;
+  return { offer, path: "/checkout?offer=" + offer + (transaction ? "&_ptxn=" + transaction : "") };
 }
 
 async function cloudMaintenanceRun(env) {
@@ -109,18 +111,18 @@ export default {
       const response = await accountApi(new Request(new URL("/api/account", url)), env, undefined, principal);
       return response.ok ? { profile: await response.json() } : { error: response };
     };
-    const checkoutSignInPage = () => draftopusAuthPage({
-      mode: "sign-in", next: "membership", checkoutSignIn: true,
+    const checkoutSignInPage = checkoutOffer => draftopusAuthPage({
+      mode: "sign-in", next: "membership", checkoutOffer, checkoutRequiresSwitch: true,
       googleEnabled: config.googleEnabled, providerOrigin: config.providerOrigin,
     });
 
     if (session && url.pathname.startsWith("/auth/")) {
-      const pendingCheckout = checkoutAfterSignIn(request);
+      const pendingCheckout = pendingCheckoutFrom(request);
       const response = await handleDraftopusAuth(request, session, {
-        checkoutPending: Boolean(pendingCheckout),
+        checkoutOffer: pendingCheckout?.offer,
         async signedInDestination(next, user) {
           const account = await independentDraftopusAccount(env.DB, config.providerOrigin, user, legacyEmails, accountDeletionEnabled(env));
-          if (next === "membership" && pendingCheckout) return account ? pendingCheckout : checkoutSignInPage();
+          if (next === "membership" && pendingCheckout) return account ? pendingCheckout.path : checkoutSignInPage(pendingCheckout.offer);
           if (!account) return "/account";
           if (next === "demo") return "/demo";
           if (next === "account" || next === "membership") return "/account";
@@ -128,7 +130,9 @@ export default {
           return profile?.applicationAccess ? "/" : "/demo";
         },
       });
-      if (response && (url.pathname==="/auth/logout" || url.pathname==="/auth/continue" && response.headers.get("Location")?.startsWith("/checkout?"))) {
+      const destination = response?.headers.get("Location");
+      if (response?.status === 303 && (url.pathname === "/auth/logout" && destination === "/auth/sign-in" ||
+        url.pathname === "/auth/continue" && destination?.startsWith("/checkout?"))) {
         const result = new Response(response.body, response);
         result.headers.append("Set-Cookie",checkoutCookie+"=; Max-Age=0"+checkoutCookieOptions);
         return withSession(result);
@@ -210,7 +214,7 @@ export default {
         if (url.pathname === "/checkout" && (!user || readPage)) {
           const offer = url.searchParams.get("offer")==="cloud" ? "cloud" : "lifetime";
           const transaction = url.searchParams.get("_ptxn");
-          const result = user ? checkoutSignInPage() : toPage("/auth/sign-up?next=membership");
+          const result = user ? checkoutSignInPage(offer) : toPage("/auth/sign-up?next=membership");
           // Only the selected offer and a Paddle reference checked for ownership at checkout survive sign-in.
           result.headers.append("Set-Cookie", checkoutCookie+"="+offer+(/^txn_[a-z0-9]{26}$/.test(transaction || "") ? "."+transaction : "")+"; Max-Age=86400"+checkoutCookieOptions);
           return withSession(result);

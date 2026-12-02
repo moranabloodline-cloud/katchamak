@@ -158,7 +158,7 @@ function providerAuthorizeUrl(value, config) {
   }
 }
 
-export async function handleDraftopusAuth(request, session, { signedInDestination, checkoutPending } = {}) {
+export async function handleDraftopusAuth(request, session, { signedInDestination, checkoutOffer } = {}) {
   const url = new URL(request.url);
   const { config, client } = session;
   if (url.origin !== config.origin || !authPaths.has(url.pathname)) return null;
@@ -168,9 +168,9 @@ export async function handleDraftopusAuth(request, session, { signedInDestinatio
   const signIn = '/auth/sign-in' + query;
   const onward = '/auth/continue' + query;
   const callback = config.origin + '/auth/callback' + query;
-  const checkoutSignIn = checkoutPending && next === 'membership';
+  const selectedOffer = next === 'membership' ? checkoutOffer : undefined;
   const page = (type, error, status) => draftopusAuthPage({
-    mode: type, next, googleEnabled: config.googleEnabled, providerOrigin: config.providerOrigin, error, status, checkoutSignIn,
+    mode: type, next, googleEnabled: config.googleEnabled, providerOrigin: config.providerOrigin, error, status, checkoutOffer: selectedOffer,
   });
   const busy = (type, error) => error?.status === 429
     ? page(type, 'Too many attempts. Wait a moment and try again.', 429)
@@ -213,14 +213,14 @@ export async function handleDraftopusAuth(request, session, { signedInDestinatio
   }
   if (mode === 'logout') {
     try { await session.signOut(); } catch { /* The current browser cookies were cleared. */ }
-    return redirect('/auth/sign-in');
+    return redirect(selectedOffer ? '/auth/sign-up' + query : '/auth/sign-in');
   }
   if (mode === 'google') {
     if (!config.googleEnabled) return page('sign-in', 'Google sign-in is currently unavailable.', 503);
     try {
       const { data, error } = await client.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: callback, skipBrowserRedirect: true, ...(checkoutSignIn && { queryParams: { prompt: 'select_account' } }) },
+        options: { redirectTo: callback, skipBrowserRedirect: true, ...(selectedOffer && { queryParams: { prompt: 'select_account' } }) },
       });
       const authorize = providerAuthorizeUrl(data?.url, config);
       return !error && authorize ? redirect(authorize) : busy('sign-in', error);

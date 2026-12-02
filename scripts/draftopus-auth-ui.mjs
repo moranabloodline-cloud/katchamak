@@ -205,9 +205,11 @@ export async function draftopusSupport(request, env) {
 
 const originalWorkspace = 'https://nikola-novel-studio.morana-bloodline.chatgpt.site/#library';
 
-export function draftopusAuthPage({ mode, next, googleEnabled, providerOrigin, error, status = 200, checkoutSignIn }) {
+export function draftopusAuthPage({ mode, next, googleEnabled, providerOrigin, error, status = 200, checkoutOffer, checkoutRequiresSwitch }) {
   const destination = readAuthDestination(next);
   const query = authDestinationQuery(destination);
+  const offerName = checkoutOffer === 'cloud' ? 'Draftopus Cloud' : checkoutOffer === 'lifetime' ? 'Draftopus Lifetime' : '';
+  const offerSummary = offerName ? `<p class="message">Selected offer <strong>${offerName}</strong></p>` : '';
   if (mode === 'forgot-password' || mode === 'reset-password') {
     const resetting = mode === 'reset-password';
     return renderPage(resetting ? 'Enter your recovery code' : 'Reset your password', `<p class="muted">${resetting
@@ -222,7 +224,7 @@ export function draftopusAuthPage({ mode, next, googleEnabled, providerOrigin, e
   }
   if (mode === 'password-updated') return renderPage('Password updated', `<p>Sign in with your new password to reopen your account.</p><div class="actions"><a class="action primary" href="/auth/sign-in${query}">Sign in</a></div>`, status);
   if (mode === 'check-email') {
-    return renderPage('Check your email', `<p class="muted">If registration can proceed, you’ll receive a confirmation link. Open it in this browser to finish creating your account.</p>
+    return renderPage('Check your email', `${offerSummary}<p class="muted">If registration can proceed, you’ll receive a confirmation link. Open it in this browser to finish creating your account${offerName ? ' and return to checkout' : ''}.</p>
       <div class="actions"><a class="action primary" href="/auth/sign-in${query}">Back to sign in</a></div>`, status);
   }
   if (mode === 'logout') {
@@ -234,11 +236,12 @@ export function draftopusAuthPage({ mode, next, googleEnabled, providerOrigin, e
   const submitQuery = authDestinationQuery(destination || (newAccount ? 'demo' : ''));
   const label = newAccount ? 'Create account' : 'Sign in';
   const route = newAccount ? 'sign-up' : 'sign-in';
-  const title = newAccount ? 'Create your Draftopus account' : checkoutSignIn ? 'Sign in to continue checkout' : 'Sign in to Draftopus';
-  const intro = newAccount ? 'Create a free account to explore the read-only demo. A lifetime license unlocks project editing.'
-    : checkoutSignIn ? 'Use the sign-in method for your existing Draftopus account. We’ll keep your selected offer and check your existing access after you sign in.'
-    : 'Open your account, writing workspace, and license.';
-  return renderPage(title, `<p class="muted">${intro}</p>
+  const title = newAccount ? 'Create your Draftopus account' : offerName ? 'Sign in to continue checkout' : 'Sign in to Draftopus';
+  const intro = offerName
+    ? newAccount ? 'Create a free account to continue to checkout.' : 'Sign in with your Draftopus account to continue with your selected offer.'
+    : newAccount ? 'Create a free account to explore the read-only demo. A lifetime license unlocks project editing.'
+      : 'Open your account, writing workspace, and license.';
+  return renderPage(title, `${offerSummary}<p class="muted">${intro}</p>
     ${error ? `<p class="message" role="alert">${escapeHtml(error)}</p>` : ''}
     ${googleEnabled ? `<form class="actions" method="post" action="/auth/google${submitQuery}"><button class="action full" type="submit">Continue with Google</button></form>
       <div class="alternative">or use email</div>` : ''}
@@ -250,9 +253,11 @@ export function draftopusAuthPage({ mode, next, googleEnabled, providerOrigin, e
     </form>
     <footer>
       ${newAccount ? '' : `<p><a href="/auth/forgot-password${query}">Forgot password?</a></p>`}
-      <p>${newAccount ? `Already have an account? <a href="/auth/sign-in${query}">Sign in</a>`
-        : checkoutSignIn ? `If you only used a <a href="${originalWorkspace}">previous hosted workspace</a> or your sign-in still needs linking, <a href="/support">contact Draftopus support</a> and mention your offer and original workspace.`
-        : `New to Draftopus? <a href="/auth/sign-up${query}">Create an account</a>`}</p>
+      ${checkoutRequiresSwitch
+        ? `<form method="post" action="/auth/logout${query}"><button class="action full" type="submit">Sign out and create an account</button></form>`
+        : `<p>${newAccount ? `Already have an account? <a href="/auth/sign-in${query}">Sign in</a>`
+          : `New to Draftopus? <a href="/auth/sign-up${query}">Create an account</a>`}</p>`}
+      ${offerName && !newAccount ? `<p>If you only used a <a href="${originalWorkspace}">previous hosted workspace</a> or your sign-in still needs linking, <a href="/support">contact Draftopus support</a> and mention your offer and original workspace.</p>` : ''}
       <p><a href="https://draftopus.com/reader">Read an excerpt</a></p>
     </footer>`, status, googleEnabled ? providerOrigin : undefined);
 }

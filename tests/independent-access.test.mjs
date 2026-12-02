@@ -102,7 +102,16 @@ for (const [path, destination] of [
   const response = await request(path);
   assert.equal(response.status, 303, path);
   assert.equal(response.headers.get('Location'), destination, path);
-  if (path.startsWith('/checkout')) assert.ok(response.headers.get('Set-Cookie').includes('='+path.split('=')[1]+';'));
+  if (path.startsWith('/checkout')) {
+    const offer = path.split('=')[1];
+    const offerCookie = '__Host-draftopus-checkout=' + offer;
+    assert.ok(response.headers.get('Set-Cookie').includes(offerCookie + ';'));
+    const signup = await request(destination, { headers: { Cookie: offerCookie } });
+    const form = await signup.text();
+    assert.match(form, new RegExp('Selected offer <strong>Draftopus ' + (offer === 'cloud' ? 'Cloud' : 'Lifetime')));
+    assert.match(form, /action="\/auth\/sign-up\?next=membership"/);
+    assert.match(form, /href="\/auth\/sign-in\?next=membership"/);
+  }
 }
 for (const path of ['/api/account', '/api/library', '/api/project-cloud']) assert.equal((await request(path)).status, 401, path);
 
@@ -140,6 +149,7 @@ const before = snapshot();
 const transaction = 'txn_' + 't'.repeat(26);
 try {
   globalThis.fetch = async (url, init) => {
+    if (String(url) === issuer + '/auth/v1/logout?scope=local') return new Response(null, { status: 204 });
     assert.equal(String(url), issuer + '/auth/v1/user');
     const authorization = new Headers(init.headers).get('Authorization');
     const user = authorization === 'Bearer ' + token(conflictingUser) ? conflictingUser : verified;
@@ -155,7 +165,15 @@ try {
     assert.match(form, /<h1 id="auth-title">Sign in to continue checkout<\/h1>/);
     assert.match(form, /method="post" action="\/auth\/sign-in\?next=membership"/);
     assert.match(form, /href="\/auth\/forgot-password\?next=membership"/);
-    assert.doesNotMatch(form, /href="\/auth\/sign-up/);
+    assert.match(form, /action="\/auth\/logout\?next=membership"/);
+    assert.match(form, /Sign out and create an account/);
+    const switched = await request('/auth/logout?next=membership', {
+      method: 'POST', headers: { Origin: origin, Cookie: authCookie(conflictingUser) + '; ' + offerCookie },
+    });
+    assert.equal(switched.status, 303);
+    assert.equal(switched.headers.get('Location'), '/auth/sign-up?next=membership');
+    assert.match(switched.headers.get('Set-Cookie'), /draftopus-auth-test-project=;/);
+    assert.doesNotMatch(switched.headers.get('Set-Cookie'), /draftopus-checkout=;/);
     const continuePath = '/auth/continue?next=membership';
     const unresolved = await request(continuePath, { headers: { Cookie: authCookie(conflictingUser) + '; ' + offerCookie } });
     assert.equal(unresolved.status, 200);

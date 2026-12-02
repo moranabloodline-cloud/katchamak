@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-02 — Registracija iz checkouta.** Prijava, registracija i obaveštenje o potvrdi mejla prikazuju izabranu ponudu. Ako trenutna prijava nije povezana s Draftopus nalogom, kupac može da završi tu sesiju i otvori registraciju uz sačuvan izbor ponude.
+
 > **2026-12-02 — Ispravka Sites paketa za checkout.** Sites Worker sada izlaže obrazac za prijavu koji checkout koristi kad trenutna prijava nije povezana sa postojećim nalogom. Provera paketa pokriva ovaj tok i nastavak izabrane ponude.
 
 > **2026-12-02 — Prijava postojećeg korisnika u checkoutu.** Ako trenutna prijava nije povezana sa postojećim Draftopus nalogom, checkout prikazuje obrazac za prijavu i čuva Lifetime ili Cloud izbor. Potvrđen i povezan nalog nastavlja na izabranu ponudu. Obrazac podrške traži korake i podatke potrebne za prijavu problema.
