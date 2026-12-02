@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-02 — Romance u Publishu.** Stil za savremeni ljubavni roman koristi format 5 × 8 in, ugrađeni EB Garamond za tekst 11,5/15,64 pt i Nunito od 21 pt za centrirane naslove. Katalog v12 ažurira fabrički Romance uz isti ID i veze. Prilagođeni stilovi čuvaju sačuvana podešavanja.
+
 > **2026-12-02 — Horror u Publishu.** Stil za crno-beli meki povez u formatu 5,5 × 8,5 in koristi ugrađeni Alegreya za tekst 11,5/15,64 pt i IBM Plex Mono od 21 pt za naslove. Katalog v11 ažurira fabrički Horror uz iste ID-jeve i veze. Prilagođeni stilovi čuvaju sačuvana podešavanja.
 
 > **2026-12-02 — Suspense u Publishu.** Stil za crno-beli meki povez u formatu 5,25 × 8 in koristi ugrađeni EB Garamond za tekst 12/15,6 pt i centrirane naslove od 22 pt. Početak poglavlja je spušten, a prve reči su u malim verzalima. Katalog v10 ažurira fabrički Suspense uz iste ID-jeve i veze. Prilagođeni stilovi čuvaju svoja podešavanja.
@@ -994,6 +996,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-12-02 — Podešavanja za Romance.** [Every Summer After](https://cdn.penguin.co.uk/dam-assets/books/9781405965439/9781405965439-sample.pdf) i [This Summer Will Be Different](https://cdn.penguin.co.uk/dam-assets/books/9781405965453/9781405965453-sample.pdf) koriste Garamond za tekst i Beloved Sans za otvaranja poglavlja. [Funny Story](https://cdn.penguin.co.uk/dam-assets/books/9780241998175/9780241998175-sample.pdf) koristi Carré Noir za tekst, Circe Rounded za brojeve poglavlja i Colby za naslovne redove. Fabrički stil koristi EB Garamond, [Nunito](https://github.com/googlefonts/nunito), arapske brojeve, spušten centriran naslov, uvećani inicijal i diskretan cvetni ukras. Obični pasusi su obostrano poravnati i uvučeni 1,1 em. Poglavlja počinju na sledećoj strani. Margine su 23 mm unutra, 16 mm spolja, 19 mm gore i 30 mm dole. Uključene su naslovna i autorskopravna strana, a brojevi strana stoje dole u sredini. [KDP mere i margine](https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6).
 
 - **2026-12-02 — Podešavanja za Horror.** [Pet Sematary](https://www.foliosociety.com/row/pet-sematary) koristi Miller i Kingthings Trypewriter za naslove poglavlja. [The Haunting of Hill House](https://www.foliosociety.com/uk/the-haunting-of-hill-house) koristi Arno i Zachar, a [The Staircase in the Woods](https://cdn.penguin.co.uk/dam-assets/books/9781529101065/9781529101065-sample.pdf) koristi Arno za osnovni tekst. [We Have Always Lived in the Castle](https://cdn.penguin.co.uk/dam-assets/books/9780241685044/9780241685044-sample.pdf) koristi Dante i otvaranja poglavlja sa rimskim brojevima uz levu ivicu. Za Draftopus su odabrani [Alegreya](https://github.com/googlefonts/Alegreya) i [IBM Plex Mono](https://www.ibm.com/design/language/typography/typeface/). Poglavlja počinju na sledećoj strani uz spuštene, levo poravnate naslove i rimsku numeraciju. Uobičajeni pasusi su uvučeni 1,2 em i obostrano poravnati. Belina razdvaja scene. Margine su 23 mm unutra, 18 mm spolja, 19 mm gore i 30 mm dole. Uključene su naslovna i autorskopravna strana, uz brojeve strana dole u sredini. [KDP mere i margine](https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6).
 

@@ -10,6 +10,7 @@ const bundledFonts: Partial<Record<BookStyle['bodyFont'], {prefix:string; variab
   Tinos: {prefix:'tinos'},
   Alegreya: {prefix:'alegreya',variableWeights:'400 900'},
   'IBM Plex Mono': {prefix:'ibm-plex-mono'},
+  Nunito: {prefix:'nunito',variableWeights:'200 1000'},
 };
 export const bookFontMediaType = 'font/ttf';
 

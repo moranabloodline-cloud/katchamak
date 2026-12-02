@@ -390,11 +390,34 @@ assert.deepEqual([horrorStyle.numbering,horrorStyle.chapterAlign,horrorStyle.div
 assert.deepEqual(horrorStyle.pages,['Title page','Copyright']);
 const horrorHtml=htmlEdition(publication(book(),horrorStyle),horrorStyle);
 assert.ok(horrorHtml.includes('.scene+p{text-indent:0}')&&horrorHtml.includes('article.chapter{break-before:page}'));
+const romance=house().children[7];
+const legacyRomance={...legacyMystery,sampleGenre:'Romance',trim:'5 × 8 in',bodyFont:'Palatino Linotype',headingFont:'Georgia',
+  headingSize:23,leading:1.4,indent:1.2,sink:8,ornament:'Fleuron',divider:'Fleuron',accent:'#70505b'};
+const stockRomance={...romance,bookStyle:legacyRomance,links:[horror.id]};
+const customRomance={...stockRomance,id:'custom-romance',bookStyle:{...legacyRomance,headingFont:'Cambria'}};
+const catalogV11={...horrorUpgrade,publishStyleCatalogVersion:11,sections:{...horrorUpgrade.sections,
+  publish:[{...house(),children:[horror,stockRomance,customRomance]}]
+}};
+const romanceUpgrade=refreshHouseStyles(catalogV11);
+assert.deepEqual(romanceUpgrade.sections.publish[0].children,[
+  horror,{...stockRomance,bookStyle:romance.bookStyle},customRomance,
+]);
+assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV11]},95).novels,[romanceUpgrade]);
+assert.equal(refreshHouseStyles(romanceUpgrade),romanceUpgrade);
+const romanceStyle=romance.bookStyle;
+assert.deepEqual([romanceStyle.trim,romanceStyle.bodyFont,romanceStyle.headingFont,romanceStyle.size,romanceStyle.leading,romanceStyle.headingSize],
+  ['5 × 8 in','EB Garamond','Nunito',11.5,1.36,21]);
+assert.deepEqual([romanceStyle.chapterAlign,romanceStyle.ornament,romanceStyle.initial,romanceStyle.divider,romanceStyle.recto],
+  ['center','Fleuron','Drop cap','Fleuron',false]);
+assert.deepEqual(romanceStyle.pages,['Title page','Copyright']);
+const romanceHtml=htmlEdition(publication(book(),romanceStyle),romanceStyle);
+assert.ok(romanceHtml.includes('.scene+p{text-indent:0}')&&romanceHtml.includes('float:left;font-size:3em')&&
+  romanceHtml.includes('article.chapter{break-before:page}'));
 const {bookFontCss,bookFontAssets}=await import('../src/lib/kachamak/publish-fonts.ts');
 const {readFileSync}=await import('node:fs');
 for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif-4','cormorant-garamond']],
   [science,['eb-garamond','source-sans-3']],[mystery,['source-serif-4']],[thriller,['tinos','source-sans-3']],
-  [suspense,['eb-garamond']],[horror,['alegreya','ibm-plex-mono']]]){
+  [suspense,['eb-garamond']],[horror,['alegreya','ibm-plex-mono']],[romance,['eb-garamond','nunito']]]){
   const s=node.bookStyle,assets=bookFontAssets(s);
   assert.deepEqual(assets.licenses,expected.map(prefix=>prefix+'-LICENSE.txt'));
   assert.deepEqual(assets.faces.map(({file})=>file),expected.flatMap(prefix=>

@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 11;
+export const houseStyleCatalogVersion = 12;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -142,6 +142,20 @@ const horror = preset('Horror', paperbackFiction, {
   divider:'None', dividerGap:1.25, bottom:30,
 });
 
+const legacyRomance = preset('Romance', fiction, {
+  trim:'5 × 8 in', bodyFont:'Palatino Linotype', size:11, leading:1.4,
+  headingSize:23, ornament:'Fleuron', divider:'Fleuron', sink:8, outer:15, accent:'#70505b',
+});
+// Fortune's paperback interiors pair Garamond with Beloved Sans for display.
+// Henry's interiors also use rounded display faces and small ornamental breaks.
+const romance = preset('Romance', paperbackFiction, {
+  trim:'5 × 8 in', headingFont:'Nunito',
+  size:11.5, leading:1.36, headingSize:21, indent:1.1,
+  numbering:'Arabic', sink:10, chapterGap:1.8, recto:false,
+  ornament:'Fleuron', initial:'Drop cap', divider:'Fleuron', dividerGap:1.15,
+  outer:16, bottom:30,
+});
+
 export const houseStyles = [
   literaryFiction,
   fantasy,
@@ -150,10 +164,7 @@ export const houseStyles = [
   thriller,
   suspense,
   horror,
-  preset('Romance', fiction, {
-    trim:'5 × 8 in', bodyFont:'Palatino Linotype', size:11, leading:1.4,
-    headingSize:23, ornament:'Fleuron', divider:'Fleuron', sink:8, outer:15, accent:'#70505b'
-  }),
+  romance,
   preset('Adventure', fiction, {
     trim:'5.5 × 8.5 in', headingFont:'Trebuchet MS', headingSize:25,
     chapterAlign:'left', chapterGap:1.15, sink:5, ornament:'Rule', divider:'Diamonds'
@@ -245,6 +256,7 @@ const revisions = [
   {version:9, previous:legacyThriller, replacement:thriller},
   {version:10, previous:legacySuspense, replacement:suspense},
   {version:11, previous:legacyHorror, replacement:horror},
+  {version:12, previous:legacyRomance, replacement:romance},
 ].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
 const originalGenres=new Map([...houseStyles.map(p=>[settingsKey(p.style),p.name] as const),
   ...revisions.map(p=>[p.originalKey,p.name] as const)]);
