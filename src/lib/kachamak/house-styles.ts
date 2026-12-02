@@ -1,8 +1,8 @@
 import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
-import type {NoteNode} from './types';
+import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 3;
+export const houseStyleCatalogVersion = 4;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -30,11 +30,32 @@ function preset(name:HouseGenre, family:BookStyle, settings:Partial<BookStyle>){
   return {name,style:{...family,...settings,sampleGenre:name}};
 }
 
+const legacyLiteraryFiction = preset('Literary Fiction', fiction, {
+  trim:'6 × 9 in', bodyFont:'Palatino Linotype', headingFont:'Palatino Linotype',
+  size:11.5, leading:1.4, headingSize:23, numbering:'Roman', sink:12, divider:'Diamonds'
+});
+// 6 × 9 in trade paperback without bleed. KDP's largest paperback gutter
+// minimum is 0.875 in (22.225 mm). IngramSpark recommends at least 0.5 in on every side.
+const literaryFiction = preset('Literary Fiction', fiction, {
+  trim:'6 × 9 in', bodyFont:'EB Garamond', headingFont:'EB Garamond',
+  size:12, leading:1.35, headingSize:24, indent:1.2, paragraphGap:0, align:'justify', hyphens:true,
+  numbering:'Roman', chapterAlign:'center', sink:12, chapterGap:1.5, ornament:'None',
+  initial:'Normal', firstIndent:false, smallCaps:false,
+  divider:'Diamonds', dividerGap:1.25,
+  blocks:{
+    Quote:{italic:false,size:1,align:'left',rule:false},
+    Subheading:{italic:false,size:1.2,align:'left',rule:false},
+    Letter:{italic:true,size:1,align:'left',rule:false},
+    Verse:{italic:false,size:1,align:'left',rule:false},
+    Aside:{italic:true,size:1,align:'left',rule:false},
+  },
+  inner:23, outer:18, top:19, bottom:22, folios:true, running:false, recto:true,
+  ink:'#000000', heading:'#000000', accent:'#000000',
+  pages:['Title page','Copyright'],
+});
+
 export const houseStyles = [
-  preset('Literary Fiction', fiction, {
-    trim:'6 × 9 in', bodyFont:'Palatino Linotype', headingFont:'Palatino Linotype',
-    size:11.5, leading:1.4, headingSize:23, numbering:'Roman', sink:12, divider:'Diamonds'
-  }),
+  literaryFiction,
   preset('Fantasy', fiction, {
     trim:'5.5 × 8.5 in', bodyFont:'Palatino Linotype', headingFont:'Georgia',
     size:11, leading:1.4, headingSize:26, numbering:'Roman', sink:12, ornament:'Fleuron',
@@ -145,7 +166,24 @@ function settingsKey(style:BookStyle){
     return value;
   });
 }
-const originalGenres=new Map(houseStyles.map(p=>[settingsKey(p.style),p.name]));
+const originalGenres=new Map([...houseStyles,legacyLiteraryFiction].map(p=>[settingsKey(p.style),p.name]));
+const legacyLiteraryFictionKey=settingsKey(legacyLiteraryFiction.style);
+
+export function refreshHouseStyles(book:Novel): Novel {
+  const version=book.publishStyleCatalogVersion;
+  if(version!==2 && version!==3)return book;
+  const original=book.sections.publish??[];
+  const nodes=version===2?attachGenreSamples(original):original;
+  const candidates=nodes.filter(node=>node.kind==='folder'&&node.title==='House styles');
+  const library=candidates.length===1?candidates[0]:undefined;
+  const matches=library?.children.filter(node=>node.title===literaryFiction.name && node.bookStyle &&
+    (!node.bookStyle.sampleGenre || node.bookStyle.sampleGenre===literaryFiction.name) &&
+    settingsKey(node.bookStyle)===legacyLiteraryFictionKey)??[];
+  const publish=matches.length===1?nodes.map(node=>node===library?
+    {...node,children:node.children.map(child=>child===matches[0]?{...child,bookStyle:structuredClone(literaryFiction.style)}:child)}:node):nodes;
+  const trash=version===2?book.trash.map(item=>item.section==='publish'?{...item,node:attachGenreSamples([item.node])[0]}:item):book.trash;
+  return {...book,sections:{...book.sections,publish},trash,publishStyleCatalogVersion:houseStyleCatalogVersion};
+}
 
 export function withGenreSample(style:BookStyle,title:string):BookStyle{
   if(style.sampleGenre)return style;

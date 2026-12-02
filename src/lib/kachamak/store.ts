@@ -18,7 +18,7 @@ import type {
 import {novelSettingsPatch,type NovelSettingsPatch} from "./project-settings";
 import {changeManuscript,type ManuscriptChange} from './publish-manuscript';
 import {baseStyle,validBookStyle} from './book-style';
-import {attachGenreSamples,houseStyles,houseStyleCatalogVersion,previousHouseStyleNames} from './house-styles';
+import {houseStyles,houseStyleCatalogVersion,previousHouseStyleNames,refreshHouseStyles} from './house-styles';
 import {newKanbanBoard, validKanban} from './kanban';
 import {legacyKanbanSelection, migratePlanningKanban, selectedPlanningBoard} from './planning-kanban';
 import {containsPlanningBoard, findPlanningStoryBoard, isPlanningBoard, migratePlanningStoryBoards, newPlanningStoryBoard, validPlanningStoryBoard} from './planning-story-boards';
@@ -295,8 +295,9 @@ export function normalizeNovelSections(n: LegacyNovel): void {
     const detach=(nodes:NoteNode[]):NoteNode|undefined=>{const index=nodes.findIndex(node=>node.id===timelineRoot);if(index>=0)return nodes.splice(index,1)[0];for(const node of nodes){const found=detach(node.children);if(found)return found;}};
     for(const key of SECTION_KEYS.filter(key=>key!=='timeline')){const found=detach(secs[key]!);if(found){secs.timeline!.push(found);break;}}
   }
-  const normalized = migratePlanningCanvases(migratePlanningStoryBoards(migratePlanningKanban({...n, sections: secs as Novel["sections"]})));
+  const normalized = refreshHouseStyles(migratePlanningCanvases(migratePlanningStoryBoards(migratePlanningKanban({...n, sections: secs as Novel["sections"]}))));
   n.sections = normalized.sections;
+  if (normalized.publishStyleCatalogVersion !== n.publishStyleCatalogVersion) n.publishStyleCatalogVersion = normalized.publishStyleCatalogVersion;
   for (const key of ['homepage', 'homepageRemoved', 'homePages', 'projectHomeId'] as const) {
     if (normalized[key] === undefined) delete n[key];
   }
@@ -702,10 +703,8 @@ export const useKachamak = create<KachamakState>()(
       installPublishStyles: (bookId) => set(state=>{
         const book=state.novels.find(n=>n.id===bookId);
         if(!book || (book.publishStyleCatalogVersion??0)>=houseStyleCatalogVersion || state.activeNovelId!==bookId)return state;
-        if(book.publishStyleCatalogVersion===2){
-          const sections={...book.sections,publish:attachGenreSamples(book.sections.publish??[])};
-          const trash=book.trash.map(item=>item.section==='publish'?{...item,node:attachGenreSamples([item.node])[0]}:item);
-          return {novels:state.novels.map(n=>n===book?touch({...book,sections,trash,publishStyleCatalogVersion:houseStyleCatalogVersion}):n)};
+        if(book.publishStyleCatalogVersion===2 || book.publishStyleCatalogVersion===3){
+          return {novels:state.novels.map(n=>n===book?touch(refreshHouseStyles(book)):n)};
         }
         const folder=makeNode('folder','House styles');
         folder.icon='folder';
@@ -1420,7 +1419,7 @@ export const useKachamak = create<KachamakState>()(
     },get),
     {
       name: STORAGE_KEY,
-      version: 87,
+      version: 88,
       storage: createSessionStorage<KachamakState>(),
       /* v0 → v1: original-style statuses, free-text labels instead of label ids
          v2 → v3: every note gets its icon + colour (like the original app —
@@ -1578,6 +1577,7 @@ export const useKachamak = create<KachamakState>()(
             }
           }
         }
+        if (version < 88 && s.novels) s.novels = s.novels.map(refreshHouseStyles);
         if (version >= 5) return s;
         if ((s as { view?: string }).view === "grid") s.view = "corkboard";
         const OLD_DEFAULT_STATUSES = [

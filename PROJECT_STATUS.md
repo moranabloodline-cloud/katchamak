@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-02 — Literary Fiction u Publishu.** Fabrički stil za meki povez bez prepusta koristi 6 × 9 in, EB Garamond 12/16,2 pt, naslove od 24 pt i crnu štampu. Isti font je dostupan u pregledu i ugrađen u PDF, EPUB i samostalni HTML izvoz. Postojeća standardna izdanja prelaze na nov stil uz isti ID i veze. Prilagođeni stilovi čuvaju korisničke izbore.
+
 > **2026-12-02 — Ikonice tabova.** Publish koristi ikonu zatvorene knjige sa strelicom. Svaki sistemski tab ima svoj simbol i nijanse za svetlu i tamnu temu. Tab otvoren iz beleške prikazuje njenu sačuvanu ikonu i boju.
 
 > **2026-12-02 — Canvas u Planningu.** Canvas, Mind Maps, Story Boards i Book Website dostupni su u Planning stablu. Canvas više nije zaseban tab. Bilo koji Canvas može da se izabere kao Project Home. Migracija v87 čuva postojeći Project Home, stare adrese, rasporede, podstranice i reference na priloge.
@@ -978,6 +980,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-12-02 — Podešavanja za Literary Fiction.** Unutrašnja margina je 23 mm, spoljna 18 mm, gornja 19 mm i donja 22 mm. Uvlačenje redovnih pasusa je oko 5 mm, a otvaranja poglavlja i scena su bez uvlačenja. Poglavlja kreću na desnoj strani. Posebni blokovi prate osnovnu veličinu teksta, a podnaslovi imaju veću veličinu. Naslovna i autorskopravna strana su uključene. Sadržaj, posveta i ostale posebne strane su dostupne po izboru. [KDP mere i margine](https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6) · [IngramSpark smernice za štampu](https://www.ingramspark.com/hubfs/downloads/Print-Book-File-Guidelines.pdf) · [Tipografija osnovnog teksta](https://practicaltypography.com/summary-of-key-rules.html).
 
 - **2026-12-02 — Usklađene ikonice radnog prostora.** Uklonjena je automatska ispuna koja je na konturnim ikonama zatvarala otvorene putanje. Isti simboli i boje prikazuju se u navigaciji, meniju skrivenih tabova i demo prikazu. Obeležje aktivnog taba ima zlatnu varijantu za obe teme.
 

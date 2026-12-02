@@ -1,6 +1,7 @@
-import {strToU8,zipSync,type Zippable} from 'fflate';
+import {strFromU8,strToU8,zipSync,type Zippable} from 'fflate';
 import {bookCss,escapeText,htmlEdition,type Publication} from './publication';
 import type {BookStyle} from './book-style';
+import {bookFontCss,bookFontFiles,bookFontLicense} from './publish-fonts';
 
 export function downloadEdition(blob:Blob,filename:string){
   const url=URL.createObjectURL(blob),a=document.createElement('a');
@@ -11,14 +12,38 @@ export function imageBytes(src:string){
   const comma=src.indexOf(',');
   return Uint8Array.from(atob(src.slice(comma+1)),c=>c.charCodeAt(0));
 }
-export function epubEdition(book:Publication,s:BookStyle){
+type FontAssets = {faces: Map<string,Uint8Array>; license:string};
+
+async function editionFonts(style:BookStyle):Promise<FontAssets|undefined>{
+  const names=bookFontFiles(style);
+  if(!names.length)return;
+  async function read(name:string){
+    const response=await fetch('/fonts/'+name);
+    if(!response.ok)throw new Error('The book font could not be loaded. Please try exporting again.');
+    return response;
+  }
+  const [faces,license]=await Promise.all([
+    Promise.all(names.map(async name=>[name,new Uint8Array(await (await read(name)).arrayBuffer())] as const)),
+    read(bookFontLicense).then(response=>response.text())
+  ]);
+  return {faces:new Map(faces),license};
+}
+
+export function epubEdition(book:Publication,s:BookStyle,fonts?:FontAssets){
   const mime='application/epub+zip';
   const files:Zippable={mimetype:[strToU8(mime),{level:0}]};
   const file=(path:string,body:string)=>{files[path]=strToU8(body);};
   file('META-INF/container.xml','<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="Book/package.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
-  file('Book/style.css',bookCss(s,'ebook'));
   const images = new Map<string, { id: string; path: string; mediaType: string }>();
   const manifest: string[] = [], spine: string[] = [], links: string[] = [];
+  if(fonts){
+    file('META-INF/'+bookFontLicense,fonts.license);
+    for(const [name,bytes] of fonts.faces){
+      files['Book/fonts/'+name]=bytes;
+      manifest.push('<item id="font'+manifest.length+'" href="fonts/'+name+'" media-type="font/woff2"/>');
+    }
+  }
+  file('Book/style.css',(fonts?bookFontCss(s,name=>'fonts/'+name):'')+bookCss(s,'ebook'));
   function addImage(src: string) {
     const existing = images.get(src);
     if (existing) return existing;
@@ -70,7 +95,10 @@ export function epubEdition(book:Publication,s:BookStyle){
   return new Blob([new Uint8Array(zipSync(files))],{type:mime});
 }
 export async function exportEdition(format:'HTML'|'EPUB'|'DOCX',book:Publication,s:BookStyle){
-  const file=format==='HTML'?new Blob([htmlEdition(book,s)],{type:'text/html;charset=utf-8'}):
-    format==='EPUB'?epubEdition(book,s):await (await import('./publish-word')).wordEdition(book,s);
+  const fonts=format==='DOCX'?undefined:await editionFonts(s);
+  const fontCss=fonts&&format==='HTML'?'/*\n'+fonts.license.replaceAll('*/','* /')+'\n*/'+
+    bookFontCss(s,name=>'data:font/woff2;base64,'+btoa(strFromU8(fonts.faces.get(name)!,true))):'';
+  const file=format==='HTML'?new Blob([htmlEdition(book,s,fontCss)],{type:'text/html;charset=utf-8'}):
+    format==='EPUB'?epubEdition(book,s,fonts):await (await import('./publish-word')).wordEdition(book,s);
   downloadEdition(file,(book.title||'Book')+'.'+format.toLowerCase());
 }

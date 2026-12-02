@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {houseGenres} from './house-genres';
 
-export const fonts = ['Georgia','Palatino Linotype','Times New Roman','Cambria','Arial','Trebuchet MS'] as const;
+export const fonts = ['Georgia','Palatino Linotype','Times New Roman','Cambria','Arial','Trebuchet MS','EB Garamond'] as const;
 // Keep the intended serif/sans distinction on readers without Windows fonts.
 export const fontStacks:Record<typeof fonts[number],string>={
   Georgia:'Georgia, "Times New Roman", serif',
@@ -9,7 +9,8 @@ export const fontStacks:Record<typeof fonts[number],string>={
   'Times New Roman':'"Times New Roman", Times, serif',
   Cambria:'Cambria, Georgia, serif',
   Arial:'Arial, Helvetica, sans-serif',
-  'Trebuchet MS':'"Trebuchet MS", Arial, sans-serif'
+  'Trebuchet MS':'"Trebuchet MS", Arial, sans-serif',
+  'EB Garamond':'"EB Garamond", Garamond, Georgia, serif'
 };
 export const trims = {
   '5 × 7 in':[127,177.8], '5 × 8 in':[127,203.2], '5.25 × 8 in':[133.35,203.2],
