@@ -93,7 +93,7 @@ export function proofDocument(book: Publication, style: BookStyle, print: boolea
     });
   </script>`;
   return '<!doctype html><html lang="'+book.lang+'"><head><meta charset="utf-8"><title>'+escapeText(book.title)+'</title><style data-pagedjs-ignore>'+bookFontCss(style)+'</style><style>'+bookCss(style,print?'print':'ebook')+readerLayout+contentsLayout+'</style><style data-pagedjs-ignore>'+screen+'</style>'+
-    '<script>window.PagedConfig={auto:false};</script><script src="/publish-pagination.js"></script>'+'</head><body>'+bookArticles(book)+paginate+'</body></html>';
+    '<script>window.PagedConfig={auto:false};</script><script src="/publish-pagination.js"></script>'+'</head><body>'+bookArticles(book,print?'print':'reader')+paginate+'</body></html>';
 }
 export function PublishProof({source,mode,darkReader,frameRef,onLoaded,zoom,anchor}:{darkReader:boolean;anchor?:string;zoom:number;source:string;mode:PreviewMode;frameRef:React.RefObject<HTMLIFrameElement|null>;onLoaded:()=>void}){
   const print = mode === 'Print';

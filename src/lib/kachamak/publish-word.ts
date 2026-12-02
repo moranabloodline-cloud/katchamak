@@ -1,8 +1,9 @@
-import {AlignmentType,Bookmark,BorderStyle,Document,ExternalHyperlink,Footer,Header,HeadingLevel,ImageRun,InternalHyperlink,LevelFormat,Packer,PageNumber,Paragraph,SectionType,Table,TableBorders,TableCell,TableLayoutType,TableRow,TextRun,VerticalAlignTable,WidthType,type INumberingOptions,type IParagraphOptions,type IRunOptions,type ISectionOptions,type ParagraphChild} from 'docx';
+import {AlignmentType,Bookmark,BorderStyle,Document,ExternalHyperlink,Footer,FootnoteReferenceRun,Header,HeadingLevel,ImageRun,InternalHyperlink,LevelFormat,Packer,PageNumber,Paragraph,SectionType,Table,TableBorders,TableCell,TableLayoutType,TableRow,TextRun,VerticalAlignTable,WidthType,type INumberingOptions,type IParagraphOptions,type IRunOptions,type ISectionOptions,type ParagraphChild} from 'docx';
 import {type BookStyle,captionedArtHeight,investingCaptionScale,investingTableScale,pictureBookArtHeight,trims} from './book-style';
 import {imageBytes} from './publish-export';
 import type {Publication} from './publication';
 import {tableProperties} from './editor-table-format';
+import {academicBibliographyScale,academicHangingIndent,academicNoteScale} from './academic-publication';
 
 const mm=(n:number)=>Math.round(n*1440/25.4);
 const headingLevels=[HeadingLevel.HEADING_1,HeadingLevel.HEADING_2,HeadingLevel.HEADING_3,HeadingLevel.HEADING_4,HeadingLevel.HEADING_5,HeadingLevel.HEADING_6];
@@ -11,8 +12,9 @@ const verticalAlignment={top:VerticalAlignTable.TOP,middle:VerticalAlignTable.CE
 export async function wordEdition(book:Publication,s:BookStyle){
   const [width,height]=trims[s.trim],space=s.size*20,ink=s.ink.slice(1),accent=s.accent.slice(1);
   const graphicNovels=s.sampleGenre==='Graphic Novels';
+  const academic=s.sampleGenre==='Academic';
   const investing=s.sampleGenre==='Investing';
-  const practicalNonfiction=investing||s.sampleGenre==='Self-Help'||s.sampleGenre==='Business';
+  const practicalNonfiction=investing||academic||s.sampleGenre==='Self-Help'||s.sampleGenre==='Business';
   const quietFrontMatter=practicalNonfiction||s.sampleGenre==='Biography'||s.sampleGenre==='Memoir';
   const tableRule={style:BorderStyle.SINGLE,size:4,color:'888888'};
   const investingBorders={...TableBorders.NONE,top:tableRule,bottom:tableRule,insideHorizontal:tableRule};
@@ -45,6 +47,11 @@ export async function wordEdition(book:Publication,s:BookStyle){
     if(!(node instanceof HTMLElement))return [];
     if(node.tagName==='BR')return [new TextRun({break:1})];
     if(node instanceof HTMLImageElement)return [await image(node)];
+    if(academic&&node.classList.contains('academic-footnote')){
+      const noteFormat={font:s.bodyFont,size:Math.round(s.size*academicNoteScale*2),color:ink};
+      const children=(await Promise.all(Array.from(node.childNodes,child=>inline(child,noteFormat)))).flat();
+      return [new FootnoteReferenceRun({children:[new Paragraph({spacing:{line:300,after:60},children})]})];
+    }
     const tag=node.tagName,opts:{-readonly [K in keyof IRunOptions]:IRunOptions[K]}={...format};
     if(tag==='B'||tag==='STRONG')opts.bold=true;
     if(tag==='I'||tag==='EM')opts.italics=true;
@@ -166,9 +173,12 @@ export async function wordEdition(book:Publication,s:BookStyle){
       const copyright=s.pictureBookPages&&!!node.closest('#matter-copyright');
       const authorCredit=s.pictureBookPages&&tag==='P'&&node.parentElement?.classList.contains('title-page');
       const dataCaption=investing&&tag==='FIGCAPTION';
-      const scale=investing&&node.closest('td,th')?investingTableScale:block?.size??1;
+      const bibliography=academic&&node.parentElement?.classList.contains('academic-bibliography');
+      const bibliographyEntry=bibliography&&tag==='P';
+      const indentedQuote=academic&&block===s.blocks.Quote;
+      const scale=bibliographyEntry?academicBibliographyScale:investing&&node.closest('td,th')?investingTableScale:block?.size??1;
       const size=copyright?(h?20:11):authorCredit?14:chapter?s.headingSize:s.size*(chapterNumber ? .85 : scale);
-      const format:IRunOptions={font:h||chapterNumber?s.headingFont:s.bodyFont,color:h?s.heading.slice(1):decoration?accent:ink,bold:chapterNumber||(h&&!regularTitle)||!!node.closest('th'),italics:italicTitle||comicCaption||block?.italic,size:dataCaption?captionSize:Math.round(2*size)};
+      const format:IRunOptions={font:h||chapterNumber?s.headingFont:s.bodyFont,color:h?s.heading.slice(1):decoration?accent:ink,bold:chapterNumber||(h&&!regularTitle&&!(bibliography&&chapter))||!!node.closest('th'),italics:italicTitle||comicCaption||block?.italic,size:dataCaption?captionSize:Math.round(2*size)};
       let lead:TextRun|undefined;
       if(open && s.initial!=='Normal'){
         // Match the opening punctuation and the first letter with its combining marks as a single initial.
@@ -203,11 +213,13 @@ export async function wordEdition(book:Publication,s:BookStyle){
       const previous=node.previousElementSibling;
       const startsSection=(quietFrontMatter&&previous?.classList.contains('scene'))||
         (practicalNonfiction&&!!node.closest('article.chapter')&&previous?.matches('h2,h3,h4,h5,h6'));
+      const inset=mm(academicHangingIndent);
+      const academicIndent=bibliographyEntry?{left:inset,hanging:inset}:indentedQuote?{left:inset,right:inset}:undefined;
       const settings:IParagraphOptions={
         heading:h?headingLevels[Number(tag[1])-1]:undefined,keepNext:h||chapterHeader||keepWithCaption,widowControl:stanza||undefined,
-        alignment:decorated||centeredImage?AlignmentType.CENTER:dataCaption?AlignmentType.LEFT:opts.alignment??alignment[block?.align??s.align],
-        indent:opts.indent??{firstLine:tag==='P'&&!node.closest('td,th')&&!block&&!opts.alignment&&!startsSection&&(!open||s.firstIndent)?Math.round(s.indent*space):0},
-        spacing:{line:Math.round(240*(copyright?1.35:authorCredit?1.3:s.leading)),before:headerStart?mm(height*(titlePage ? .19 : s.sink/100)):decorated?Math.round(space*s.dividerGap):startsStanza?Math.round(space*(s.paragraphGap||s.leading)):undefined,after:Math.round(space*(titleEnd?s.chapterGap:decorated?s.dividerGap:stanza?0:s.paragraphGap))},
+        alignment:decorated||centeredImage?AlignmentType.CENTER:dataCaption||bibliographyEntry?AlignmentType.LEFT:opts.alignment??alignment[block?.align??s.align],
+        indent:opts.indent??academicIndent??{firstLine:tag==='P'&&!node.closest('td,th')&&!block&&!opts.alignment&&!startsSection&&(!open||s.firstIndent)?Math.round(s.indent*space):0},
+        spacing:{line:Math.round(240*(copyright?1.35:authorCredit||indentedQuote?1.3:s.leading)),before:headerStart?mm(height*(titlePage ? .19 : s.sink/100)):decorated?Math.round(space*s.dividerGap):startsStanza?Math.round(space*(s.paragraphGap||s.leading)):undefined,after:Math.round(space*(bibliographyEntry ? .35 : titleEnd?s.chapterGap:decorated?s.dividerGap:stanza?0:s.paragraphGap))},
         border:block?.rule?{left:{style:BorderStyle.SINGLE,color:accent,size:8,space:6}}:undefined,
         children:content
       };

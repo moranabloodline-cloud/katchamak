@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 25;
+export const houseStyleCatalogVersion = 26;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -352,6 +352,27 @@ const investing = preset('Investing', paperbackFiction, {
   pages:['Title page','Copyright','Contents'],
 });
 
+const legacyAcademic = preset('Academic', nonfiction, {
+  trim:'7 × 10 in', bodyFont:'Times New Roman', headingFont:'Cambria',
+  size:10, leading:1.2, headingSize:20, paragraphGap:0, indent:1, align:'justify',
+  hyphens:true, top:23, bottom:25, inner:30, outer:26, sink:2, running:true,
+  blocks:{...nonfiction.blocks,Quote:{italic:false,size:.95,align:'left',rule:false}},
+  heading:'#252525', accent:'#393939',
+});
+// Royal octavo from Open Book Publishers with the Garamond text family used
+// in Cambridge's Bibliographical Analysis. Scale long quotations below prose.
+const academic = preset('Academic', paperbackFiction, {
+  trim:'6.14 × 9.21 in', size:11, leading:1.3, headingSize:22, chapterWeight:'Regular',
+  chapterAlign:'left', numbering:'Arabic', indent:1.1, sink:4, chapterGap:1.6,
+  divider:'None', dividerGap:.9, inner:25, outer:20, top:25, bottom:24, running:true, recto:false,
+  blocks:{
+    ...paperbackFiction.blocks,
+    Quote:{italic:false,size:10/11,align:'left',rule:false},
+    Subheading:{italic:false,size:1.2,align:'left',rule:false},
+  },
+  pages:['Title page','Copyright','Contents'],
+});
+
 export const houseStyles = [
   literaryFiction,
   fantasy,
@@ -375,15 +396,7 @@ export const houseStyles = [
   selfHelp,
   business,
   investing,
-  // Wiley's print-ready academic guideline uses 10/12 pt, indents and no inter-paragraph gap.
-  // https://assets.wiley.com/image/upload/v1783020978/author-guidelines-for-preparing-print-ready-pdfs.pdf
-  preset('Academic', nonfiction, {
-    trim:'7 × 10 in', bodyFont:'Times New Roman', headingFont:'Cambria',
-    size:10, leading:1.2, headingSize:20, paragraphGap:0, indent:1, align:'justify',
-    hyphens:true, top:23, bottom:25, inner:30, outer:26, sink:2, running:true,
-    blocks:{...nonfiction.blocks,Quote:{italic:false,size:.95,align:'left',rule:false}},
-    heading:'#252525', accent:'#393939'
-  })
+  academic,
 ];
 
 function settingsKey(style:BookStyle){
@@ -418,6 +431,7 @@ const revisions = [
   {version:23, previous:legacySelfHelp, replacement:selfHelp},
   {version:24, previous:legacyBusiness, replacement:business},
   {version:25, previous:legacyInvesting, replacement:investing},
+  {version:26, previous:legacyAcademic, replacement:academic},
 ].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
 const originalGenres=new Map([...houseStyles.map(p=>[settingsKey(p.style),p.name] as const),
   ...revisions.map(p=>[p.originalKey,p.name] as const)]);

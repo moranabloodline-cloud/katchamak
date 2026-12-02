@@ -942,6 +942,68 @@ assert.equal(wordValue('Table 1. Sample positions.').getElementsByTagName('w:sz'
 assert.equal(wordValue('Figure 1. Contributions.Source: Illustrative data.').getElementsByTagName('w:sz')[0].getAttribute('w:val'),'19');
 assert.deepEqual([...investingXml.getElementsByTagName('w:tblHeader')].map(tag=>tag.getAttribute('w:val')),[null,'off','off']);
 assert.equal(investingXml.getElementsByTagName('w:insideH')[0].getAttribute('w:val'),'single');
+const academicNode=house().children[21],academic=academicNode.bookStyle;
+const legacyAcademic={...legacyInvesting,sampleGenre:'Academic',trim:'7 × 10 in',
+  bodyFont:'Times New Roman',headingFont:'Cambria',size:10,leading:1.2,headingSize:20,
+  paragraphGap:0,indent:1,align:'justify',hyphens:true,top:23,bottom:25,inner:30,outer:26,sink:2,
+  blocks:{...baseStyle.blocks,Quote:{italic:false,size:.95,align:'left',rule:false}},
+  heading:'#252525',accent:'#393939',
+};
+const stockAcademic={...academicNode,bookStyle:legacyAcademic,links:[investingNode.id]};
+const customAcademic={...stockAcademic,id:'custom-academic',bookStyle:{...legacyAcademic,inner:28}};
+const catalogV25={...investingUpgrade,publishStyleCatalogVersion:25,sections:{...investingUpgrade.sections,
+  publish:[{...house(),children:[investingNode,stockAcademic,customAcademic]}],
+}};
+const academicUpgrade=refreshHouseStyles(catalogV25);
+assert.deepEqual(academicUpgrade.sections.publish[0].children,[
+  investingNode,{...stockAcademic,bookStyle:academic},customAcademic,
+]);
+assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV25]},109).novels,[academicUpgrade]);
+assert.equal(refreshHouseStyles(academicUpgrade),academicUpgrade);
+assert.deepEqual([academic.trim,academic.bodyFont,academic.headingFont,academic.size,academic.leading,academic.headingSize],
+  ['6.14 × 9.21 in','EB Garamond','EB Garamond',11,1.3,22]);
+const academicBook={...businessBook,sections:{...businessBook.sections,binder:[
+  {...businessBook.sections.binder[0],content:'<p>Observations from the transcript.[^a]</p><h2>Method</h2><blockquote><p>Count one observation per turn.</p></blockquote>'+
+    '<p>Unresolved [^unknown]. See the transcript again.[^a]</p><p>[^a]: See <em>the transcript</em> in the archive.</p><p>[^unused]: Keep this material.</p>'},
+  {...businessBook.sections.binder[1],content:'<p>Repeat the observation.[^a]</p><p>[^a]: A second chapter uses a different source.</p>'},
+  {...businessBook.sections.binder[1],id:'references',title:'Literatura',content:'<p>Author, A. <em>Collected Transcripts.</em> A. Press, 2026.</p>'},
+]}};
+const academicEdition=publication(academicBook,academic);
+assert.deepEqual(academicEdition.sections.map(section=>section.title),['Title page','Copyright','Contents','Opening night','Encore','Literatura']);
+assert.match(academicEdition.sections[3].html,/academic-footnote[^>]*data-number="1"/);
+assert.match(academicEdition.sections[3].html,/academic-footnote[^>]*data-number="2"/);
+assert.match(academicEdition.sections[4].html,/academic-footnote[^>]*data-number="3"/);
+assert.match(academicEdition.sections[3].html,/\[\^unused\]: Keep this material/);
+assert.match(academicEdition.sections[3].html,/\[\^unknown\]/);
+assert.match(academicEdition.sections[5].html,/^<section class="academic-bibliography"><h1>Literatura<\/h1>/);
+const academicHtml=htmlEdition(academicEdition,academic);
+assert.match(academicHtml,/size:156mm 234mm;margin:25mm 20mm 24mm 25mm/);
+assert.match(academicHtml,/academic-footnote\{float:footnote/);
+assert.match(academicHtml,/text-indent:-6mm/);
+assert.match(academicHtml,/href="#entry-0-footnote-1"/);
+const academicEpub=unzipSync(new Uint8Array(await epubEdition(academicEdition,academic).arrayBuffer()));
+const academicChapter=strFromU8(academicEpub['Book/section-4.xhtml']);
+assert.match(academicChapter,/epub:type="noteref"/);
+assert.match(academicChapter,/epub:type="footnote"/);
+assert.match(academicChapter,/href="#entry-0-footnote-1-ref"/);
+assert.match(strFromU8(academicEpub['Book/nav.xhtml']),/section-6.xhtml">Literatura/);
+const academicWord=unzipSync(new Uint8Array(await (await wordEdition(academicEdition,academic)).arrayBuffer()));
+const academicDoc=xml(strFromU8(academicWord['word/document.xml']));
+const academicPage=academicDoc.getElementsByTagName('w:pgSz')[0];
+assert.equal(academicPage.getAttribute('w:w'),String(Math.round(156*1440/25.4)));
+assert.equal(academicPage.getAttribute('w:h'),String(Math.round(234*1440/25.4)));
+assert.equal(academicDoc.getElementsByTagName('w:footnoteReference').length,3);
+const academicNotes=xml(strFromU8(academicWord['word/footnotes.xml']));
+const authoredAcademicNotes=[...academicNotes.getElementsByTagName('w:footnote')].filter(note=>!note.hasAttribute('w:type'));
+assert.equal(authoredAcademicNotes.length,3);
+assert.ok(authoredAcademicNotes.every(note=>note.getElementsByTagName('w:footnoteRef').length===1));
+assert.match(academicNotes.documentElement.textContent,/A second chapter uses a different source/);
+assert.ok([...academicNotes.getElementsByTagName('w:sz')].some(e=>e.getAttribute('w:val')==='18'));
+const academicParagraphs=[...academicDoc.getElementsByTagName('w:p')];
+const bibliographyEntry=academicParagraphs.find(p=>p.textContent.startsWith('Author, A.'));
+const quotation=academicParagraphs.find(p=>p.textContent==='Count one observation per turn.');
+assert.equal(bibliographyEntry.getElementsByTagName('w:ind')[0].getAttribute('w:hanging'),'340');
+assert.equal(quotation.getElementsByTagName('w:sz')[0].getAttribute('w:val'),'20');
 const staticFaces=['roman','italic','bold','bold-italic'];
 const fontVariants={forum:['roman'],oswald:['roman'],tinos:staticFaces,'ibm-plex-mono':staticFaces,'balsamiq-sans':staticFaces};
 for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif-4','cormorant-garamond']],
@@ -951,7 +1013,7 @@ for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif
   [poetryNode,['eb-garamond']],[comicsNode,['balsamiq-sans','oswald']],[graphicNovelsNode,['balsamiq-sans','source-sans-3']],
   [childrensNode,['nunito','balsamiq-sans']],[youngAdultNode,['eb-garamond','montserrat']],
   [biographyNode,['eb-garamond']],[memoirNode,['source-serif-4','eb-garamond']],[selfHelpNode,['eb-garamond','source-sans-3']],
-  [businessNode,['source-serif-4','montserrat']],[investingNode,['tinos','oswald']]]){
+  [businessNode,['source-serif-4','montserrat']],[investingNode,['tinos','oswald']],[academicNode,['eb-garamond']]]){
   const s=node.bookStyle,assets=bookFontAssets(s);
   assert.deepEqual(assets.licenses,expected.map(prefix=>prefix+'-LICENSE.txt'));
   assert.deepEqual(assets.faces.map(({file})=>file),expected.flatMap(prefix=>
@@ -1002,12 +1064,6 @@ for(const node of house().children){
 assert.deepEqual(trims[childStyle.trim],[215.9,215.9]);
 const poetry=house().children.find(n=>n.title==='Poetry').bookStyle;
 assert.equal(poetry.align,'left');assert.equal(poetry.hyphens,false);assert.equal(poetry.indent,0);
-const academic=house().children.find(n=>n.title==='Academic').bookStyle;
-assert.equal(academic.size*academic.leading,12);
-const academicWord=unzipSync(new Uint8Array(await (await wordEdition(publication(book(),academic),academic)).arrayBuffer()));
-const academicPage=xml(strFromU8(academicWord['word/document.xml'])).getElementsByTagName('w:pgSz')[0];
-assert.equal(academicPage.getAttribute('w:w'),String(7*1440));
-assert.equal(academicPage.getAttribute('w:h'),String(10*1440));
 assert.equal(JSON.stringify(book().sections.binder),original);
 assert(house().children.every(node=>node.kind==='doc'&&validBookStyle(node.bookStyle)));
 install();

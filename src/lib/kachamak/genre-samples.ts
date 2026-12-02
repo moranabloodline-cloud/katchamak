@@ -6,6 +6,7 @@ type Passage =
   | {quote:string}
   | {stanza:string[]}
   | {steps:string[]}
+  | {references:string[]}
   | {table:{columns:string[];rows:string[][];caption?:string}}
   | {picture:string;alt:string;caption:string;balloons?:{lines:string[];top:number;left:number}[]};
 
@@ -188,8 +189,11 @@ export const genreSamples:Record<HouseGenre,GenreSample> = {
       {heading:'Observation and unit of analysis'},
       'Consider a classroom exchange in which two speakers stop at the same moment. Measuring the resulting silence is straightforward. Assigning that silence to one speaker requires an explicit rule.',
       {heading:'Worked example'},
-      'In a constructed transcript of twelve turns, three gaps exceed two seconds. A count by turn yields three observations. A count by speaker pair compresses all three into one case.',
-      'This difference arises before a statistical model is chosen. A replicable account must therefore state both the timing threshold and the unit being counted.'
+      'In a constructed transcript of twelve turns, three gaps exceed two seconds.[^threshold] A count by turn yields three observations. A count by speaker pair compresses all three into one case.',
+      {quote:'Record the turn boundary, the duration of the gap, and the unit of analysis before comparing results across speakers.'},
+      'This difference arises before a statistical model is chosen. A replicable account must therefore state both the timing threshold and the unit being counted.',
+      '[^threshold]: The two-second threshold is a convention for this example.',
+      {references:['Sacks, Harvey, Emanuel A. Schegloff, and Gail Jefferson. “A Simplest Systematics for the Organization of Turn-Taking for Conversation.” Language 50, no. 4 (1974): 696–735. https://doi.org/10.2307/412243.']},
     ]
   }
 };

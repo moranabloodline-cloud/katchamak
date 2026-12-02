@@ -2,6 +2,7 @@ import {strFromU8,strToU8,zipSync,type Zippable} from 'fflate';
 import {bookCss,escapeText,htmlEdition,type Publication} from './publication';
 import type {BookStyle} from './book-style';
 import {bookFontAssets,bookFontCss,bookFontMediaType} from './publish-fonts';
+import {linkedAcademicFootnotes} from './academic-publication';
 
 export function downloadEdition(blob:Blob,filename:string){
   const url=URL.createObjectURL(blob),a=document.createElement('a');
@@ -63,7 +64,7 @@ export function epubEdition(book:Publication,s:BookStyle,fonts?:FontAssets){
   const ids=new Map(book.sections.map((leaf,i)=>[leaf.id,'section-'+(i+1)+'.xhtml']));
   for(const [i,section] of book.sections.entries()){
     const path=ids.get(section.id)!;
-    const article=document.createElement('article');article.className=section.kind;article.id=section.id;article.innerHTML=section.html;
+    const article=document.createElement('article');article.className=section.kind;article.id=section.id;article.innerHTML=linkedAcademicFootnotes(section.html,true);
     for(const a of article.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')){
       const key=a.getAttribute('href')!.slice(1);if(ids.has(key))a.setAttribute('href',ids.get(key)!+'#'+key);
     }

@@ -43,7 +43,7 @@ function Miniature({book,entry,comparison,genre,selected,choose}:{book:Novel;ent
       'main{height:100%;columns:1;column-fill:auto;overflow:hidden}'+margins;
     const running=s.running?'<div class="running">'+escapeText(sample.title)+'</div>':'';
     const folio=s.folios?'<div class="folio">1</div>':'';
-    return '<!doctype html><html lang="'+sample.lang+'"><meta charset="utf-8"><style>'+bookFontCss(s)+bookCss(s,'print')+paper+'</style><body>'+running+'<main>'+bookArticles(sample)+'</main>'+folio+'</body></html>';
+    return '<!doctype html><html lang="'+sample.lang+'"><meta charset="utf-8"><style>'+bookFontCss(s)+bookCss(s,'print')+paper+'</style><body>'+running+'<main>'+bookArticles(sample,'reader')+'</main>'+folio+'</body></html>';
   },[book,s,comparison,genre]);
   return <button type="button" aria-label={'Preview '+entry.name} aria-pressed={selected} onClick={choose} className={'group flex min-w-0 flex-col rounded-lg border p-2 text-left transition-colors '+(selected?'border-amber-400/70 bg-amber-400/5':'border-white/10 bg-white/[.025] hover:border-amber-300/40')}>
     <div ref={holder} className="pointer-events-none relative w-full overflow-hidden rounded-sm bg-white" style={{aspectRatio:w+'/'+h}}>
