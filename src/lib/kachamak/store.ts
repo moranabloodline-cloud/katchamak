@@ -328,6 +328,18 @@ function touch(novel: Novel): Novel {
   return { ...novel, updatedAt: Date.now() };
 }
 
+// Some note edits replace the book for persistence without changing its tree.
+const noteTreeVersions = new WeakMap<Novel, object>();
+const textFieldsOutsideTree = new Set(['content', 'linkChoices', 'pageSettings', 'bodyFontSize', 'synopsis', 'notes']);
+
+export function noteTreeVersion(novel: Novel): object {
+  const previous = noteTreeVersions.get(novel);
+  if (previous) return previous;
+  const current = {};
+  noteTreeVersions.set(novel, current);
+  return current;
+}
+
 function updateInspectorTab(s: KachamakState, projectId: string, tab: InspectorTabKey, action: 'hide' | 'show' | 'select') {
   const workspace = selectedPlanningBoard(s) ? 'kanban' : s.activeTab;
   if (s.activeNovelId !== projectId || s.view === 'homepage' || workspace === 'gallery' || workspace === 'finance' || workspace === 'publish' || workspace === 'maps') return s;
@@ -994,8 +1006,12 @@ export const useKachamak = create<KachamakState>()(
         if(patch.aliases) patch = {...patch,aliases:cleanAliases(patch.aliases,patch.title ?? target.title)};
         Object.assign(target, patch, { updatedAt: Date.now() });
         if(patch.content !== undefined) target.linkChoices=resolveChoices(target);
+        const updated = touch(images?.length ? {...novel,gallery} : novel);
+        if (!images?.length && Object.keys(patch).every(key => textFieldsOutsideTree.has(key))) {
+          noteTreeVersions.set(updated, noteTreeVersion(novel));
+        }
         set((s) => ({
-          novels: s.novels.map((x) => (x.id === novel.id ? touch(images?.length ? {...x,gallery} : {...x}) : x)),
+          novels: s.novels.map((x) => (x.id === novel.id ? updated : x)),
         }));
       },
 

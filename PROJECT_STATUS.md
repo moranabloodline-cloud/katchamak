@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-02 — Levo stablo tokom kucanja.** Izmene teksta više ne pokreću renderovanje celog stabla. U React profilu sa 984 vidljiva reda medijana renderovanja po unosu pala je sa 51,8 ms na manje od 0,1 ms. Navigacija, čuvanje i ponovno učitavanje teksta potvrđeni su na izdvojenom projektu.
+
 > **2026-12-02 — Registracija iz checkouta.** Prijava, registracija i obaveštenje o potvrdi mejla prikazuju izabranu ponudu. Ako trenutna prijava nije povezana s Draftopus nalogom, kupac može da završi tu sesiju i otvori registraciju uz sačuvan izbor ponude.
 
 > **2026-12-02 — Ispravka Sites paketa za checkout.** Sites Worker sada izlaže obrazac za prijavu koji checkout koristi kad trenutna prijava nije povezana sa postojećim nalogom. Provera paketa pokriva ovaj tok i nastavak izabrane ponude.
@@ -960,6 +962,12 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-02 — Odziv levog stabla pri izmeni teksta
+
+Prikaz stabla zadržava isti ključ za izmene sadržaja i formatiranja beleške. Naslov, ikona, vidljivost, raspored i ostale strukturne izmene osvežavaju stablo. Izvoz iz menija čita aktuelni tekst iz projekta. Sklopljena pretraga ne osvežava rezultate dok korisnik piše.
+
+React Profiler je na 24 izmene i 984 vidljiva reda izmerio medijanu od 51,816 ms pre izmene i 0,005 ms posle nje. Meren je rad Reacta za levi panel u simuliranom DOM-u. U Chromiumu je na izdvojenom projektu sa 986 redova provereno skupljanje i širenje grane, kucanje, prelazak između beležaka i ponovno učitavanje. Testni API je vratio identičan HTML iz potvrđene revizije. TypeScript, build i regresije stabla, editora i čuvanja prolaze.
 
 ### 2026-12-02 — Ispravka Sites paketa za checkout
 

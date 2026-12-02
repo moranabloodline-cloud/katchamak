@@ -11,11 +11,15 @@ import {indexNotes,searchNotes} from '@/lib/kachamak/knowledge';
 import {iconByName,noteIconKey} from '@/lib/kachamak/icons';
 
 function NoteBackButton() {
-  const active=useKachamak(s=>s.activeNovelId),novels=useKachamak(s=>s.novels);
+  const active=useKachamak(s=>s.activeNovelId);
   const trail=useNoteTrail();
   const previous=trail.projectId===active?trail.entries.at(-1):null;
+  const name=useKachamak(s=>{
+    if(!previous?.selectedNodeId)return null;
+    const novel=s.novels.find(n=>n.id===active);
+    return novel ? findNodeInNovel(novel,previous.selectedNodeId)?.node.title : null;
+  });
   if(!previous)return null;
-  const novel=novels.find(n=>n.id===active),name=novel&&previous.selectedNodeId?findNodeInNovel(novel,previous.selectedNodeId)?.node.title:null;
   return <button type="button" aria-label="Back to previous note" title={name?'Back to '+name:'Back to previous view'} onClick={returnToPreviousNote} className="mr-2 shrink-0 rounded p-1 text-sky-400 hover:bg-white/10"><ArrowLeft className="h-4 w-4"/></button>;
 }
 
@@ -26,12 +30,10 @@ export function activeWritingEditor() {
 }
 
 function ProjectSearch({includeHomePages}:{includeHomePages:boolean}) {
-  const novels = useKachamak((s) => s.novels);
-  const activeNovelId = useKachamak((s) => s.activeNovelId);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
-
-  const novel = novels.find((n) => n.id === activeNovelId);
+  const expanded=open && !!q.trim();
+  const novel=useKachamak(s=>expanded ? s.novels.find(n=>n.id===s.activeNovelId) : undefined);
 
   const listId=useId();
   const input=useRef<HTMLInputElement>(null);
@@ -48,7 +50,6 @@ function ProjectSearch({includeHomePages}:{includeHomePages:boolean}) {
       group:TABS.find(t=>t.key===section)?.label ?? section, page:false, icon:noteIconKey(node), color:node.color}));
     return [...pages,...notes];
   }, [novel,q,includeHomePages]);
-  const expanded=open && !!q.trim();
   const activeIndex=Math.min(highlight,results.length-1);
   const activeId=expanded && activeIndex>=0 ? `${listId}-${activeIndex}` : undefined;
   useLayoutEffect(()=>{

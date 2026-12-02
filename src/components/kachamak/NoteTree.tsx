@@ -2,7 +2,7 @@
 
 import {usePanelZoom} from './CtrlZoom';
 import {addFinanceNote} from './Finance';
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import {
   Hourglass,
   Zap,
@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import type { NoteNode, SectionKey } from "@/lib/kachamak/types";
 import { SECTION_KEYS, TABS } from "@/lib/kachamak/types";
-import { useKachamak } from "@/lib/kachamak/store";
+import { noteTreeVersion, useKachamak } from "@/lib/kachamak/store";
 import { exportNoteJson } from "@/lib/kachamak/store";
 import { findNode, locateNode } from "@/lib/kachamak/utils";
 import {TreeIconPicker} from "./TreeIconPicker";
@@ -108,13 +108,13 @@ interface TreeRowProps {
   node: NoteNode;
   section: SectionKey;
   depth: number;
-  novelTitle: string;
+  onExport: (id: string) => void;
   dnd: TreeDnd;
   revealed?: ReadonlySet<string>;
   onDismissReveal?: () => void;
 }
 
-function TreeRow({ node, section, depth, novelTitle, dnd, revealed, onDismissReveal, onTemplate }: TreeRowProps) {
+function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissReveal, onTemplate }: TreeRowProps) {
   const selected = useKachamak((s) => s.selectedNodeId === node.id);
   const renaming = useKachamak((s) => s.renamingNodeId === node.id);
   const { select: selectNode, updateNode, addNode, deleteNode, moveNodeTo, duplicateNode, sortChildren, setRenamingNode } = useKachamak.getState();
@@ -438,7 +438,7 @@ function TreeRow({ node, section, depth, novelTitle, dnd, revealed, onDismissRev
               <DropdownMenuItem onSelect={() => duplicateNode(section, node.id)}>
                 Duplicate
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => exportNoteJson(novelTitle, node)}>
+              <DropdownMenuItem onSelect={() => onExport(node.id)}>
                 Export
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setMoveOpen(true)}>
@@ -511,7 +511,7 @@ function TreeRow({ node, section, depth, novelTitle, dnd, revealed, onDismissRev
       {open && hasChildren && (
         <div role="group">
           {node.children.map((c) => (
-            <TreeRow key={c.id} node={c} section={section} depth={depth + 1} novelTitle={novelTitle} dnd={dnd} revealed={revealed} onDismissReveal={onDismissReveal} onTemplate={onTemplate} />
+            <TreeRow key={c.id} node={c} section={section} depth={depth + 1} onExport={onExport} dnd={dnd} revealed={revealed} onDismissReveal={onDismissReveal} onTemplate={onTemplate} />
           ))}
         </div>
       )}
@@ -589,8 +589,7 @@ function findTitle(roots: NoteNode[], id: string): string | null {
   return null;
 }
 
-export function NoteTree({ section, rootId, reveal, onDismissReveal, onActivate }: { onActivate?:()=>void;section: SectionKey; rootId?: string; reveal?: { id: string }; onDismissReveal?: () => void }) {
-  const novels = useKachamak((s) => s.novels);
+export const NoteTree = memo(function NoteTree({ section, rootId, reveal, onDismissReveal, onActivate }: { onActivate?:()=>void;section: SectionKey; rootId?: string; reveal?: { id: string }; onDismissReveal?: () => void }) {
   const activeNovelId = useKachamak((s) => s.activeNovelId);
   const addNode = useKachamak((s) => s.addNode);
   const selectedNodeId = useKachamak((s) => s.selectedNodeId);
@@ -599,9 +598,14 @@ export function NoteTree({ section, rootId, reveal, onDismissReveal, onActivate 
   const moveTreeNotes = useKachamak((s) => s.moveTreeNotes);
   const treeScope = useKachamak((s) => s.treeScope);
   const leftZoom = usePanelZoom("left");
-  const novel = novels.find((n) => n.id === activeNovelId);
-  const roots = novel?.sections[section] ?? [];
   const [templateTarget, setTemplateTarget] = useState<{ bookId: string; parentId: string | null } | null>(null);
+  useKachamak(s => {
+    const book = s.novels.find(n => n.id === s.activeNovelId);
+    if (!book || templateTarget) return book;
+    return noteTreeVersion(book);
+  });
+  const novel = useKachamak.getState().novels.find(n => n.id === activeNovelId);
+  const roots = novel?.sections[section] ?? [];
   useEffect(() => { setTemplateTarget(null); }, [activeNovelId, section, rootId]);
   const openTemplates = (parentId: string | null) => {
     if (activeNovelId) setTemplateTarget({ bookId: activeNovelId, parentId });
@@ -673,6 +677,15 @@ export function NoteTree({ section, rootId, reveal, onDismissReveal, onActivate 
   const handleDropRoot=(event:React.DragEvent)=>finish(event,rootId??null,'onto');
   const scopedRoot = rootId ? findNode(roots, rootId) : null;
   const visibleRoots = visibleNoteTree(scopedRoot ? [scopedRoot] : roots, section, treeScope);
+  const exportCurrentNote = (id: string) => {
+    const state = useKachamak.getState();
+    const book = state.novels.find(n => n.id === activeNovelId);
+    if (!book || state.activeNovelId !== activeNovelId) return;
+    const currentRoots = book.sections[section];
+    const currentRoot = rootId ? findNode(currentRoots, rootId) : null;
+    const node = findNode(visibleNoteTree(currentRoot ? [currentRoot] : currentRoots, section, state.treeScope), id);
+    if (node) exportNoteJson(book.title, node);
+  };
 
   // A selection can temporarily disclose its path without modifying saved notes.
   const revealed = new Set<string>();
@@ -715,7 +728,7 @@ export function NoteTree({ section, rootId, reveal, onDismissReveal, onActivate 
         onDrop={handleDropRoot}
       >
         {visibleRoots.map((r) => (
-          <TreeRow key={r.id} node={r} section={section} depth={0} novelTitle={novel?.title ?? "note"} dnd={treeDnd} revealed={revealed} onDismissReveal={onDismissReveal} onTemplate={openTemplates} />
+          <TreeRow key={r.id} node={r} section={section} depth={0} onExport={exportCurrentNote} dnd={treeDnd} revealed={revealed} onDismissReveal={onDismissReveal} onTemplate={openTemplates} />
         ))}
         {visibleRoots.length === 0 && (
           <p className="px-2 py-4 text-xs text-muted-foreground">
@@ -765,4 +778,4 @@ export function NoteTree({ section, rootId, reveal, onDismissReveal, onActivate 
         }} />}
     </div>
   );
-}
+});

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronLeft, ChevronRight, Info, PanelLeft, PanelRight, X } from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {DocumentTarget} from './DocumentTarget';
@@ -373,6 +373,7 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   const setRightPanelWidth = useKachamak((s) => s.setRightPanelWidth);
   const setAllNodesCollapsed = useKachamak((s) => s.setAllNodesCollapsed);
   const [treeReveal, setTreeReveal] = useState<{ id: string; scope: string }>();
+  const dismissTreeReveal = useCallback(() => setTreeReveal(undefined), []);
   const treeScopeKey = `${activeNovelId}:${section}:${rootId ?? ''}`;
   const reveal = view === 'timeline' && treeReveal?.scope === treeScopeKey && treeReveal.id === selectedNodeId
     ? treeReveal : undefined;
@@ -422,6 +423,11 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   const homeId = homePage?.id ?? HOME_ROOT;
   const [collapsedPages,setCollapsedPages]=useState<Set<string>>(new Set());
   const [mobilePages,setMobilePages]=useState(false);
+  const activatePublishNote = useCallback(() => {
+    setPublishInspector('tools');
+    setMobilePages(false);
+    if (!rightPanelOpen && window.matchMedia('(min-width:64rem)').matches) toggleRightPanel();
+  }, [rightPanelOpen, toggleRightPanel]);
   useEffect(()=>{setClosedFolders(new Set());setCollapsedPages(new Set());setMobilePages(false);},[activeNovelId]);
   useEffect(()=>{if(view!=='homepage')setMobilePages(false);},[view]);
   useEffect(()=>{if (section==='planning' || publish || maps) setMobilePages(false);},[section,publish,maps,selectedNodeId]);
@@ -461,8 +467,7 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
             <CtrlZoom panel="left" targetRef={leftPanelRef} />
             <div className="min-h-0 flex-1">
               {view==='gallery' && novel ? <GalleryTree key={novel.id} novel={novel} drag={galleryDrag} setDrag={setGalleryDrag} folderId={folderId} openFolder={openFolder} collapsed={closedFolders} setCollapsed={setClosedFolders}/> : view==='trash' && novel ? <TrashSections novel={novel}/> : view==='homepage' && novel ? <HomepageTree key={novel.id} novel={novel} selected={homeId} collapsed={collapsedPages} setCollapsed={setCollapsedPages} onDismiss={()=>setMobilePages(false)}/> :
-                <NoteTree onActivate={publish?()=>{setPublishInspector('tools');setMobilePages(false);
-                  if(!rightPanelOpen&&window.matchMedia('(min-width:64rem)').matches)toggleRightPanel();}:undefined} key={treeScopeKey} section={section} rootId={rootId} reveal={reveal} onDismissReveal={() => setTreeReveal(undefined)} />}
+                <NoteTree onActivate={publish ? activatePublishNote : undefined} key={treeScopeKey} section={section} rootId={rootId} reveal={reveal} onDismissReveal={dismissTreeReveal} />}
             </div>
             {/* dno levog panela: ⓘ levo (ostaje left align), Expand i
                 Collapse skroz desno u istom redu — po Nikoli */}

@@ -10,7 +10,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 dom.matchMedia=()=>({matches:false});
 const React = await import('react');
 const {createRoot} = await import('react-dom/client');
-const {useKachamak} = await import('../src/lib/kachamak/store.ts');
+const {noteTreeVersion,useKachamak} = await import('../src/lib/kachamak/store.ts');
 const {findNode} = await import('../src/lib/kachamak/utils.ts');
 const {NoteTree} = await import('../src/components/kachamak/NoteTree.tsx');
 const container=document.createElement('div');document.body.append(container);const root=createRoot(container);
@@ -21,6 +21,29 @@ const chapter1=actions.addNode('binder',act1,'chapter','Chapter 1');
 const chapter2=actions.addNode('binder',act1,'chapter','Chapter 2');
 const act2=actions.addNode('binder',null,'act','Act 2');
 await React.act(async()=>root.render(React.createElement(NoteTree,{section:'binder'})));
+const treeVersion = () => noteTreeVersion(useKachamak.getState().novels[0]);
+const originalVersion = treeVersion();
+await React.act(async()=>actions.updateNode('binder',chapter1,{content:'<p>Written after mounting the tree.</p>',bodyFontSize:14}));
+assert.equal(treeVersion(),originalVersion,'Typing does not invalidate the tree');
+let exportedNote;
+const originalCreateUrl=URL.createObjectURL;
+const originalAnchorClick=dom.HTMLAnchorElement.prototype.click;
+URL.createObjectURL=blob=>{exportedNote=blob;return originalCreateUrl(blob);};
+dom.HTMLAnchorElement.prototype.click=function(){assert.match(this.download,/-note\.json$/);};
+try {
+  const trigger=container.querySelector(`[data-note-id="${chapter1}"] [aria-label="Note actions"]`);
+  await React.act(async()=>trigger.click());
+  const exportAction=[...document.querySelectorAll('[role="menuitem"]')].find(item=>item.textContent.trim()==='Export');
+  assert.ok(exportAction,'The tree still offers note export');
+  await React.act(async()=>exportAction.click());
+  assert.equal(JSON.parse(await exportedNote.text()).note.content,'<p>Written after mounting the tree.</p>');
+} finally {
+  URL.createObjectURL=originalCreateUrl;
+  dom.HTMLAnchorElement.prototype.click=originalAnchorClick;
+}
+await React.act(async()=>actions.updateNode('binder',chapter1,{title:'Chapter 1 revised'}));
+assert.notEqual(treeVersion(),originalVersion,'A title edit invalidates the tree');
+assert.match(container.querySelector(`[data-note-id="${chapter1}"]`).textContent,/Chapter 1 revised/);
 const createFromTree=async(parentId,label='Create note')=>{
   const target=parentId?container.querySelector(`[data-note-id="${parentId}"]`):container.querySelector('[role="tree"]');
   assert.ok(target);
