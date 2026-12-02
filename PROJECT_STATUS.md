@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-02 — Short Stories u Publishu.** Fabrički stil za zbirke priča koristi format 5,5 × 8,5 in, ugrađeni Source Serif 4 za tekst 11,5/15,64 pt i Oswald od 22 pt za naslove. Svaka priča počinje na novoj strani i ima stavku u sadržaju. Katalog v15 ažurira fabrički stil uz iste ID-jeve i veze. Prilagođeni stilovi čuvaju podešavanja.
+
 > **2026-12-02 — Historical Fiction u Publishu.** Fabrički stil koristi format 6 × 9 in, ugrađeni EB Garamond za tekst 12/15,96 pt i Forum od 24 pt za naslove. Katalog v14 ažurira fabrički stil uz iste ID-jeve i veze. Prilagođeni stilovi čuvaju sačuvana podešavanja.
 
 > **2026-12-02 — Adventure u Publishu.** Fabrički stil za avanturističke romane koristi format 5,5 × 8,5 in, ugrađeni EB Garamond za tekst 12/15,96 pt i Cormorant Garamond od 23 pt za naslove. Katalog v13 ažurira fabrički stil uz iste ID-jeve i veze. Prilagođeni stilovi čuvaju sačuvana podešavanja.
@@ -1000,6 +1002,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-12-02 — Podešavanja za Short Stories.** [Selected Stories Alice Munro](https://cdn.penguin.co.uk/dam-assets/books/9781784876883/9781784876883-sample.pdf) koristi Minion za tekst i Minion Italic za naslove priča. [First Person Singular](https://cdn.penguin.co.uk/dam-assets/books/9781529113594/9781529113594-sample.pdf) koristi Electru i Tungsten Condensed. [Burning Angel and Other Stories](https://cdn.penguin.co.uk/dam-assets/books/9781781090824/9781781090824-sample.pdf) koristi Fournier i Tungsten Narrow. U Publishu su za te tipografske uloge odabrani [Source Serif 4](https://adobe-fonts.github.io/source-serif/) i [Oswald](https://cyreal.org/fonts/oswald/). Naslovi su centrirani bez numeracije, scene odvaja romb, a tekst je obostrano poravnat uz uvlačenje običnih pasusa od 1,2 em. Margine su 23 mm unutra, 18 mm spolja, 19 mm gore i 30 mm dole. Uključene su naslovna i autorskopravna strana i sadržaj, uz brojeve strana dole u sredini.
 
 - **2026-12-02 — Podešavanja za Historical Fiction.** Britanski meki povez [Imperium](https://cdn.penguin.co.uk/dam-assets/books/9780099527664/9780099527664-sample.pdf) koristi Adobe Garamond za tekst i naslove. [Folio izdanje Pompeii](https://www.foliosociety.com/row/pompeii-robert-harris) uparuje Garamond Premier sa Trajanom, dok [Precipice](https://cdn.penguin.co.uk/dam-assets/books/9781804941294/9781804941294-sample.pdf) uparuje Spectrum MT Pro za tekst sa Perpetuom u naslovima celina. Za Publish su izabrani EB Garamond i [Forum](https://github.com/googlefonts/forum). Poglavlja počinju na desnoj strani sa centriranim naslovima i rimskim brojevima. Prve reči su u malim verzalima, tekst je obostrano poravnat sa uvlačenjem od 1,2 em, a scene odvaja romb. Margine su 25 mm unutra, 20 mm spolja, 19 mm gore i 30 mm dole. Uključene su naslovna i autorskopravna strana, uz brojeve strana dole u sredini. [KDP mere i margine](https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6).
 

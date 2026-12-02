@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 14;
+export const houseStyleCatalogVersion = 15;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -182,6 +182,19 @@ const historicalFiction = preset('Historical Fiction', paperbackFiction, {
   inner:25, outer:20, bottom:30,
 });
 
+const legacyShortStories = preset('Short Stories', fiction, {
+  trim:'5.5 × 8.5 in', headingSize:22, numbering:'None', sink:8,
+  divider:'Diamonds', chapterGap:1.8,
+});
+// Burning Angel pairs Fournier with Tungsten Narrow. First Person Singular
+// uses Tungsten Condensed for the story titles. Oswald serves that display role.
+const shortStories = preset('Short Stories', paperbackFiction, {
+  trim:'5.5 × 8.5 in', bodyFont:'Source Serif 4', headingFont:'Oswald',
+  size:11.5, leading:1.36, headingSize:22,
+  numbering:'None', sink:8, chapterGap:1.8, recto:false, bottom:30,
+  pages:['Title page','Copyright','Contents'],
+});
+
 export const houseStyles = [
   literaryFiction,
   fantasy,
@@ -193,10 +206,7 @@ export const houseStyles = [
   romance,
   adventure,
   historicalFiction,
-  preset('Short Stories', fiction, {
-    trim:'5.5 × 8.5 in', headingSize:22, numbering:'None', sink:8,
-    divider:'Diamonds', chapterGap:1.8
-  }),
+  shortStories,
   // https://www.ingramspark.com/blog/what-to-consider-when-publishing-poetry
   preset('Poetry', fiction, {
     trim:'5.5 × 8.5 in', bodyFont:'Palatino Linotype', headingFont:'Palatino Linotype',
@@ -278,6 +288,7 @@ const revisions = [
   {version:12, previous:legacyRomance, replacement:romance},
   {version:13, previous:legacyAdventure, replacement:adventure},
   {version:14, previous:legacyHistoricalFiction, replacement:historicalFiction},
+  {version:15, previous:legacyShortStories, replacement:shortStories},
 ].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
 const originalGenres=new Map([...houseStyles.map(p=>[settingsKey(p.style),p.name] as const),
   ...revisions.map(p=>[p.originalKey,p.name] as const)]);

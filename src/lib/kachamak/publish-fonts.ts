@@ -12,6 +12,7 @@ const bundledFonts: Partial<Record<BookStyle['bodyFont'], {prefix:string; variab
   'IBM Plex Mono': {prefix:'ibm-plex-mono'},
   Nunito: {prefix:'nunito',variableWeights:'200 1000'},
   Forum: {prefix:'forum',uprightOnly:true},
+  Oswald: {prefix:'oswald',variableWeights:'200 700',uprightOnly:true},
 };
 export const bookFontMediaType = 'font/ttf';
 

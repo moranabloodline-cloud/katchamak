@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {houseGenres} from './house-genres';
 
-export const fonts = ['Georgia','Palatino Linotype','Times New Roman','Cambria','Arial','Trebuchet MS','EB Garamond','Source Serif 4','Cormorant Garamond','Source Sans 3','Tinos','Alegreya','IBM Plex Mono','Nunito','Forum'] as const;
+export const fonts = ['Georgia','Palatino Linotype','Times New Roman','Cambria','Arial','Trebuchet MS','EB Garamond','Source Serif 4','Cormorant Garamond','Source Sans 3','Tinos','Alegreya','IBM Plex Mono','Nunito','Forum','Oswald'] as const;
 // Keep the intended serif/sans distinction on readers without Windows fonts.
 export const fontStacks:Record<typeof fonts[number],string>={
   Georgia:'Georgia, "Times New Roman", serif',
@@ -18,7 +18,8 @@ export const fontStacks:Record<typeof fonts[number],string>={
   Alegreya:'Alegreya, Palatino, Georgia, serif',
   'IBM Plex Mono':'"IBM Plex Mono", "Courier New", monospace',
   Nunito:'Nunito, "Trebuchet MS", Arial, sans-serif',
-  Forum:'Forum, "Times New Roman", serif'
+  Forum:'Forum, "Times New Roman", serif',
+  Oswald:'Oswald, "Arial Narrow", Arial, sans-serif'
 };
 export const trims = {
   '5 × 7 in':[127,177.8], '5 × 8 in':[127,203.2], '5.25 × 8 in':[133.35,203.2],

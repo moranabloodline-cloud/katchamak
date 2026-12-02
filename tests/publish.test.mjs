@@ -459,13 +459,42 @@ assert.deepEqual(historicalStyle.pages,['Title page','Copyright']);
 const historicalHtml=htmlEdition(publication(book(),historicalStyle),historicalStyle);
 assert.ok(historicalHtml.includes('.lead{font-variant:small-caps}')&&historicalHtml.includes('.scene+p{text-indent:0}')&&
   historicalHtml.includes('article.chapter{break-before:right}'));
+const shortStories=house().children[10];
+const legacyShortStories={...legacy,sampleGenre:'Short Stories',trim:'5.5 × 8.5 in',bodyFont:'Georgia',
+  headingFont:'Georgia',size:11,leading:1.35,headingSize:22,numbering:'None',sink:8,chapterGap:1.8};
+const stockShortStories={...shortStories,bookStyle:legacyShortStories,links:[historical.id]};
+const customShortStories={...stockShortStories,id:'custom-short-stories',bookStyle:{...legacyShortStories,chapterAlign:'left'}};
+const catalogV14={...historicalUpgrade,publishStyleCatalogVersion:14,sections:{...historicalUpgrade.sections,
+  publish:[{...house(),children:[historical,stockShortStories,customShortStories]}]
+}};
+const shortStoriesUpgrade=refreshHouseStyles(catalogV14);
+assert.deepEqual(shortStoriesUpgrade.sections.publish[0].children,[
+  historical,{...stockShortStories,bookStyle:shortStories.bookStyle},customShortStories,
+]);
+assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV14]},98).novels,[shortStoriesUpgrade]);
+assert.equal(refreshHouseStyles(shortStoriesUpgrade),shortStoriesUpgrade);
+const shortStoriesStyle=shortStories.bookStyle;
+assert.deepEqual([shortStoriesStyle.trim,shortStoriesStyle.bodyFont,shortStoriesStyle.headingFont,shortStoriesStyle.size,shortStoriesStyle.leading,shortStoriesStyle.headingSize],
+  ['5.5 × 8.5 in','Source Serif 4','Oswald',11.5,1.36,22]);
+assert.deepEqual([shortStoriesStyle.numbering,shortStoriesStyle.chapterAlign,shortStoriesStyle.divider,shortStoriesStyle.folios,shortStoriesStyle.running],
+  ['None','center','Diamonds',true,false]);
+const shortStoriesEdition=publication(book(),shortStoriesStyle);
+assert.deepEqual(shortStoriesEdition.sections.slice(0,3).map(section=>section.id),['matter-title-page','matter-copyright','matter-contents']);
+const storyEntries=shortStoriesEdition.sections.filter(section=>section.kind==='chapter');
+assert.ok(storyEntries.length>0);
+for(const entry of storyEntries){
+  assert.ok(shortStoriesEdition.sections[2].html.includes('href="#'+entry.id+'"'));
+  assert.ok(!entry.html.includes('class="number"'));
+}
+const shortStoriesHtml=htmlEdition(shortStoriesEdition,shortStoriesStyle);
+assert.ok(shortStoriesHtml.includes('.scene+p{text-indent:0}')&&shortStoriesHtml.includes('article.chapter{break-before:page}'));
 const {bookFontCss,bookFontAssets}=await import('../src/lib/kachamak/publish-fonts.ts');
 const {readFileSync}=await import('node:fs');
-const fontVariants={forum:['roman'],tinos:['roman','italic','bold','bold-italic'],'ibm-plex-mono':['roman','italic','bold','bold-italic']};
+const fontVariants={forum:['roman'],oswald:['roman'],tinos:['roman','italic','bold','bold-italic'],'ibm-plex-mono':['roman','italic','bold','bold-italic']};
 for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif-4','cormorant-garamond']],
   [science,['eb-garamond','source-sans-3']],[mystery,['source-serif-4']],[thriller,['tinos','source-sans-3']],
   [suspense,['eb-garamond']],[horror,['alegreya','ibm-plex-mono']],[romance,['eb-garamond','nunito']],
-  [adventure,['eb-garamond','cormorant-garamond']],[historical,['eb-garamond','forum']]]){
+  [adventure,['eb-garamond','cormorant-garamond']],[historical,['eb-garamond','forum']],[shortStories,['source-serif-4','oswald']]]){
   const s=node.bookStyle,assets=bookFontAssets(s);
   assert.deepEqual(assets.licenses,expected.map(prefix=>prefix+'-LICENSE.txt'));
   assert.deepEqual(assets.faces.map(({file})=>file),expected.flatMap(prefix=>
