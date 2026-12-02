@@ -37,6 +37,7 @@ export function PublishTools({novel,name,style:s,change,save,inspect,print}:{nov
     <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3"><strong className="truncate text-sm">{name}</strong><button className={input+' shrink-0'} onClick={save}>Save as style</button></div>
     <Group title="Typography" initial>
       {!print&&<p className="text-xs text-muted-foreground">In EPUB, the reader controls body size, line height and text color.</p>}
+      {s.sampleGenre==='Comics'&&<p className="text-xs text-muted-foreground">These fonts apply to editable text and captions. Lettering in imported artwork is part of the image.</p>}
       <Pick label="Body font" options={fonts} value={s.bodyFont} change={v=>patch('bodyFont',v)}/>
       <Pick label="Heading font" options={fonts} value={s.headingFont} change={v=>patch('headingFont',v)}/>
       <Amount label="Body size (pt)" value={s.size} min={8} max={20} step={.5} change={v=>patch('size',v)}/>
@@ -70,6 +71,7 @@ export function PublishTools({novel,name,style:s,change,save,inspect,print}:{nov
       <Check label="Italic" value={b.italic} change={italic=>blockPatch({italic})}/><Check label="Side rule" value={b.rule} change={rule=>blockPatch({rule})}/>
     </Group>
     <Group title="Print & layout">{!print&&<p className="text-xs text-muted-foreground">These settings apply to the printed edition.</p>}
+      {(s.sampleGenre==='Comics'||s.artworkOnlyPages)&&<Check label="Artwork-only pages" value={s.artworkOnlyPages??false} change={v=>patch('artworkOnlyPages',v||undefined)}/>}
       <Pick label="Trim size" options={Object.keys(trims) as (keyof typeof trims)[]} value={s.trim} change={v=>patch('trim',v)}/>
       {(['top','bottom','inner','outer'] as const).map(k=><Amount key={k} label={k[0].toUpperCase()+k.slice(1)+' margin (mm)'} value={s[k]} min={8} max={40} step={1} change={v=>patch(k,v)}/>)}
       <Check label="Page numbers" value={s.folios} change={v=>patch('folios',v)}/><Check label="Running book title" value={s.running} change={v=>patch('running',v)}/>

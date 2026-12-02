@@ -129,7 +129,8 @@ export async function wordEdition(book:Publication,s:BookStyle){
       }
       if(['ARTICLE','SECTION','FIGURE','NAV','HEADER'].includes(tag)||(['DIV','BLOCKQUOTE','ASIDE'].includes(tag)&&node.querySelector('p,div,h1,h2,h3,h4,h5,h6,ul,ol,table,pre,blockquote'))){
         const head=cls==='chapter-head',title=cls==='title-page';
-        result.push(...await blocks(node,head||title?{alignment:title?AlignmentType.CENTER:alignment[s.chapterAlign]}:opts,level));continue;
+        const artwork=cls==='comic-sheet';
+        result.push(...await blocks(node,head||title||artwork?{alignment:title||artwork?AlignmentType.CENTER:alignment[s.chapterAlign]}:opts,level));continue;
       }
       const h=/^H[1-6]$/.test(tag),chapter=tag==='H1',open=node.classList.contains('opening');
       const block=h&&!chapter?s.blocks.Subheading:node.closest('blockquote')?s.blocks.Quote:node.closest('pre,.verse')?s.blocks.Verse:node.closest('.letter')?s.blocks.Letter:node.closest('aside,.aside')?s.blocks.Aside:undefined;
@@ -139,7 +140,8 @@ export async function wordEdition(book:Publication,s:BookStyle){
       const stanza=poetry&&node.matches('pre,.verse');
       const startsStanza=stanza&&node.classList.contains('stanza-gap');
       const emptyVerseLine=poetry&&tag==='P'&&node.childNodes.length===1&&node.firstElementChild?.tagName==='BR';
-      const format:IRunOptions={font:h?s.headingFont:s.bodyFont,color:h?s.heading.slice(1):decoration?accent:ink,bold:(h&&!italicTitle)||!!node.closest('th'),italics:italicTitle||block?.italic,size:Math.round(2*(chapter?s.headingSize:s.size*(block?.size??1)))};
+      const comicCaption=s.sampleGenre==='Comics'&&tag==='FIGCAPTION';
+      const format:IRunOptions={font:h?s.headingFont:s.bodyFont,color:h?s.heading.slice(1):decoration?accent:ink,bold:(h&&!italicTitle)||!!node.closest('th'),italics:italicTitle||comicCaption||block?.italic,size:Math.round(2*(chapter?s.headingSize:s.size*(block?.size??1)))};
       let lead:TextRun|undefined;
       if(open && s.initial!=='Normal'){
         // Match the opening punctuation and the first letter with its combining marks as a single initial.

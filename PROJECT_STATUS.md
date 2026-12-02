@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-02 — Comics u Publishu.** Fabrički stil koristi američki format 6,625 × 10,25 in, Balsamiq Sans 8,5/10,2 pt za dijalog i naraciju i Oswald 26 pt za naslove. Na strani koja sadrži samo jednu gotovu tablu, tabla se postavlja unutar margina. Katalog v17 ažurira fabrički stil uz iste ID-jeve i veze. Prilagođeni stilovi zadržavaju podešavanja.
+
 > **2026-12-02 — Poetry u Publishu.** Fabrički stil za zbirke poezije koristi format 5,5 × 8,5 in, EB Garamond 11,5/15,18 pt za stihove i kurziv od 17 pt za naslove. Prelom čuva ručne prelome stihova i prazne redove. Katalog v16 ažurira fabrički stil uz iste ID-jeve i veze. Prilagođeni stilovi zadržavaju sačuvana podešavanja.
 
 > **2026-12-02 — Short Stories u Publishu.** Fabrički stil za zbirke priča koristi format 5,5 × 8,5 in, ugrađeni Source Serif 4 za tekst 11,5/15,64 pt i Oswald od 22 pt za naslove. Svaka priča počinje na novoj strani i ima stavku u sadržaju. Katalog v15 ažurira fabrički stil uz iste ID-jeve i veze. Prilagođeni stilovi čuvaju podešavanja.
@@ -1004,6 +1006,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-12-02 — Podešavanja za Comics.** Comicraft je napravio [Alchemite](https://www.comicbookfonts.com/Alchemite-font-p/cl307i.htm) za *The Wizard’s Tale*. [Uzorak IDW izdanja](https://borg.com/wp-content/uploads/2013/03/wizardstale-pr.pdf#page=7) koristi Near Myth Legends i Fables na strani naslova poglavlja. Izabrani su [Balsamiq Sans](https://github.com/balsamiq/balsamiqsans) za dijalog i naraciju iste veličine i Oswald za naslove. Naracija se izdvaja kurzivom. [TO Comix Press smernice](https://www.tocomix.com/articles/reference/lettering) · [Blambot o naraciji](https://blambot.com/pages/comic-book-grammar-tradition). Format za štampu bez prepusta je 6,625 × 10,25 in, sa 16 mm unutrašnje i 13 mm ostalih margina. Uključene su naslovna i autorskopravna strana. Gotove table zadržavaju sliku i njen lettering. [PrintNinja format](https://printninja.com/printing-products/comic-book-printing/).
 
 - **2026-12-02 — Podešavanja za Poetry.** [Selected Poems Mary Oliver](https://cdn.penguin.co.uk/dam-assets/books/9780241810187/9780241810187-sample.pdf) koristi Dante za stihove i Dante Italic za naslove. [What the Wolf Heard](https://irp-cdn.multiscreensite.com/12e499a6/files/uploaded/daragh-breen-what-the-wolf-heard-sampler.pdf) koristi Adobe Garamond Pro za stihove i Fontin Sans za naslove celina. Oba izdanja odvajaju strofe jednim redom beline u pregledanim pesmama. [100 Queer Poems](https://cdn.penguin.co.uk/dam-assets/books/9781529115338/9781529115338-sample.pdf) koristi Sabon. Fabrički Poetry koristi EB Garamond, levo poravnate stihove bez automatske podele reči i nenumerisane naslove. Uzastopne strofe sa prelomima stihova odvaja jedan red beline. Margine su 23 mm unutra, 17 mm spolja, 22 mm gore i 30 mm dole. Uključene su naslovna i autorskopravna strana i sadržaj. Svaka pesma počinje na novoj strani, a duga strofa može se nastaviti preko više strana.
 

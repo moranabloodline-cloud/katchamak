@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 16;
+export const houseStyleCatalogVersion = 17;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -212,6 +212,17 @@ const poetry = preset('Poetry', paperbackFiction, {
   pages:['Title page','Copyright','Contents'],
 });
 
+const legacyComics = preset('Comics', illustrated, {
+  headingFont:'Arial', headingSize:18, size:10.5, chapterGap:.45, pages:['Title page','Copyright'],
+});
+// American comic trim as specified by PrintNinja. Dialogue and captions share
+// one size while the display face gives issue and story titles their hierarchy.
+const comics = preset('Comics', illustrated, {
+  bodyFont:'Balsamiq Sans', headingFont:'Oswald', size:8.5, leading:1.2, headingSize:26,
+  chapterGap:1, artworkOnlyPages:true, inner:16, bottom:13,
+  ink:'#000000', heading:'#000000', accent:'#000000', pages:['Title page','Copyright'],
+});
+
 export const houseStyles = [
   literaryFiction,
   fantasy,
@@ -226,10 +237,7 @@ export const houseStyles = [
   shortStories,
   // https://www.ingramspark.com/blog/what-to-consider-when-publishing-poetry
   poetry,
-  // Sizes below are for live captions and prose; lettering inside artwork stays in the image.
-  preset('Comics', illustrated, {
-    headingFont:'Arial', headingSize:18, size:10.5, chapterGap:.45, pages:['Title page','Copyright']
-  }),
+  comics,
   preset('Graphic Novels', illustrated, {
     bodyFont:'Cambria', headingFont:'Arial', size:11.5, leading:1.35, headingSize:24,
     folios:true, chapterGap:.85, bottom:18, inner:20, outer:15
@@ -301,6 +309,7 @@ const revisions = [
   {version:14, previous:legacyHistoricalFiction, replacement:historicalFiction},
   {version:15, previous:legacyShortStories, replacement:shortStories},
   {version:16, previous:legacyPoetry, replacement:poetry},
+  {version:17, previous:legacyComics, replacement:comics},
 ].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
 const originalGenres=new Map([...houseStyles.map(p=>[settingsKey(p.style),p.name] as const),
   ...revisions.map(p=>[p.originalKey,p.name] as const)]);

@@ -177,6 +177,13 @@ function genreOpening(s:BookStyle,genre:NonNullable<BookStyle['sampleGenre']>,ar
       return '<table style="margin:.8em 0"><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table>';
     }
     const availableHeight=trims[s.trim][1]-s.top-s.bottom;
+    if(genre==='Comics'){
+      return '<figure class="comic-specimen" style="max-width:'+Math.round(availableHeight*.48)+'mm">'+
+        '<img src="publish-samples/'+p.picture+'.webp" alt="'+escapeText(p.alt)+'"/>'+
+        '<figcaption><span class="comic-narration">The last tram had almost gone.</span>'+
+        '<span class="comic-balloon conductor">LAST STOP!</span>'+
+        '<span class="comic-balloon courier">YOU FORGOT<br/>YOUR SCARF.</span></figcaption></figure>';
+    }
     return '<figure style="margin:0;break-inside:avoid"><img src="publish-samples/'+p.picture+'.webp" alt="'+escapeText(p.alt)+'" style="display:block;width:100%;max-height:'+Math.round(availableHeight*.72)+'mm;object-fit:contain"/><figcaption style="margin-top:.7em">'+escapeText(p.caption)+'</figcaption></figure>';
   }).join('');
   const html=chapterHead(sample.title,1,s,art)+openingBody(passages,genre==='Poetry').innerHTML;
@@ -249,6 +256,13 @@ function hasPassage(html:string){
 function isPart(node:NoteNode,content:string){
   return node.kind === 'act' || (node.kind !== 'chapter' && (node.kind === 'folder' || node.children.length > 0) && !hasPassage(content));
 }
+function artworkOnlyPage(html:string){
+  const body=document.createElement('div');body.innerHTML=html;
+  const images=body.querySelectorAll('img');
+  if(images.length!==1||body.textContent?.trim()||body.querySelector('table,hr,[role="separator"]'))return;
+  const artwork=images[0].closest('a[href]')??images[0];
+  return '<figure class="comic-sheet">'+artwork.outerHTML+'</figure>';
+}
 // Select an opening in export order. Child notes have their own inclusion flags.
 export function projectOpeningSample(book:Novel,entries:ManuscriptEntry[],choices:BinderChapterChoice[]){
   const visible=new Set(choices.map(c=>c.node.id));
@@ -288,8 +302,10 @@ export function publication(book:Novel,s:BookStyle,proof:Proof='Manuscript'):Pub
       const content=cleanBody(node.content??'',book,divider(s),targets);
       const part=isPart(node,content);
       const leaf:Leaf={id:targets.get(node.id)!,title:node.title,kind:part?'part':'chapter',html:''};
+      const artwork=!part&&s.artworkOnlyPages?artworkOnlyPage(content):undefined;
+      if(!part)index++;
       leaf.html=part?'<h1>'+escapeText(node.title)+'</h1>'+content:
-        chapterHead(node.title,++index,s,art)+openingBody(content,s.sampleGenre==='Poetry').innerHTML;
+        artwork??chapterHead(node.title,index,s,art)+openingBody(content,s.sampleGenre==='Poetry').innerHTML;
       chapters.push(leaf);
     }
   }
@@ -372,6 +388,18 @@ ${poetry?`article.chapter p{white-space:pre-wrap}article.chapter p:empty{min-hei
 article.chapter .verse,article.chapter pre{margin:0;orphans:2;widows:2}
 article.chapter .stanza-gap{margin-top:${s.paragraphGap||s.leading}em}
 article.chapter .verse .lead{font-variant:normal}`:''}
+${s.artworkOnlyPages?`.comic-sheet{margin:0;break-inside:avoid}
+.comic-sheet img{display:block;margin-inline:auto;width:auto;height:auto;${print?'max-height:'+(h-s.top-s.bottom-1)+'mm;':''}}`:''}
+${s.sampleGenre==='Comics'?`article.chapter figcaption{font-style:italic;text-align:left;margin-top:.5em}
+.comic-specimen{position:relative;width:100%;margin:0 auto;break-inside:avoid}
+.comic-specimen img{display:block;width:100%}
+article.chapter .comic-specimen figcaption{position:absolute;inset:0;margin:0}
+.comic-narration,.comic-balloon{position:absolute;border:1px solid #222;background:#fff;color:#111;padding:.35em .6em;print-color-adjust:exact}
+.comic-narration{inset-block-start:2%;inset-inline-start:3%}
+.comic-balloon{border-radius:50%;text-align:center;font-style:normal}
+.comic-balloon::after{content:"";position:absolute;width:.5em;height:.5em;background:#fff;border:solid #222;border-width:0 0 1px 1px;transform:rotate(-28deg);bottom:-.3em;left:42%}
+.comic-balloon.conductor{inset-block-start:55%;inset-inline-start:11%}
+.comic-balloon.courier{inset-block-start:51%;inset-inline-start:55%}`:''}
 ${fictionLayout?'.scene+p{text-indent:0}':''}
 ${s.initial==='Normal'?'':'.opening::first-letter{font-family:'+fontStacks[s.headingFont]+';color:'+accent+';'+(s.initial==='Drop cap'?'float:left;font-size:3em;line-height:.85;margin:.07em .08em 0 0':'font-size:1.9em;line-height:.9')+'}'}
 .title-page{text-align:center;padding-top:${print?h*.19+'mm':'4em'}}.title-page p{text-align:center;text-indent:0}.contents p{text-indent:0;text-align:left;margin:.4em 0}.contents a{text-decoration:none}

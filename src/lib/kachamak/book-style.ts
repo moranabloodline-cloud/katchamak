@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {houseGenres} from './house-genres';
 
-export const fonts = ['Georgia','Palatino Linotype','Times New Roman','Cambria','Arial','Trebuchet MS','EB Garamond','Source Serif 4','Cormorant Garamond','Source Sans 3','Tinos','Alegreya','IBM Plex Mono','Nunito','Forum','Oswald'] as const;
+export const fonts = ['Georgia','Palatino Linotype','Times New Roman','Cambria','Arial','Trebuchet MS','EB Garamond','Source Serif 4','Cormorant Garamond','Source Sans 3','Tinos','Alegreya','IBM Plex Mono','Nunito','Forum','Oswald','Balsamiq Sans'] as const;
 // Keep the intended serif/sans distinction on readers without Windows fonts.
 export const fontStacks:Record<typeof fonts[number],string>={
   Georgia:'Georgia, "Times New Roman", serif',
@@ -19,7 +19,8 @@ export const fontStacks:Record<typeof fonts[number],string>={
   'IBM Plex Mono':'"IBM Plex Mono", "Courier New", monospace',
   Nunito:'Nunito, "Trebuchet MS", Arial, sans-serif',
   Forum:'Forum, "Times New Roman", serif',
-  Oswald:'Oswald, "Arial Narrow", Arial, sans-serif'
+  Oswald:'Oswald, "Arial Narrow", Arial, sans-serif',
+  'Balsamiq Sans':'"Balsamiq Sans", "Comic Sans MS", Arial, sans-serif'
 };
 export const trims = {
   '5 × 7 in':[127,177.8], '5 × 8 in':[127,203.2], '5.25 × 8 in':[133.35,203.2],
@@ -44,6 +45,7 @@ const schema=z.object({
   initial:z.enum(['Normal','Drop cap','Raised cap']), smallCaps:z.boolean(), firstIndent:z.boolean(),
   divider:z.enum(ornaments), dividerGap:number(.25,4), blocks:z.object({Quote:block,Subheading:block,Letter:block,Verse:block,Aside:block}),
   trim:z.enum(Object.keys(trims) as [keyof typeof trims,...(keyof typeof trims)[]]),
+  artworkOnlyPages:z.boolean().optional(),
   top:number(8,40),bottom:number(8,40),inner:number(8,40),outer:number(8,40),
   folios:z.boolean(),running:z.boolean(),recto:z.boolean(),ink:color,heading:color,accent:color,
   pages:z.array(z.enum(specialPages)).max(specialPages.length),
