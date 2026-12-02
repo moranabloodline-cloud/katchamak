@@ -716,6 +716,54 @@ assert.equal(youngAdultPage.getAttribute('w:h'),String(8.25*1440));
 const youngAdultTitle=[...youngAdultXml.getElementsByTagName('w:p')].find(p=>p.textContent==='Opening night');
 assert.equal(youngAdultTitle.getElementsByTagName('w:rFonts')[0].getAttribute('w:ascii'),'Montserrat');
 assert.equal(youngAdultTitle.getElementsByTagName('w:sz')[0].getAttribute('w:val'),'32');
+const biographyNode=house().children[16];
+const biographyStyle=biographyNode.bookStyle;
+const legacyBiography={...legacy,sampleGenre:'Biography',bodyFont:'Cambria',headingFont:'Georgia',
+  headingSize:23,size:11.5,leading:1.4,numbering:'Arabic',ornament:'Rule',divider:'Rule',
+  sink:8,chapterGap:1.1,recto:true,heading:'#24343b',accent:'#455b64'};
+const stockBiography={...biographyNode,bookStyle:legacyBiography,links:[youngAdultNode.id]};
+const customBiography={...stockBiography,id:'custom-biography',bookStyle:{...legacyBiography,chapterGap:2.1}};
+const catalogV20={...youngAdultUpgrade,publishStyleCatalogVersion:20,sections:{...youngAdultUpgrade.sections,
+  publish:[{...house(),children:[youngAdultNode,stockBiography,customBiography]}],
+}};
+const biographyUpgrade=refreshHouseStyles(catalogV20);
+assert.deepEqual(biographyUpgrade.sections.publish[0].children,[
+  youngAdultNode,{...stockBiography,bookStyle:biographyStyle},customBiography,
+]);
+assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV20]},104).novels,[biographyUpgrade]);
+assert.equal(refreshHouseStyles(biographyUpgrade),biographyUpgrade);
+assert.deepEqual([biographyStyle.trim,biographyStyle.bodyFont,biographyStyle.headingFont,
+  biographyStyle.size,biographyStyle.leading,biographyStyle.headingSize,biographyStyle.chapterWeight],
+  ['6 × 9 in','EB Garamond','EB Garamond',11,1.32,18,'Regular']);
+const biographyBook={...youngAdultBook,sections:{...youngAdultBook.sections,binder:[
+  {...youngAdultBook.sections.binder[0],content:'<blockquote>A letter in the archive.</blockquote>'+youngAdultBook.sections.binder[0].content},
+  youngAdultBook.sections.binder[1],
+]}};
+const biographyEdition=publication(biographyBook,biographyStyle);
+assert.deepEqual(biographyEdition.sections.map(section=>section.title),['Title page','Copyright','Contents','Opening night','Encore']);
+const biographyHtml=htmlEdition(biographyEdition,biographyStyle);
+assert.match(biographyHtml,/size:152\.4mm 228\.6mm;margin:29mm 19mm 30mm 24mm/);
+assert.match(biographyHtml,/\.chapter-head\{text-align:center/);
+assert.match(biographyHtml,/\.chapter-head h1\{[^}]*font-weight:400/);
+assert.match(biographyHtml,/blockquote\{font-size:0\.9em;font-style:italic;text-align:left;\}/);
+assert.match(biographyHtml,/\.contents[^]*href="#entry-0"/);
+assert.match(biographyHtml,/article#matter-title-page,article#matter-copyright,article#matter-dedication,article#matter-contents\{page:titleleaf\}/);
+const biographyEpub=unzipSync(new Uint8Array(await epubEdition(biographyEdition,biographyStyle).arrayBuffer()));
+assert.match(strFromU8(biographyEpub['Book/section-3.xhtml']),/section-4.xhtml#entry-0/);
+const biographyWord=unzipSync(new Uint8Array(await (await wordEdition(biographyEdition,biographyStyle)).arrayBuffer()));
+const biographyXml=xml(strFromU8(biographyWord['word/document.xml']));
+const sections=[...biographyXml.getElementsByTagName('w:sectPr')];
+assert.equal(sections.length,5);
+assert.deepEqual(sections.map(s=>s.getElementsByTagName('w:headerReference').length),[0,0,0,1,1]);
+assert.deepEqual(sections.map(s=>s.getElementsByTagName('w:footerReference').length),[0,0,0,1,1]);
+const biographyParagraph=(text)=>[...biographyXml.getElementsByTagName('w:p')].find(p=>p.textContent===text);
+const biographyTitle=[...biographyXml.getElementsByTagName('w:p')].find(p=>
+  p.textContent==='Opening night'&&p.getElementsByTagName('w:pStyle')[0]?.getAttribute('w:val')==='Heading1',
+);
+assert.equal(biographyTitle.getElementsByTagName('w:sz')[0].getAttribute('w:val'),'36');
+assert.ok([...biographyTitle.getElementsByTagName('w:b')].every(b=>b.getAttribute('w:val')==='false'));
+assert.equal(biographyParagraph('A letter in the archive.').getElementsByTagName('w:i').length,1);
+assert.equal(biographyParagraph('После паузе.').getElementsByTagName('w:ind')[0].getAttribute('w:firstLine'),'0');
 const {bookFontCss,bookFontAssets}=await import('../src/lib/kachamak/publish-fonts.ts');
 const {readFileSync}=await import('node:fs');
 const staticFaces=['roman','italic','bold','bold-italic'];
@@ -725,7 +773,7 @@ for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif
   [suspense,['eb-garamond']],[horror,['alegreya','ibm-plex-mono']],[romance,['eb-garamond','nunito']],
   [adventure,['eb-garamond','cormorant-garamond']],[historical,['eb-garamond','forum']],[shortStories,['source-serif-4','oswald']],
   [poetryNode,['eb-garamond']],[comicsNode,['balsamiq-sans','oswald']],[graphicNovelsNode,['balsamiq-sans','source-sans-3']],
-  [childrensNode,['nunito','balsamiq-sans']],[youngAdultNode,['eb-garamond','montserrat']]]){
+  [childrensNode,['nunito','balsamiq-sans']],[youngAdultNode,['eb-garamond','montserrat']],[biographyNode,['eb-garamond']]]){
   const s=node.bookStyle,assets=bookFontAssets(s);
   assert.deepEqual(assets.licenses,expected.map(prefix=>prefix+'-LICENSE.txt'));
   assert.deepEqual(assets.faces.map(({file})=>file),expected.flatMap(prefix=>

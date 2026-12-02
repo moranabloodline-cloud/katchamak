@@ -53,6 +53,7 @@ export function PublishTools({novel,name,style:s,change,save,inspect,print}:{nov
       {s.pictureBookPages&&<p className="text-xs text-muted-foreground">Binder items start on separate pages. Their titles stay in navigation.</p>}
       <Pick label="Numbering" options={['Arabic','Roman','None']} value={s.numbering} change={v=>patch('numbering',v)}/>
       <Pick label="Title alignment" options={['left','center','right']} value={s.chapterAlign} change={v=>patch('chapterAlign',v)}/>
+      {(s.sampleGenre==='Biography'||s.chapterWeight)&&<Pick label="Title weight" options={['Regular','Bold']} value={s.chapterWeight??'Bold'} change={v=>patch('chapterWeight',v)}/>}
       {s.sampleGenre==='Poetry'&&<Check label="Italic titles" value={s.chapterItalic??false} change={v=>patch('chapterItalic',v||undefined)}/>}
       <Amount label="Title offset (%)" min={0} max={30} step={1} value={s.sink} change={v=>patch('sink',v)}/>
       <Pick label="Chapter ornament" options={ornaments} value={s.ornament} change={v=>patch('ornament',v)}/>

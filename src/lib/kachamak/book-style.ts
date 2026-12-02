@@ -43,6 +43,7 @@ const schema=z.object({
   bodyFont:z.enum(fonts), headingFont:z.enum(fonts), size:number(8,maxBookBodySize), headingSize:number(14,48),
   leading:number(1,2.4), paragraphGap:number(0,2), indent:number(0,3), align:z.enum(alignments), hyphens:z.boolean(),
   numbering:z.enum(['Arabic','Roman','None']), chapterAlign:z.enum(['left','center','right']), chapterItalic:z.boolean().optional(), sink:number(0,30),
+  chapterWeight:z.enum(['Regular','Bold']).optional(),
   ornament:z.enum(ornaments), chapterGap:number(.3,4), chapterImage:z.string().regex(/^gallery:.+$/).optional(),
   initial:z.enum(['Normal','Drop cap','Raised cap']), smallCaps:z.boolean(), firstIndent:z.boolean(),
   divider:z.enum(ornaments), dividerGap:number(.25,4), blocks:z.object({Quote:block,Subheading:block,Letter:block,Verse:block,Aside:block}),

@@ -11,6 +11,7 @@ const verticalAlignment={top:VerticalAlignTable.TOP,middle:VerticalAlignTable.CE
 export async function wordEdition(book:Publication,s:BookStyle){
   const [width,height]=trims[s.trim],space=s.size*20,ink=s.ink.slice(1),accent=s.accent.slice(1);
   const graphicNovels=s.sampleGenre==='Graphic Novels';
+  const biography=s.sampleGenre==='Biography';
   const ids=new Map(book.sections.map((v,i)=>[v.id,'Section_'+i]));
   const art=new Map<string,Promise<{data:Uint8Array<ArrayBuffer>;width:number;height:number}>>();
   const image=async(el:HTMLImageElement)=>{
@@ -140,7 +141,9 @@ export async function wordEdition(book:Publication,s:BookStyle){
       const h=/^H[1-6]$/.test(tag),chapter=tag==='H1',open=node.classList.contains('opening');
       const block=h&&!chapter?s.blocks.Subheading:node.closest('blockquote')?s.blocks.Quote:node.closest('pre,.verse')?s.blocks.Verse:node.closest('.letter')?s.blocks.Letter:node.closest('aside,.aside')?s.blocks.Aside:undefined;
       const decoration=['ornament','number','scene'].includes(cls);
-      const italicTitle=chapter&&node.parentElement?.classList.contains('chapter-head')&&s.chapterItalic;
+      const chapterTitle=chapter&&node.parentElement?.classList.contains('chapter-head');
+      const italicTitle=chapterTitle&&s.chapterItalic;
+      const regularTitle=chapterTitle&&(italicTitle||s.chapterWeight==='Regular');
       const poetry=s.sampleGenre==='Poetry';
       const stanza=poetry&&node.matches('pre,.verse');
       const startsStanza=stanza&&node.classList.contains('stanza-gap');
@@ -149,7 +152,7 @@ export async function wordEdition(book:Publication,s:BookStyle){
       const copyright=s.pictureBookPages&&!!node.closest('#matter-copyright');
       const authorCredit=s.pictureBookPages&&tag==='P'&&node.parentElement?.classList.contains('title-page');
       const size=copyright?(h?20:11):authorCredit?14:chapter?s.headingSize:s.size*(block?.size??1);
-      const format:IRunOptions={font:h?s.headingFont:s.bodyFont,color:h?s.heading.slice(1):decoration?accent:ink,bold:(h&&!italicTitle)||!!node.closest('th'),italics:italicTitle||comicCaption||block?.italic,size:Math.round(2*size)};
+      const format:IRunOptions={font:h?s.headingFont:s.bodyFont,color:h?s.heading.slice(1):decoration?accent:ink,bold:(h&&!regularTitle)||!!node.closest('th'),italics:italicTitle||comicCaption||block?.italic,size:Math.round(2*size)};
       let lead:TextRun|undefined;
       if(open && s.initial!=='Normal'){
         // Match the opening punctuation and the first letter with its combining marks as a single initial.
@@ -180,10 +183,11 @@ export async function wordEdition(book:Publication,s:BookStyle){
       const nextInFigure=header?.tagName==='FIGURE'?node.nextElementSibling:null;
       const keepWithCaption=nextInFigure!==null&&(tag==='FIGCAPTION'||nextInFigure.tagName==='FIGCAPTION');
       const pictureBookImage=s.pictureBookPages&&(tag==='IMG'||(tag==='P'&&!node.textContent?.trim()&&node.querySelector('img')));
+      const afterScene=biography&&node.previousElementSibling?.classList.contains('scene');
       const settings:IParagraphOptions={
         heading:h?headingLevels[Number(tag[1])-1]:undefined,keepNext:h||chapterHeader||keepWithCaption,widowControl:stanza||undefined,
         alignment:decorated||pictureBookImage?AlignmentType.CENTER:opts.alignment??alignment[block?.align??s.align],
-        indent:opts.indent??{firstLine:tag==='P'&&!node.closest('td,th')&&!block&&!opts.alignment&&(!open||s.firstIndent)?Math.round(s.indent*space):0},
+        indent:opts.indent??{firstLine:tag==='P'&&!node.closest('td,th')&&!block&&!opts.alignment&&!afterScene&&(!open||s.firstIndent)?Math.round(s.indent*space):0},
         spacing:{line:Math.round(240*(copyright?1.35:authorCredit?1.3:s.leading)),before:headerStart?mm(height*(titlePage ? .19 : s.sink/100)):decorated?Math.round(space*s.dividerGap):startsStanza?Math.round(space*(s.paragraphGap||s.leading)):undefined,after:Math.round(space*(titleEnd?s.chapterGap:decorated?s.dividerGap:stanza?0:s.paragraphGap))},
         border:block?.rule?{left:{style:BorderStyle.SINGLE,color:accent,size:8,space:6}}:undefined,
         children:content
@@ -197,9 +201,10 @@ export async function wordEdition(book:Publication,s:BookStyle){
     const root=document.createElement('article');root.id=section.id;root.innerHTML=section.html;
     const children=await blocks(root);
     children.unshift(new Paragraph({spacing:{line:1,after:0},children:[new Bookmark({id:ids.get(section.id)!,children:[new TextRun({text:'',size:2})]})]}));
+    const biographyFrontMatter=biography&&['matter-title-page','matter-copyright','matter-dedication','matter-contents'].includes(section.id);
     sections.push({properties:{titlePage:section.id==='matter-title-page',type:s.recto&&section.kind==='chapter'?SectionType.ODD_PAGE:SectionType.NEXT_PAGE,page:{size:{width:mm(width),height:mm(height)},margin:{top:mm(s.top),bottom:mm(s.bottom),left:mm(s.inner),right:mm(s.outer),header:mm(s.top/2),footer:mm(s.bottom/2)}}},
-      headers:s.running?{default:new Header({children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({text:book.title,size:18,color:accent})]})]})}:undefined,
-      footers:s.folios?{default:new Footer({children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({children:[PageNumber.CURRENT],size:18})]})]})}:undefined,children});
+      headers:s.running&&!biographyFrontMatter?{default:new Header({children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({text:book.title,size:18,color:accent})]})]})}:undefined,
+      footers:s.folios&&!biographyFrontMatter?{default:new Footer({children:[new Paragraph({alignment:AlignmentType.CENTER,children:[new TextRun({children:[PageNumber.CURRENT],size:18})]})]})}:undefined,children});
   }
   const documentFile=new Document({title:book.title,creator:book.author,styles:{default:{document:{run:{font:s.bodyFont,size:Math.round(s.size*2),color:ink,language:{value:book.lang}}}}},numbering:{config:[...numberingDefinitions.values()]},sections});
   // The packer's section API exposes left/right margins. Word uses this document setting to mirror them at the spine.

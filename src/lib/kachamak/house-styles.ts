@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 20;
+export const houseStyleCatalogVersion = 21;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -262,6 +262,21 @@ const youngAdult = preset('Young Adult', paperbackFiction, {
   outer:16, top:18, bottom:30, recto:false,
 });
 
+const legacyBiography = preset('Biography', nonfiction, {
+  trim:'6 × 9 in', bodyFont:'Cambria', headingFont:'Georgia', size:11.5,
+  leading:1.4, indent:1.2, align:'justify', paragraphGap:0, hyphens:true,
+  chapterAlign:'center', sink:8, recto:true, ornament:'Rule',
+});
+// The Roberts and Bostridge interiors use one old-style serif family
+// for prose and upright chapter titles. EB Garamond fills both roles.
+const biography = preset('Biography', paperbackFiction, {
+  size:11, leading:1.32, headingSize:18, chapterWeight:'Regular',
+  numbering:'Arabic', sink:7, chapterGap:1.85, divider:'Rule', dividerGap:1.1,
+  inner:24, outer:19, top:29, bottom:30, running:true, recto:false,
+  blocks:{...paperbackFiction.blocks,Quote:{italic:true,size:.9,align:'left',rule:false}},
+  pages:['Title page','Copyright','Contents'],
+});
+
 export const houseStyles = [
   literaryFiction,
   fantasy,
@@ -280,11 +295,7 @@ export const houseStyles = [
   graphicNovels,
   childrensBooks,
   youngAdult,
-  preset('Biography', nonfiction, {
-    trim:'6 × 9 in', bodyFont:'Cambria', headingFont:'Georgia', size:11.5,
-    leading:1.4, indent:1.2, align:'justify', paragraphGap:0, hyphens:true,
-    chapterAlign:'center', sink:8, recto:true, ornament:'Rule'
-  }),
+  biography,
   preset('Memoir', fiction, {
     trim:'5.25 × 8 in', bodyFont:'Palatino Linotype', headingFont:'Georgia', size:11,
     leading:1.4, headingSize:22, numbering:'None', sink:8, divider:'Fleuron', outer:15
@@ -341,6 +352,7 @@ const revisions = [
   {version:18, previous:legacyGraphicNovels, replacement:graphicNovels},
   {version:19, previous:legacyChildrensBooks, replacement:childrensBooks},
   {version:20, previous:legacyYoungAdult, replacement:youngAdult},
+  {version:21, previous:legacyBiography, replacement:biography},
 ].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
 const originalGenres=new Map([...houseStyles.map(p=>[settingsKey(p.style),p.name] as const),
   ...revisions.map(p=>[p.originalKey,p.name] as const)]);
