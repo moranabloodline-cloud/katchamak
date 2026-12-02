@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 4;
+export const houseStyleCatalogVersion = 5;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -36,7 +36,8 @@ const legacyLiteraryFiction = preset('Literary Fiction', fiction, {
 });
 // 6 × 9 in trade paperback without bleed. KDP's largest paperback gutter
 // minimum is 0.875 in (22.225 mm). IngramSpark recommends at least 0.5 in on every side.
-const literaryFiction = preset('Literary Fiction', fiction, {
+const paperbackFiction: BookStyle = {
+  ...fiction,
   trim:'6 × 9 in', bodyFont:'EB Garamond', headingFont:'EB Garamond',
   size:12, leading:1.35, headingSize:24, indent:1.2, paragraphGap:0, align:'justify', hyphens:true,
   numbering:'Roman', chapterAlign:'center', sink:12, chapterGap:1.5, ornament:'None',
@@ -52,15 +53,25 @@ const literaryFiction = preset('Literary Fiction', fiction, {
   inner:23, outer:18, top:19, bottom:22, folios:true, running:false, recto:true,
   ink:'#000000', heading:'#000000', accent:'#000000',
   pages:['Title page','Copyright'],
+};
+const literaryFiction = preset('Literary Fiction', paperbackFiction, {});
+
+const legacyFantasy = preset('Fantasy', fiction, {
+  trim:'5.5 × 8.5 in', bodyFont:'Palatino Linotype', headingFont:'Georgia',
+  size:11, leading:1.4, headingSize:26, numbering:'Roman', sink:12, ornament:'Fleuron',
+  divider:'Diamonds', initial:'Drop cap', recto:true, heading:'#2e392d', accent:'#495941'
+});
+// 6 × 9 in is a common trade trim for adult fantasy.
+// https://www.ingramspark.com/blog/writing-fantasy-a-step-by-step-guide-to-creating-and-publishing-your-book
+const fantasy = preset('Fantasy', paperbackFiction, {
+  size:11.5, headingSize:26, indent:1.25, chapterGap:1.75, ornament:'Fleuron', initial:'Drop cap',
+  inner:24, outer:19,
+  blocks:{...paperbackFiction.blocks,Quote:{italic:true,size:1,align:'left',rule:false}},
 });
 
 export const houseStyles = [
   literaryFiction,
-  preset('Fantasy', fiction, {
-    trim:'5.5 × 8.5 in', bodyFont:'Palatino Linotype', headingFont:'Georgia',
-    size:11, leading:1.4, headingSize:26, numbering:'Roman', sink:12, ornament:'Fleuron',
-    divider:'Diamonds', initial:'Drop cap', recto:true, heading:'#2e392d', accent:'#495941'
-  }),
+  fantasy,
   preset('Science Fiction', fiction, {
     trim:'5.5 × 8.5 in', bodyFont:'Cambria', headingFont:'Arial', headingSize:25,
     chapterAlign:'left', ornament:'Rule', divider:'Rule', sink:5, accent:'#405967'
@@ -166,21 +177,35 @@ function settingsKey(style:BookStyle){
     return value;
   });
 }
-const originalGenres=new Map([...houseStyles,legacyLiteraryFiction].map(p=>[settingsKey(p.style),p.name]));
-const legacyLiteraryFictionKey=settingsKey(legacyLiteraryFiction.style);
+const revisions = [
+  {version:4, previous:legacyLiteraryFiction, replacement:literaryFiction},
+  {version:5, previous:legacyFantasy, replacement:fantasy},
+].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
+const originalGenres=new Map([...houseStyles,legacyLiteraryFiction,legacyFantasy].map(p=>[settingsKey(p.style),p.name]));
 
 export function refreshHouseStyles(book:Novel): Novel {
-  const version=book.publishStyleCatalogVersion;
-  if(version!==2 && version!==3)return book;
+  const version=book.publishStyleCatalogVersion??0;
+  if(version<2 || version>=houseStyleCatalogVersion)return book;
   const original=book.sections.publish??[];
   const nodes=version===2?attachGenreSamples(original):original;
   const candidates=nodes.filter(node=>node.kind==='folder'&&node.title==='House styles');
   const library=candidates.length===1?candidates[0]:undefined;
-  const matches=library?.children.filter(node=>node.title===literaryFiction.name && node.bookStyle &&
-    (!node.bookStyle.sampleGenre || node.bookStyle.sampleGenre===literaryFiction.name) &&
-    settingsKey(node.bookStyle)===legacyLiteraryFictionKey)??[];
-  const publish=matches.length===1?nodes.map(node=>node===library?
-    {...node,children:node.children.map(child=>child===matches[0]?{...child,bookStyle:structuredClone(literaryFiction.style)}:child)}:node):nodes;
+  const replacements=new Map<NoteNode,BookStyle>();
+  if(library){
+    for(const revision of revisions){
+      if(version>=revision.version)continue;
+      const matches=library.children.filter(node=>node.title===revision.name && node.bookStyle &&
+        (!node.bookStyle.sampleGenre || node.bookStyle.sampleGenre===revision.name) &&
+        settingsKey(node.bookStyle)===revision.originalKey);
+      if(matches.length===1)replacements.set(matches[0],revision.style);
+    }
+  }
+  const publish=replacements.size?nodes.map(node=>node===library?{
+    ...node,children:node.children.map(child=>{
+      const style=replacements.get(child);
+      return style?{...child,bookStyle:structuredClone(style)}:child;
+    })
+  }:node):nodes;
   const trash=version===2?book.trash.map(item=>item.section==='publish'?{...item,node:attachGenreSamples([item.node])[0]}:item):book.trash;
   return {...book,sections:{...book.sections,publish},trash,publishStyleCatalogVersion:houseStyleCatalogVersion};
 }

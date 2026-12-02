@@ -319,7 +319,7 @@ export function projectStyleProof(book:Novel,s:BookStyle,proof:Proof,sample:Chap
 }
 export function bookCss(s:BookStyle,medium:'print'|'screen'|'ebook'){
   const print=medium==='print',reader=medium==='ebook';
-  const literary=s.sampleGenre==='Literary Fiction'&&s.bodyFont==='EB Garamond';
+  const fictionLayout=(s.sampleGenre==='Literary Fiction'||s.sampleGenre==='Fantasy')&&s.bodyFont==='EB Garamond';
   const accent=reader?'currentColor':s.accent;
   const metrics=reader?'':'color:'+s.ink+';font-size:'+(print?s.size+'pt':(s.size/11)+'em')+';line-height:'+s.leading+';';
   const [w,h]=trims[s.trim];
@@ -339,12 +339,12 @@ pre,.verse{white-space:pre-wrap;font-family:inherit}blockquote,aside,.letter,pre
 .chapter-head{text-align:${s.chapterAlign};padding-top:${print?h*s.sink/100+'mm':s.sink/3+'em'};margin:0 0 ${s.chapterGap}em;break-inside:avoid;break-after:avoid}
 .chapter-head h1{margin:.3em 0 0}.chapter-art{max-height:5em;max-width:80%}.ornament,.scene,.number{color:${accent}}.number{font-size:.85em;letter-spacing:.12em}.scene{text-align:center;margin:${s.dividerGap}em 0;min-height:.35em;break-after:avoid}
 .opening{text-indent:${s.firstIndent?s.indent:0}em}.lead{font-variant:${s.smallCaps?'small-caps':'normal'}}
-${literary?'.scene+p{text-indent:0}':''}
+${fictionLayout?'.scene+p{text-indent:0}':''}
 ${s.initial==='Normal'?'':'.opening::first-letter{font-family:'+fontStacks[s.headingFont]+';color:'+accent+';'+(s.initial==='Drop cap'?'float:left;font-size:3em;line-height:.85;margin:.07em .08em 0 0':'font-size:1.9em;line-height:.9')+'}'}
 .title-page{text-align:center;padding-top:${print?h*.19+'mm':'4em'}}.title-page p{text-align:center;text-indent:0}.contents p{text-indent:0;text-align:left;margin:.4em 0}.contents a{text-decoration:none}
 ${rules}
 ${print?`@page{size:${w}mm ${h}mm;margin:${pageMargins(s)};@top-center{content:${s.running?'string(booktitle)':'none'};font:9pt ${fontStacks[s.headingFont]};color:${accent}}@bottom-center{content:${s.folios?'counter(page)':'none'};font:9pt ${fontStacks[s.bodyFont]}}}
-@page titleleaf{@top-center{content:none}@bottom-center{content:none}}article#matter-title-page${literary?',article#matter-copyright,article#matter-dedication':''}{page:titleleaf}
+@page titleleaf{@top-center{content:none}@bottom-center{content:none}}article#matter-title-page${fictionLayout?',article#matter-copyright,article#matter-dedication':''}{page:titleleaf}
 @page:left{margin-left:${s.outer}mm;margin-right:${s.inner}mm}@page:blank{@top-center{content:none}@bottom-center{content:none}}
 article{break-before:page}article.chapter{break-before:${s.recto?'right':'page'}}article:first-child{break-before:auto}.book-name{string-set:booktitle content();height:0;overflow:hidden;line-height:0}`:'.book-name{display:none}article+article{margin-top:3em;break-before:page}'}
 `;

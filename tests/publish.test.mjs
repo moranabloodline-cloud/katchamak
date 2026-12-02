@@ -251,6 +251,24 @@ assert.equal(refreshHouseStyles(refreshed),refreshed);
 const customized=structuredClone(legacyBook);
 customized.sections.publish[0].children[0].bookStyle.size=15;
 assert.equal(refreshHouseStyles(customized).sections.publish[0].children[0].bookStyle.size,15);
+const fantasy=house().children[1];
+const oldFantasy={...legacy,sampleGenre:'Fantasy',trim:'5.5 × 8.5 in',headingFont:'Georgia',size:11,
+  headingSize:26,ornament:'Fleuron',initial:'Drop cap',recto:true,heading:'#2e392d',accent:'#495941'};
+const oldFantasyNode={...fantasy,links:[literary.id],bookStyle:oldFantasy};
+const fantasyBook={...legacyBook,publishStyleCatalogVersion:4,sections:{...legacyBook.sections,
+  publish:[{...house(),children:[legacyBook.sections.publish[0].children[0],oldFantasyNode]}]}};
+const fantasyUpgrade=refreshHouseStyles(fantasyBook);
+assert.equal(fantasyUpgrade.sections.publish[0].children[0],fantasyBook.sections.publish[0].children[0],
+  'The Fantasy update does not reapply the previous Literary Fiction update');
+assert.deepEqual(fantasyUpgrade.sections.publish[0].children[1],{...oldFantasyNode,bookStyle:fantasy.bookStyle});
+assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[fantasyBook]},88).novels,[fantasyUpgrade]);
+const editedFantasy=structuredClone(fantasyBook);
+editedFantasy.sections.publish[0].children[1].bookStyle.chapterGap=2.4;
+assert.equal(refreshHouseStyles(editedFantasy).sections.publish[0].children[1].bookStyle.chapterGap,2.4);
+assert.deepEqual([fantasy.bookStyle.trim,fantasy.bookStyle.bodyFont,fantasy.bookStyle.size,fantasy.bookStyle.headingSize,fantasy.bookStyle.recto],
+  ['6 × 9 in','EB Garamond',11.5,26,true]);
+const fantasyHtml=htmlEdition(publication(book(),fantasy.bookStyle),fantasy.bookStyle);
+assert.ok(fantasyHtml.includes('.scene+p{text-indent:0}')&&fantasyHtml.includes('float:left;font-size:3em'));
 assert.deepEqual([literary.bookStyle.bodyFont,literary.bookStyle.headingFont,literary.bookStyle.size,literary.bookStyle.leading],
   ['EB Garamond','EB Garamond',12,1.35]);
 assert.deepEqual([literary.bookStyle.inner,literary.bookStyle.outer,literary.bookStyle.top,literary.bookStyle.bottom],[23,18,19,22]);

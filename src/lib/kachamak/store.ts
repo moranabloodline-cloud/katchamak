@@ -703,7 +703,7 @@ export const useKachamak = create<KachamakState>()(
       installPublishStyles: (bookId) => set(state=>{
         const book=state.novels.find(n=>n.id===bookId);
         if(!book || (book.publishStyleCatalogVersion??0)>=houseStyleCatalogVersion || state.activeNovelId!==bookId)return state;
-        if(book.publishStyleCatalogVersion===2 || book.publishStyleCatalogVersion===3){
+        if((book.publishStyleCatalogVersion??0)>=2){
           return {novels:state.novels.map(n=>n===book?touch(refreshHouseStyles(book)):n)};
         }
         const folder=makeNode('folder','House styles');
@@ -1419,7 +1419,7 @@ export const useKachamak = create<KachamakState>()(
     },get),
     {
       name: STORAGE_KEY,
-      version: 88,
+      version: 89,
       storage: createSessionStorage<KachamakState>(),
       /* v0 → v1: original-style statuses, free-text labels instead of label ids
          v2 → v3: every note gets its icon + colour (like the original app —
@@ -1578,6 +1578,7 @@ export const useKachamak = create<KachamakState>()(
           }
         }
         if (version < 88 && s.novels) s.novels = s.novels.map(refreshHouseStyles);
+        if (version === 88 && s.novels) s.novels = s.novels.map(refreshHouseStyles);
         if (version >= 5) return s;
         if ((s as { view?: string }).view === "grid") s.view = "corkboard";
         const OLD_DEFAULT_STATUSES = [
