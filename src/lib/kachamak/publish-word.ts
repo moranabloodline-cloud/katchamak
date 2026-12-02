@@ -11,8 +11,8 @@ const verticalAlignment={top:VerticalAlignTable.TOP,middle:VerticalAlignTable.CE
 export async function wordEdition(book:Publication,s:BookStyle){
   const [width,height]=trims[s.trim],space=s.size*20,ink=s.ink.slice(1),accent=s.accent.slice(1);
   const graphicNovels=s.sampleGenre==='Graphic Novels';
-  const selfHelp=s.sampleGenre==='Self-Help';
-  const quietFrontMatter=selfHelp||s.sampleGenre==='Biography'||s.sampleGenre==='Memoir';
+  const practicalNonfiction=s.sampleGenre==='Self-Help'||s.sampleGenre==='Business';
+  const quietFrontMatter=practicalNonfiction||s.sampleGenre==='Biography'||s.sampleGenre==='Memoir';
   const ids=new Map(book.sections.map((v,i)=>[v.id,'Section_'+i]));
   const art=new Map<string,Promise<{data:Uint8Array<ArrayBuffer>;width:number;height:number}>>();
   const image=async(el:HTMLImageElement)=>{
@@ -143,7 +143,7 @@ export async function wordEdition(book:Publication,s:BookStyle){
       const block=h&&!chapter?s.blocks.Subheading:node.closest('blockquote')?s.blocks.Quote:node.closest('pre,.verse')?s.blocks.Verse:node.closest('.letter')?s.blocks.Letter:node.closest('aside,.aside')?s.blocks.Aside:undefined;
       const decoration=['ornament','number','scene'].includes(cls);
       const chapterTitle=chapter&&node.parentElement?.classList.contains('chapter-head');
-      const chapterNumber=selfHelp&&cls==='number'&&node.parentElement?.classList.contains('chapter-head');
+      const chapterNumber=practicalNonfiction&&cls==='number'&&node.parentElement?.classList.contains('chapter-head');
       const italicTitle=chapterTitle&&s.chapterItalic;
       const regularTitle=chapterTitle&&(italicTitle||s.chapterWeight==='Regular');
       const poetry=s.sampleGenre==='Poetry';
@@ -187,7 +187,7 @@ export async function wordEdition(book:Publication,s:BookStyle){
       const pictureBookImage=s.pictureBookPages&&(tag==='IMG'||(tag==='P'&&!node.textContent?.trim()&&node.querySelector('img')));
       const previous=node.previousElementSibling;
       const startsSection=(quietFrontMatter&&previous?.classList.contains('scene'))||
-        (selfHelp&&!!node.closest('article.chapter')&&previous?.matches('h2,h3,h4,h5,h6'));
+        (practicalNonfiction&&!!node.closest('article.chapter')&&previous?.matches('h2,h3,h4,h5,h6'));
       const settings:IParagraphOptions={
         heading:h?headingLevels[Number(tag[1])-1]:undefined,keepNext:h||chapterHeader||keepWithCaption,widowControl:stanza||undefined,
         alignment:decorated||pictureBookImage?AlignmentType.CENTER:opts.alignment??alignment[block?.align??s.align],

@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 23;
+export const houseStyleCatalogVersion = 24;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -311,6 +311,26 @@ const selfHelp = preset('Self-Help', paperbackFiction, {
   pages:['Title page','Copyright','Contents'],
 });
 
+const legacyBusiness = preset('Business', nonfiction, {
+  trim:'5.5 × 8.25 in', size:11, leading:1.35, headingSize:22, ornament:'Rule',
+  outer:16, blocks:{...nonfiction.blocks,Subheading:{italic:false,size:1.2,align:'left',rule:false}},
+});
+// The wide, bold headings and serif text in How to Be Strategic, on the
+// 6 × 9 in trade trim used by Open Strategy and Under the Hood.
+const business = preset('Business', paperbackFiction, {
+  bodyFont:'Source Serif 4', headingFont:'Montserrat', size:12, leading:1.25,
+  headingSize:23, chapterWeight:'Bold', numbering:'Arabic', indent:1,
+  sink:5, chapterGap:2, divider:'Rule', dividerGap:1, recto:false,
+  inner:24, outer:20, top:21, bottom:27, running:true,
+  blocks:{
+    ...paperbackFiction.blocks,
+    Quote:{italic:true,size:1,align:'left',rule:false},
+    Subheading:{italic:false,size:1,align:'left',rule:false},
+    Aside:{italic:false,size:1,align:'left',rule:true},
+  },
+  pages:['Title page','Copyright','Contents'],
+});
+
 export const houseStyles = [
   literaryFiction,
   fantasy,
@@ -332,10 +352,7 @@ export const houseStyles = [
   biography,
   memoir,
   selfHelp,
-  preset('Business', nonfiction, {
-    trim:'5.5 × 8.25 in', size:11, leading:1.35, headingSize:22, ornament:'Rule',
-    outer:16, blocks:{...nonfiction.blocks,Subheading:{italic:false,size:1.2,align:'left',rule:false}}
-  }),
+  business,
   preset('Investing', nonfiction, {
     trim:'6 × 9 in', size:11, leading:1.35, headingSize:22, top:19, inner:23, outer:18,
     blocks:{...nonfiction.blocks,Aside:{italic:false,size:.95,align:'left',rule:true}},
@@ -382,6 +399,7 @@ const revisions = [
   {version:21, previous:legacyBiography, replacement:biography},
   {version:22, previous:legacyMemoir, replacement:memoir},
   {version:23, previous:legacySelfHelp, replacement:selfHelp},
+  {version:24, previous:legacyBusiness, replacement:business},
 ].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
 const originalGenres=new Map([...houseStyles.map(p=>[settingsKey(p.style),p.name] as const),
   ...revisions.map(p=>[p.originalKey,p.name] as const)]);

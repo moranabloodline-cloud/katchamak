@@ -167,7 +167,8 @@ export const genreSamples:Record<HouseGenre,GenreSample> = {
     passages:[
       'At nine each morning the bakery had two queues. Customers waited for bread at the front. At the back, the bread waited for someone to print its labels.',
       {heading:'Find the handoff'},
-      'For one shift, the team wrote down when each tray left the oven and when the first loaf reached the shelf. The oven was idle for four minutes. The trays spent forty minutes waiting.',
+      'For one shift, the team wrote down when each tray left the oven and when the first loaf reached the shelf. They logged both kinds of delay separately.',
+      {table:{columns:['What the team measured','Minutes'],rows:[['Oven idle','4'],['Trays waiting for labels','40']]}},
       {quote:'The first experiment cost one pencil: move the label sheet to the person who already knew which tray was next.'}
     ]
   },

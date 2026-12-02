@@ -845,6 +845,48 @@ assert.equal(selfHelpSubheading.getElementsByTagName('w:b').length,1);
 const afterSubheading=selfHelpParagraphs.find(p=>p.textContent==='Write one action.');
 assert.equal(afterSubheading.getElementsByTagName('w:ind')[0].getAttribute('w:firstLine'),'0');
 assert.equal(selfHelpXml.getElementsByTagName('w:numPr').length,2);
+const businessNode=house().children[19];
+const businessStyle=businessNode.bookStyle;
+const legacyBusiness={...legacySelfHelp,sampleGenre:'Business',trim:'5.5 × 8.25 in',
+  bodyFont:'Cambria',headingFont:'Arial',leading:1.35,paragraphGap:.45,ornament:'Rule',outer:16,
+  blocks:{...baseStyle.blocks,Subheading:{italic:false,size:1.2,align:'left',rule:false}},
+};
+const stockBusiness={...businessNode,bookStyle:legacyBusiness,links:[selfHelpNode.id]};
+const customBusiness={...stockBusiness,id:'custom-business',bookStyle:{...legacyBusiness,inner:26}};
+const catalogV23={...selfHelpUpgrade,publishStyleCatalogVersion:23,sections:{...selfHelpUpgrade.sections,
+  publish:[{...house(),children:[selfHelpNode,stockBusiness,customBusiness]}],
+}};
+const businessUpgrade=refreshHouseStyles(catalogV23);
+assert.deepEqual(businessUpgrade.sections.publish[0].children,[
+  selfHelpNode,{...stockBusiness,bookStyle:businessStyle},customBusiness,
+]);
+assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV23]},107).novels,[businessUpgrade]);
+assert.equal(refreshHouseStyles(businessUpgrade),businessUpgrade);
+assert.deepEqual([businessStyle.trim,businessStyle.bodyFont,businessStyle.headingFont,businessStyle.size,
+  businessStyle.leading,businessStyle.headingSize,businessStyle.size*businessStyle.blocks.Subheading.size],
+  ['6 × 9 in','Source Serif 4','Montserrat',12,1.25,23,12]);
+const businessBook={...selfHelpBook,sections:{...selfHelpBook.sections,binder:[
+  {...selfHelpBook.sections.binder[0],content:'<p>Watch both queues.</p><h2>Find the handoff</h2><p>Compare the time lost at each station.</p><table><tr><th>Station</th><th>Minutes</th></tr><tr><td>Oven idle</td><td>4</td></tr></table><aside>Measure the wait again tomorrow.</aside>'},
+  selfHelpBook.sections.binder[1],
+]}};
+const businessEdition=publication(businessBook,businessStyle);
+assert.deepEqual(businessEdition.sections.map(section=>section.title),['Title page','Copyright','Contents','Opening night','Encore']);
+const businessHtml=htmlEdition(businessEdition,businessStyle);
+assert.match(businessHtml,/size:152\.4mm 228\.6mm;margin:21mm 20mm 27mm 24mm/);
+assert.match(businessHtml,/h2,h3,h4,h5,h6\{font-size:1em;font-style:normal;text-align:left;/);
+const businessEpub=unzipSync(new Uint8Array(await epubEdition(businessEdition,businessStyle).arrayBuffer()));
+assert.match(strFromU8(businessEpub['Book/section-4.xhtml']),/<h2>Find the handoff<\/h2>[^]*<table[^]*Oven idle/);
+const businessWord=unzipSync(new Uint8Array(await (await wordEdition(businessEdition,businessStyle)).arrayBuffer()));
+const businessXml=xml(strFromU8(businessWord['word/document.xml']));
+const businessParagraphs=[...businessXml.getElementsByTagName('w:p')];
+const businessSubheading=businessParagraphs.find(p=>p.textContent==='Find the handoff');
+assert.equal(businessSubheading.getElementsByTagName('w:rFonts')[0].getAttribute('w:ascii'),'Montserrat');
+assert.equal(businessSubheading.getElementsByTagName('w:sz')[0].getAttribute('w:val'),'24');
+const businessTitle=businessParagraphs.find(p=>
+  p.textContent==='Opening night'&&p.getElementsByTagName('w:pStyle')[0]?.getAttribute('w:val')==='Heading1',
+);
+assert.equal(businessTitle.getElementsByTagName('w:sz')[0].getAttribute('w:val'),'46');
+assert.equal(businessXml.getElementsByTagName('w:tbl')[0].getElementsByTagName('w:tr').length,2);
 const {bookFontCss,bookFontAssets}=await import('../src/lib/kachamak/publish-fonts.ts');
 const {readFileSync}=await import('node:fs');
 const staticFaces=['roman','italic','bold','bold-italic'];
@@ -855,7 +897,8 @@ for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif
   [adventure,['eb-garamond','cormorant-garamond']],[historical,['eb-garamond','forum']],[shortStories,['source-serif-4','oswald']],
   [poetryNode,['eb-garamond']],[comicsNode,['balsamiq-sans','oswald']],[graphicNovelsNode,['balsamiq-sans','source-sans-3']],
   [childrensNode,['nunito','balsamiq-sans']],[youngAdultNode,['eb-garamond','montserrat']],
-  [biographyNode,['eb-garamond']],[memoirNode,['source-serif-4','eb-garamond']],[selfHelpNode,['eb-garamond','source-sans-3']]]){
+  [biographyNode,['eb-garamond']],[memoirNode,['source-serif-4','eb-garamond']],[selfHelpNode,['eb-garamond','source-sans-3']],
+  [businessNode,['source-serif-4','montserrat']]]){
   const s=node.bookStyle,assets=bookFontAssets(s);
   assert.deepEqual(assets.licenses,expected.map(prefix=>prefix+'-LICENSE.txt'));
   assert.deepEqual(assets.faces.map(({file})=>file),expected.flatMap(prefix=>

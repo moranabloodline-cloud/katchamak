@@ -364,8 +364,8 @@ export function bookCss(s:BookStyle,medium:'print'|'screen'|'ebook'){
   const poetry=s.sampleGenre==='Poetry';
   const graphicNovels=s.sampleGenre==='Graphic Novels';
   const narrativeNonfiction=s.sampleGenre==='Biography'||s.sampleGenre==='Memoir';
-  const selfHelp=s.sampleGenre==='Self-Help';
-  const quietFrontMatter=narrativeNonfiction||selfHelp;
+  const practicalNonfiction=s.sampleGenre==='Self-Help'||s.sampleGenre==='Business';
+  const quietFrontMatter=narrativeNonfiction||practicalNonfiction;
   const fictionLayout=s.bodyFont==='EB Garamond'
     ? s.sampleGenre==='Literary Fiction'||s.sampleGenre==='Fantasy'||s.sampleGenre==='Science Fiction'||
       s.sampleGenre==='Suspense'||s.sampleGenre==='Romance'||s.sampleGenre==='Adventure'||s.sampleGenre==='Historical Fiction'||
@@ -416,7 +416,7 @@ ${graphicNovels?'.comic-narration{max-width:62%}.comic-balloon::after{left:16%}'
 ${graphicNovels&&print?`article.chapter figure:not(.comic-specimen):has(figcaption){margin-inline:0;break-inside:avoid}
 article.chapter figure:not(.comic-specimen):has(figcaption) img{display:block;margin-inline:auto;max-height:${graphicNovelCaptionedArtHeight(s)}mm}`:''}
 ${fictionLayout||quietFrontMatter?'.scene+p{text-indent:0}':''}
-${selfHelp?`.chapter-head .number{font-family:${fontStacks[s.headingFont]};font-weight:700}
+${practicalNonfiction?`.chapter-head .number{font-family:${fontStacks[s.headingFont]};font-weight:700}
 .chapter h2+p,.chapter h3+p,.chapter h4+p,.chapter h5+p,.chapter h6+p{text-indent:0}`:''}
 ${s.initial==='Normal'?'':'.opening::first-letter{font-family:'+fontStacks[s.headingFont]+';color:'+accent+';'+(s.initial==='Drop cap'?'float:left;font-size:3em;line-height:.85;margin:.07em .08em 0 0':'font-size:1.9em;line-height:.9')+'}'}
 .title-page{text-align:center;padding-top:${print?h*.19+'mm':'4em'}}.title-page p{text-align:center;text-indent:0}.contents p{text-indent:0;text-align:left;margin:.4em 0}.contents a{text-decoration:none}
