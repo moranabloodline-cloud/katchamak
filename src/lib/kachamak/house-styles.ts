@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 12;
+export const houseStyleCatalogVersion = 13;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -156,6 +156,19 @@ const romance = preset('Romance', paperbackFiction, {
   outer:16, bottom:30,
 });
 
+const legacyAdventure = preset('Adventure', fiction, {
+  trim:'5.5 × 8.5 in', headingFont:'Trebuchet MS', headingSize:25,
+  chapterAlign:'left', chapterGap:1.15, sink:5, ornament:'Rule', divider:'Diamonds',
+});
+// Cussler's UK paperbacks use Garamond and centered Roman chapter numbers.
+// The US Corsican Shadow distinguishes display type and opens with a small rule.
+const adventure = preset('Adventure', paperbackFiction, {
+  trim:'5.5 × 8.5 in', headingFont:'Cormorant Garamond',
+  leading:1.33, headingSize:23, indent:1.15,
+  sink:8, chapterGap:1.65, ornament:'Rule', dividerGap:1,
+  recto:false, bottom:30,
+});
+
 export const houseStyles = [
   literaryFiction,
   fantasy,
@@ -165,10 +178,7 @@ export const houseStyles = [
   suspense,
   horror,
   romance,
-  preset('Adventure', fiction, {
-    trim:'5.5 × 8.5 in', headingFont:'Trebuchet MS', headingSize:25,
-    chapterAlign:'left', chapterGap:1.15, sink:5, ornament:'Rule', divider:'Diamonds'
-  }),
+  adventure,
   preset('Historical Fiction', fiction, {
     trim:'6 × 9 in', bodyFont:'Palatino Linotype', headingFont:'Times New Roman',
     size:11.5, leading:1.4, headingSize:25, numbering:'Roman', ornament:'Fleuron',
@@ -257,6 +267,7 @@ const revisions = [
   {version:10, previous:legacySuspense, replacement:suspense},
   {version:11, previous:legacyHorror, replacement:horror},
   {version:12, previous:legacyRomance, replacement:romance},
+  {version:13, previous:legacyAdventure, replacement:adventure},
 ].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
 const originalGenres=new Map([...houseStyles.map(p=>[settingsKey(p.style),p.name] as const),
   ...revisions.map(p=>[p.originalKey,p.name] as const)]);

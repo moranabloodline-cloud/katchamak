@@ -413,11 +413,34 @@ assert.deepEqual(romanceStyle.pages,['Title page','Copyright']);
 const romanceHtml=htmlEdition(publication(book(),romanceStyle),romanceStyle);
 assert.ok(romanceHtml.includes('.scene+p{text-indent:0}')&&romanceHtml.includes('float:left;font-size:3em')&&
   romanceHtml.includes('article.chapter{break-before:page}'));
+const adventure=house().children[8];
+const legacyAdventure={...legacyMystery,sampleGenre:'Adventure',trim:'5.5 × 8.5 in',headingFont:'Trebuchet MS',
+  headingSize:25,chapterAlign:'left',chapterGap:1.15,sink:5,ornament:'Rule',indent:1.2,outer:18};
+const stockAdventure={...adventure,bookStyle:legacyAdventure,links:[romance.id]};
+const customAdventure={...stockAdventure,id:'custom-adventure',bookStyle:{...legacyAdventure,headingSize:26}};
+const catalogV12={...romanceUpgrade,publishStyleCatalogVersion:12,sections:{...romanceUpgrade.sections,
+  publish:[{...house(),children:[romance,stockAdventure,customAdventure]}]
+}};
+const adventureUpgrade=refreshHouseStyles(catalogV12);
+assert.deepEqual(adventureUpgrade.sections.publish[0].children,[
+  romance,{...stockAdventure,bookStyle:adventure.bookStyle},customAdventure,
+]);
+assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV12]},96).novels,[adventureUpgrade]);
+assert.equal(refreshHouseStyles(adventureUpgrade),adventureUpgrade);
+const adventureStyle=adventure.bookStyle;
+assert.deepEqual([adventureStyle.trim,adventureStyle.bodyFont,adventureStyle.headingFont,adventureStyle.size,adventureStyle.leading,adventureStyle.headingSize],
+  ['5.5 × 8.5 in','EB Garamond','Cormorant Garamond',12,1.33,23]);
+assert.deepEqual([adventureStyle.numbering,adventureStyle.chapterAlign,adventureStyle.ornament,adventureStyle.divider,adventureStyle.recto],
+  ['Roman','center','Rule','Diamonds',false]);
+assert.deepEqual(adventureStyle.pages,['Title page','Copyright']);
+const adventureHtml=htmlEdition(publication(book(),adventureStyle),adventureStyle);
+assert.ok(adventureHtml.includes('.scene+p{text-indent:0}')&&adventureHtml.includes('article.chapter{break-before:page}'));
 const {bookFontCss,bookFontAssets}=await import('../src/lib/kachamak/publish-fonts.ts');
 const {readFileSync}=await import('node:fs');
 for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif-4','cormorant-garamond']],
   [science,['eb-garamond','source-sans-3']],[mystery,['source-serif-4']],[thriller,['tinos','source-sans-3']],
-  [suspense,['eb-garamond']],[horror,['alegreya','ibm-plex-mono']],[romance,['eb-garamond','nunito']]]){
+  [suspense,['eb-garamond']],[horror,['alegreya','ibm-plex-mono']],[romance,['eb-garamond','nunito']],
+  [adventure,['eb-garamond','cormorant-garamond']]]){
   const s=node.bookStyle,assets=bookFontAssets(s);
   assert.deepEqual(assets.licenses,expected.map(prefix=>prefix+'-LICENSE.txt'));
   assert.deepEqual(assets.faces.map(({file})=>file),expected.flatMap(prefix=>
