@@ -112,6 +112,7 @@ export interface NoteNode {
   bookStyle?: import("./book-style").BookStyle;
   kanban?: import('./kanban').KanbanBoard;
   storyBoardPage?: import('./planning-story-boards').PlanningStoryBoardPage;
+  canvasPage?: import('./homepage').PlanningCanvasPage;
   noteIconBeforeFolder?: string;
   promptBlocks?: import('./prompt-composition').PromptBlock[];
   promptComponent?: true;
@@ -141,6 +142,7 @@ export interface Novel {
   publishManuscript?: import('./publish-manuscript').PublishManuscript;
   financeCurrency?: import('./finance').FinanceCurrency;
   gallery?: import('./gallery').GalleryEntry[];
+  projectHomeId?: string | null;
   homepage?: import('./homepage').Homepage;
   homepageRemoved?: true;
   homePages?: import('./homepage').HomePageEntry[];

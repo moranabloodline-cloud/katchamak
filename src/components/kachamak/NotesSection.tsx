@@ -17,7 +17,6 @@ import {GalleryCanvas, GalleryEditDialog, GalleryTree, type GalleryDrag, type Ga
 import {galleryPath} from '@/lib/kachamak/gallery';
 import {projectImageSrc} from '@/lib/kachamak/project-image';
 import {ProjectHomepage} from './ProjectHomepage';
-import {HomepageTree} from './HomepageTree';
 import {HOME_ROOT, homepageEntry} from '@/lib/kachamak/homepage';
 import {ContinuousWriteArea} from './ContinuousWriteArea';
 import { SplitEditors } from "./SplitEditors";
@@ -402,7 +401,7 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   };
   const sectionOnly = (view==='timeline' && section==='timeline') || view==='family' || finance || publish || maps;
   const otherSpecialSection = hit?.section !== section && (hit?.section==='maps' || hit?.section==='publish' || hit?.section==='finance');
-  const selected = view === 'story-board' ? storyBoard : kanban ? board : wideCanvas || view==='trash' || otherSpecialSection || hit?.node.kanban || hit?.node.storyBoardPage ||
+  const selected = view === 'story-board' ? storyBoard : kanban ? board : wideCanvas || view==='trash' || otherSpecialSection || hit?.node.kanban || hit?.node.storyBoardPage || hit?.node.canvasPage ||
     (sectionOnly && hit?.section !== section) ? null : hit?.node ?? null;
   const familySettings=selected && novel && hit?.section==='family'
     ? <FamilyTreeEditor key={selected.id} novel={novel} tree={selected}/> : undefined;
@@ -418,7 +417,6 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   const homeSelection = useKachamak(s=>s.activeHomePageId);
   const homePage = view==='homepage' && novel ? homepageEntry(novel,homeSelection) ?? homepageEntry(novel,HOME_ROOT) ?? novel.homePages?.[0] : undefined;
   const homeId = homePage?.id ?? HOME_ROOT;
-  const [collapsedPages,setCollapsedPages]=useState<Set<string>>(new Set());
   const [mobilePages,setMobilePages]=useState(false);
   const activatePublishNote = useCallback(() => {
     setPublishInspector('tools');
@@ -450,7 +448,6 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
     if(projectChanged||selectionChanged||promptChanged)setPromptToolsActive(true);
     if(projectChanged){
       setClosedFolders(new Set());
-      setCollapsedPages(new Set());
     }
     if(projectChanged||(viewChanged&&view!=='homepage')||
       ((sectionChanged||selectionChanged||toolsChanged)&&(section==='planning'||publish||maps)))setMobilePages(false);
@@ -490,7 +487,7 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
             {(section==='planning' || publish || maps) && mobilePages && <button type="button" className="self-end px-3 py-2 text-xs md:hidden" onClick={()=>setMobilePages(false)}>Close tree</button>}
             <CtrlZoom panel="left" targetRef={leftPanelRef} />
             <div className="min-h-0 flex-1">
-              {view==='gallery' && novel ? <GalleryTree key={novel.id} novel={novel} drag={galleryDrag} setDrag={setGalleryDrag} folderId={folderId} openFolder={openFolder} collapsed={closedFolders} setCollapsed={setClosedFolders} edit={setGalleryEdit}/> : view==='trash' && novel ? <TrashSections novel={novel} filterSection={next => setTrashSection(next ?? undefined)}/> : view==='homepage' && novel ? <HomepageTree key={novel.id} novel={novel} selected={homeId} collapsed={collapsedPages} setCollapsed={setCollapsedPages} onDismiss={()=>setMobilePages(false)}/> :
+              {view==='gallery' && novel ? <GalleryTree key={novel.id} novel={novel} drag={galleryDrag} setDrag={setGalleryDrag} folderId={folderId} openFolder={openFolder} collapsed={closedFolders} setCollapsed={setClosedFolders} edit={setGalleryEdit}/> : view==='trash' && novel ? <TrashSections novel={novel} filterSection={next => setTrashSection(next ?? undefined)}/> :
                 <NoteTree onActivate={publish ? activatePublishNote : undefined} key={treeScopeKey} section={section} rootId={rootId} reveal={reveal} onDismissReveal={dismissTreeReveal} />}
             </div>
             {/* dno levog panela: ⓘ levo (ostaje left align), Expand i
@@ -500,14 +497,14 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
               <span className="ml-auto" />
               <button
                 type="button"
-                onClick={() => view==='gallery'?setClosedFolders(new Set()):view==='homepage'?setCollapsedPages(new Set()):setAllNodesCollapsed(section, false)}
+                onClick={() => view==='gallery'?setClosedFolders(new Set()):setAllNodesCollapsed(section, false)}
                 className="shrink-0 rounded border border-white/15 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
               >
                 Expand
               </button>
               <button
                 type="button"
-                onClick={() => { if(view==='gallery'){setClosedFolders(new Set(novel?.gallery?.filter(item=>item.kind==='folder').map(item=>item.id)));return;} if(view==='homepage'){setCollapsedPages(new Set([HOME_ROOT,...(novel?.homePages??[]).map(p=>p.id)]));return;} setTreeReveal(undefined); setAllNodesCollapsed(section, true); }}
+                onClick={() => { if(view==='gallery'){setClosedFolders(new Set(novel?.gallery?.filter(item=>item.kind==='folder').map(item=>item.id)));return;} setTreeReveal(undefined); setAllNodesCollapsed(section, true); }}
                 className="shrink-0 rounded border border-white/15 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
               >
                 Collapse
@@ -545,9 +542,9 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
             inspector={{preview:galleryPreviewHost,details:galleryDetailsHost,show:showWorkspaceInspector}}/>
           {galleryEdit && <GalleryEditDialog key={novel.id} novel={novel} editing={galleryEdit} close={() => setGalleryEdit(null)}/>}
         </> : view==='homepage' && novel ? (homePage ? <ProjectHomepage key={novel.id+':'+homeId} novel={novel} pageId={homeId} toolsHost={canvasToolsHost}
-          onShowInspector={()=>{setCompactCanvas(true);if(!rightPanelOpen)toggleRightPanel();}} onToolPicked={()=>setCompactCanvas(false)} onShowPages={()=>setMobilePages(true)} /> : <div className="grid flex-1 content-center justify-items-center gap-3 p-6 text-center">
-          <p className="text-sm text-muted-foreground">No canvas pages. Right-click in the Canvas tree to create one.</p>
-          <Button type="button" variant="outline" size="sm" onClick={()=>{if(!leftPanelOpen)toggleLeftPanel();setMobilePages(true);}}>Show canvas pages</Button>
+          onShowInspector={()=>{setCompactCanvas(true);if(!rightPanelOpen)toggleRightPanel();}} onToolPicked={()=>setCompactCanvas(false)} onShowPages={()=>{if(!leftPanelOpen)toggleLeftPanel();setMobilePages(true);}} /> : <div className="grid flex-1 content-center justify-items-center gap-3 p-6 text-center">
+          <p className="text-sm text-muted-foreground">Create a canvas from the Planning tree.</p>
+          <Button type="button" variant="outline" size="sm" onClick={()=>{if(!leftPanelOpen)toggleLeftPanel();setMobilePages(true);}}>Show Planning tree</Button>
         </div>) : maps && novel ? <MapsWorkspace novel={novel} selected={selected} host={canvasToolsHost} featuresHost={mapFeaturesHost} showTree={()=>setMobilePages(true)} showTools={showWorkspaceInspector} onToolPicked={()=>setCompactCanvas(false)}/> : publish && novel ? <PublishWorkspace key={novel.id} novel={novel} selected={selected} rootId={rootId} zoom={canvasZoom} toolsHost={canvasToolsHost} inspector={publishInspector} onInspect={setPublishInspector} onShowTree={()=>setMobilePages(true)} onShowTools={()=>{setCompactCanvas(true);if(!rightPanelOpen)toggleRightPanel();}}/> : kanban && novel && board ? <KanbanWorkspace key={novel.id+':'+board.id} novel={novel} node={board} zoom={canvasZoom} onShowTree={()=>setMobilePages(true)} onShowInspector={showWorkspaceInspector} /> : view === 'story-board' && novel && storyBoard ? (
           <CanvasStoryBoard key={novel.id + ':' + storyBoard.id} novel={novel}
             page={{id: storyBoard.id, title: storyBoard.title, locked: isDemoWorkspace() || storyBoard.storyBoardPage.locked}}

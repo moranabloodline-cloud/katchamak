@@ -1,6 +1,8 @@
 import {historyDigest,readBookHistory,writeBookHistory} from './history-storage';
 import {kanbanMigrationSource, migratePlanningKanban} from './planning-kanban';
 import {migratePlanningStoryBoards, storyBoardMigrationSource} from './planning-story-boards';
+import {canvasMigrationSource, migratePlanningCanvases} from './planning-canvas';
+import {homepageEntry} from './homepage';
 import {toast} from 'sonner';
 import type {Novel,NoteNode,SectionKey} from './types';
 
@@ -50,16 +52,21 @@ function openJournal(book:Novel){
   if(owner&&typeof indexedDB==='undefined')warnStorage();
   if(owner&&typeof indexedDB!=='undefined'){
     const scope=owner,content=serializeBook(book);
-    const beforeStoryBoards = storyBoardMigrationSource(book);
-    const beforeKanban = kanbanMigrationSource(beforeStoryBoards ?? book);
+    const beforeCanvases = canvasMigrationSource(book);
+    const beforeStoryBoards = storyBoardMigrationSource(beforeCanvases ?? book);
+    const beforeKanban = kanbanMigrationSource(beforeStoryBoards ?? beforeCanvases ?? book);
     const upgrades: {legacy: Novel; migrate: (book: Novel) => Novel}[] = [];
+    if (beforeCanvases) {
+      upgrades.push({legacy: structuredClone(beforeCanvases), migrate: migratePlanningCanvases});
+    }
+    const canvases = (value: Novel) => beforeCanvases ? migratePlanningCanvases(value) : value;
     if (beforeStoryBoards) {
-      upgrades.push({legacy: structuredClone(beforeStoryBoards), migrate: migratePlanningStoryBoards});
+      upgrades.push({legacy: structuredClone(beforeStoryBoards), migrate: legacy => canvases(migratePlanningStoryBoards(legacy))});
     }
     if (beforeKanban) {
       upgrades.push({legacy: structuredClone(beforeKanban.book), migrate: legacy => {
         const planning = migratePlanningKanban(legacy, beforeKanban.folderId);
-        return beforeStoryBoards ? migratePlanningStoryBoards(planning) : planning;
+        return canvases(beforeStoryBoards ? migratePlanningStoryBoards(planning) : planning);
       }});
     }
     j.loading=(async()=>{
@@ -224,7 +231,7 @@ function migratePlanningHistory(saved:SavedHistory, legacy:Novel, migrate:(book:
 }
 const mutatingTrees=new Set(['addNode','deleteNode','moveNode','moveNodeTo','duplicateNode','sortChildren','restoreFromTrash']);
 const tracked=new Set([...mutatingTrees,'updateNode','moveTreeNotes','renameNovel','addStatus','removeStatus','editGallery',
-  'changeHomepage','importCanvasLayout','createHomePage','renameHomePage','moveHomePages','reorderHomePage','deleteHomePage','convertBoardSelection',
+  'changeHomepage','importCanvasLayout','createHomePage','renameHomePage','moveHomePages','reorderHomePage','deleteHomePage','deleteAllHomePages','setProjectHome','convertBoardSelection',
   'changeFamilyRelationship','setTabFormat','updateNovelSettings','changePublishManuscript','setTimeline','importTimeline','cloneTab']);
 function treeCopy(nodes:NoteNode[]):NoteNode[]{
   return nodes.map(n=>({...n,children:treeCopy(n.children)}));
@@ -342,9 +349,9 @@ export function stepBookHistory<S extends Workspace>(direction:HistoryDirection,
       if(id&&!Object.values(next.sections).some(nodes=>exists(nodes,id)))nav[key]=null;
     }
   }
-  if(changes.some(d=>d.path[0]==='homePages')){
+  if(changes.some(d=>d.path[0]==='homePages'||d.path[0]==='sections'&&d.path[1]==='planning')){
     const id=nav.activeHomePageId??state.activeHomePageId;
-    if(id!=='home'&&!next.homePages?.some(page=>page.id===id))nav.activeHomePageId='home';
+    if(id!=='home'&&!homepageEntry(next,id))nav.activeHomePageId='home';
   }
   inside++;
   try{

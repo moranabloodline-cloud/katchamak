@@ -1,4 +1,4 @@
-import type {HomeBlock, HomeLink, Homepage} from './homepage';
+import {HOME_ROOT, homepageEntry, type HomeBlock, type HomeLink, type Homepage} from './homepage';
 import type {NoteNode, Novel} from './types';
 import {stripHtml, uid} from './utils';
 import {imageFor, row, tabLink, type TemplateBlock} from './canvas-template-layout';
@@ -44,7 +44,7 @@ function projectExample(book: Novel): HomeBlock[] {
   const title = book.title.trim() || 'Untitled project';
   const author = book.author.trim();
   const cover = imageFor(book,book.cover?.image);
-  const home = book.homepage;
+  const home = homepageEntry(book, book.projectHomeId ?? HOME_ROOT) ?? homepageEntry(book,HOME_ROOT);
   const artwork = (home?.blocks ?? []).find(block =>
     (block.layout === 'banner' || block.layout === 'image') && imageFor(book,block.image));
   const artworkImage = imageFor(book,artwork?.image);

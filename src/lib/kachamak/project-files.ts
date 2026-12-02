@@ -38,8 +38,10 @@ function remember(loaded: Loaded) {
 function install(loaded: Loaded, open = false) {
   const novel = remember(loaded);
   applying = true;
-  try { useKachamak.setState(state => ({ novels: [...state.novels.filter(n => n.id !== novel.id), novel], ...(open ? { activeNovelId: novel.id, selectedNodeId: null, paneAId: null, paneBId: null, activeTab: "binder" as const } : {}) })); }
-  finally { applying = false; }
+  try {
+    useKachamak.setState(state => ({novels:[...state.novels.filter(n => n.id !== novel.id), novel]}));
+    if (open) useKachamak.getState().openNovel(novel.id);
+  } finally { applying = false; }
   const upgraded = migrateBookArtwork(novel);
   if (upgraded !== novel) useKachamak.setState(s => ({ novels: s.novels.map(n => n.id === novel.id ? upgraded : n) }));
 }

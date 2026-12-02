@@ -76,7 +76,7 @@ globalThis.fetch=async(path,init={})=>{
  return path==='/api/account'?accountApi(request,env):cloudLibraryApi(request,env);
 };
 const cloud=await import('../src/lib/kachamak/cloud-library.ts');
-const {useKachamak}=await import('../src/lib/kachamak/store.ts');
+const {normalizeNovelSections,useKachamak}=await import('../src/lib/kachamak/store.ts');
 const {useCollections}=await import('../src/lib/kachamak/collections-store.ts');
 const {useLibraryPreferences}=await import('../src/lib/kachamak/library-preferences.ts');
 await cloud.initializeWebLibrary();assert.equal(cloud.useWebLibrary.getState().ready,true,'Cloud library opens when browser storage is full and blocked');assert.equal(useKachamak.getState().novels[0].title,'Cloud test');
@@ -498,7 +498,9 @@ finishReading(originalBook);
 await assert.rejects(delayedImport,/session changed/);
 assert.deepEqual(await (await call(a)).json(),originalAccount);
 assert.deepEqual(await (await call(b)).json(),otherAccount);
-assert.deepEqual(useKachamak.getState().novels, migrateLibraryArtwork(otherAccount.snapshot.novels));
+const expectedAfterMigration = structuredClone(otherAccount.snapshot.novels);
+expectedAfterMigration.forEach(normalizeNovelSections);
+assert.deepEqual(useKachamak.getState().novels, migrateLibraryArtwork(expectedAfterMigration));
 // A second window edits prose while this window is promoting the legacy cover.
 const concurrentProse = structuredClone(otherAccount);
 concurrentProse.snapshot.novels[0].sections.binder[0].content='<p>Concurrent prose survives the migration.</p>';

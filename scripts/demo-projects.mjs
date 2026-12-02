@@ -122,7 +122,16 @@ async function readDemoTemplate(bucket,catalog) {
   if(!object)throw new Error('The demo could not be read.');
   return JSON.parse(await object.text());
 }
-const populatedCanvasPages=novel=>[novel.homepageRemoved?undefined:novel.homepage,...(novel.homePages??[])].filter(page=>page?.blocks?.length||page?.storyBoard);
+function populatedCanvasPages(novel) {
+  const pages = [novel.homepageRemoved ? undefined : novel.homepage, ...(novel.homePages ?? [])];
+  const pending = [...(novel.sections?.planning ?? [])];
+  while (pending.length) {
+    const note = pending.pop();
+    if (note.canvasPage || note.storyBoardPage) pages.push(note.canvasPage ?? note.storyBoardPage);
+    pending.push(...(note.children ?? []));
+  }
+  return pages.filter(page => page?.blocks?.length || page?.storyBoard);
+}
 async function copyDemoFiles(bucket,from,to) {
   let cursor;
   do {const page=await bucket.list({prefix:from,include:['customMetadata'],cursor});for(const file of page.objects){const object=await bucket.get(file.key);if(!object)throw new Error('A demo attachment could not be read.');await bucket.put(to+file.key.slice(from.length),await object.arrayBuffer(),{customMetadata:object.customMetadata,httpMetadata:{contentType:'application/octet-stream'}});}cursor=page.truncated?page.cursor:undefined;}while(cursor);

@@ -41,7 +41,7 @@ export function findPlanningStoryBoard(book: Novel | undefined, pageId: string):
 }
 
 export function isPlanningBoard(node: NoteNode | null | undefined): boolean {
-  return !!(node?.kanban || node?.storyBoardPage);
+  return !!(node?.kanban || node?.storyBoardPage || node?.canvasPage);
 }
 
 export function containsPlanningBoard(node: NoteNode): boolean {

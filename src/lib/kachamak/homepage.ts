@@ -1,4 +1,5 @@
-import { SECTION_KEYS, type SectionKey, type Novel } from './types';
+import { SECTION_KEYS, type SectionKey, type Novel, type NoteNode } from './types';
+import {forEachNode, locateNode} from './utils';
 import {atlasOf,validAtlas,type MapAtlas} from './canvas-map';
 import {validProjectImage, validCoverImage} from './project-image';
 
@@ -56,17 +57,46 @@ export interface HomePageEntry extends Homepage {
   id: string;
   title: string;
   parentId: string | null;
+  legacyPageId?: string;
 }
 
-// Keep the original canvas at the same storage location, including for old backups.
+export type PlanningCanvasPage = Omit<Homepage, 'title' | 'icon' | 'color' | 'synopsis' | 'notes'> & {legacyPageId?: string};
+
+export function planningCanvasNode(novel: Novel, id: string) {
+  const roots = novel.sections?.planning ?? [];
+  type CanvasNote = NoteNode & {canvasPage: PlanningCanvasPage};
+  let found: CanvasNote | undefined;
+  forEachNode(roots, node => {
+    if (node.canvasPage && (node.id === id || node.canvasPage.legacyPageId === id)) {
+      if (!found || node.canvasPage.legacyPageId === id) found = node as CanvasNote;
+    }
+  });
+  return found;
+}
+
 export function homepageEntry(novel: Novel, id: string): HomePageEntry | undefined {
+  const node = planningCanvasNode(novel, id);
+  if (node) {
+    const {title, icon, color, synopsis, notes} = node;
+    return {...node.canvasPage, id: node.id, parentId: locateNode(novel.sections.planning, node.id)?.parentId ?? null,
+      title, icon, color, synopsis, notes};
+  }
+  return novel.projectHomeId !== undefined ? undefined : legacyHomePageEntry(novel, id);
+}
+
+export function canvasPageState(novel: Novel, id: string): Homepage | undefined {
+  return planningCanvasNode(novel, id)?.canvasPage ??
+    (id === HOME_ROOT ? novel.homepage : novel.homePages?.find(page => page.id === id));
+}
+
+export function legacyHomePageEntry(novel: Novel, id: string): HomePageEntry | undefined {
   if (id === HOME_ROOT) return novel.homepageRemoved ? undefined : {...(novel.homepage ?? EMPTY_HOMEPAGE), id, title:novel.homepage?.title||'Homepage', parentId:null};
   return novel.homePages?.find(page => page.id === id);
 }
 
 function homePageSiblings(novel: Novel) {
   const children = new Map<string | null, HomePageEntry[]>();
-  const root = homepageEntry(novel, HOME_ROOT);
+  const root = legacyHomePageEntry(novel, HOME_ROOT);
   if (root) children.set(null, [root]);
   for (const page of novel.homePages ?? []) {
     const siblings = children.get(page.parentId) ?? [];
@@ -98,7 +128,7 @@ export function placeHomePage(novel: Novel, pageId: string, move: HomePageMove) 
       if (!anchor) return;
       break;
     case 'outdent':
-      anchor = parentId === null ? undefined : homepageEntry(novel, parentId);
+      anchor = parentId === null ? undefined : legacyHomePageEntry(novel, parentId);
       if (!anchor) return;
       parentId = anchor.parentId;
       break;
@@ -120,6 +150,24 @@ export function placeHomePage(novel: Novel, pageId: string, move: HomePageMove) 
 }
 
 export function homepageRows(novel: Novel) {
+  if (novel.projectHomeId !== undefined) {
+    const result: ReturnType<typeof legacyHomepageRows> = [];
+    function walk(nodes: NoteNode[], parentId: string | null, depth: number, prefix: string) {
+      nodes.forEach((node, index) => {
+        const path = prefix + node.title;
+        if (node.canvasPage) result.push({id: node.id, title: node.title, path, depth, parentId,
+          hasChildren: node.children.length > 0, previousId: nodes[index - 1]?.id, nextId: nodes[index + 1]?.id,
+          mode: node.canvasPage.mode, icon: node.icon, color: node.color});
+        walk(node.children, node.id, depth + 1, path + ' / ');
+      });
+    }
+    walk(novel.sections.planning, null, 0, '');
+    return result;
+  }
+  return legacyHomepageRows(novel);
+}
+
+function legacyHomepageRows(novel: Novel) {
   const children = homePageSiblings(novel);
   const rows: {id:string; title:string; path:string; depth:number; hasChildren:boolean; parentId:string|null; previousId?:string; nextId?:string; mode?:Homepage['mode']; icon?:string; color?:string}[] = [];
   const roots = children.get(null) ?? [];

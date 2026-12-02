@@ -7,7 +7,7 @@ const tour = 'https://draftopus.com/#tour';
 const maxDemoSize = 20 * 1024 * 1024;
 const maxNotes = 2000;
 const catalogPath = /^shared-demos\/morrigans-ocean\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/project\.json$/;
-const sections = { binder: 'Binder', codex: 'Codex', timeline: 'Timeline', canvas: 'Canvas' };
+const sections = { binder: 'Binder', codex: 'Codex', timeline: 'Timeline', planning: 'Planning' };
 const escapes = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const text = value => typeof value === 'string' ? value : '';
 const escapeHtml = value => text(value).replace(/[&<>"']/g, char => escapes[char]);
@@ -118,12 +118,16 @@ function noteTitle(note) {
   return text(note.title).trim() || 'Untitled note';
 }
 
-function sectionEntries(novel, tab) {
-  if (tab !== 'canvas') return indexNotes(novel.sections[tab]);
+function legacyDemoCanvases(novel) {
   const pages = [...(!novel.homepageRemoved && novel.homepage ? [novel.homepage] : []),
     ...(Array.isArray(novel.homePages) ? novel.homePages : [])];
   return pages.filter(page => !page?.hidden && (page?.blocks?.length || page?.storyBoard?.scenes?.length))
-    .map((page, index) => ({ node: { ...page, title: page.title || 'Homepage' }, key: String(index + 1), depth: 0 }));
+    .map((page, index) => ({ node: { ...page, title: page.title || 'Homepage', canvasPage: page }, key: 'canvas-' + (index + 1), depth: 0 }));
+}
+
+function sectionEntries(novel, tab) {
+  const notes = indexNotes(novel.sections[tab]);
+  return tab === 'planning' ? [...notes, ...legacyDemoCanvases(novel)] : notes;
 }
 
 function timelineDate(event, calendar) {
@@ -149,12 +153,17 @@ function canvasCards(page) {
 
 function projectPage(novel, params) {
   const requestedTab = params.get('tab');
-  const tab = Object.hasOwn(sections, requestedTab) ? requestedTab : 'binder';
+  const tab = requestedTab === 'canvas' ? 'planning' : Object.hasOwn(sections, requestedTab) ? requestedTab : 'binder';
   const label = sections[tab];
   const title = text(novel.title).trim() || 'Morrigan’s Ocean';
   const notes = sectionEntries(novel, tab);
-  const selected = notes.find(({ key }) => key === params.get('note')) ??
-    notes.find(({ node }) => node.kind !== 'folder' && text(node.content).trim()) ?? notes[0];
+  const legacyCanvas = requestedTab === 'canvas';
+  const canvasEntries = legacyCanvas ? notes.filter(({node}) => node.canvasPage || node.storyBoardPage) : [];
+  const keyWanted = params.get('note');
+  const selected = legacyCanvas
+    ? canvasEntries.find(({key}) => key === 'canvas-' + keyWanted) ?? canvasEntries.find(({node}) => node.id === novel.projectHomeId) ?? canvasEntries[0]
+    : notes.find(({key}) => key === keyWanted) ??
+      notes.find(({node}) => node.kind !== 'folder' && text(node.content).trim()) ?? notes[0];
   const nav = Object.entries(sections).map(([key, name]) => sectionLink(key, name, key === tab)).join('');
   const tree = notes.map(({ node, key, depth }) =>
     `<li><a style="--depth:${Math.min(depth, 7)}" href="/demo?tab=${tab}&amp;note=${key}"${key === selected?.key ? ' aria-current="page"' : ''}>${escapeHtml(noteTitle(node))}</a></li>`,
@@ -164,7 +173,7 @@ function projectPage(novel, params) {
   const body = paragraphs(note?.content);
   const preview = body.length ? body : paragraphs(note?.synopsis);
   const date = tab === 'timeline' ? timelineDate(note?.event, novel.timeline?.calendar) : '';
-  const cards = tab === 'canvas' ? canvasCards(note) : canvasCards(note?.storyBoardPage);
+  const cards = canvasCards(note?.canvasPage ?? note?.storyBoardPage);
   return `<div class="surface"><aside>
     <p class="project">${escapeHtml(title)}</p>
     <nav class="tabs" aria-label="Demo sections">${nav}</nav>
@@ -178,7 +187,7 @@ function projectPage(novel, params) {
     ${cards ? `<div class="cards">${cards}</div>` : ''}
     ${!preview.length && !cards ? (notes.length ? '<p class="empty">There is no text on this page.</p>'
       : `<p class="empty">This section is not included in the published demo.</p>
-        <a class="reader" href="${tab === 'canvas' ? tour + '/canvas/home' : tour}">Explore the Draftopus tour</a>`) : ''}
+        <a class="reader" href="${legacyCanvas ? tour + '/canvas/home' : tour}">Explore the Draftopus tour</a>`) : ''}
   </article></main></div>`;
 }
 

@@ -26,9 +26,7 @@ function tabKind(novel:Novel,key:WorkspaceTabKey) {
 }
 
 export function cloneableWorkspaceTabs(novel: Novel) {
-  const tabs:{key:WorkspaceTabKey;label:string;color?:string}[]=workspaceTabs(novel);
-  if(!isWorkspaceTabHidden(novel,'canvas'))tabs.unshift({key:'canvas',label:'Canvas'});
-  return tabs;
+  return workspaceTabs(novel);
 }
 
 export function cloneDestinationTabs(source:Novel, sourceTab:WorkspaceTabKey, destination:Novel): {key:WorkspaceTabKey;label:string;color?:string}[] {
@@ -88,7 +86,9 @@ function remapHtml(html: string, copies: ReadonlyMap<string, CopyTarget>, unwrap
 
 export function cloneWorkspaceTab(source: Novel, sourceTab: WorkspaceTabKey, destination: Novel, destinationTab: WorkspaceTabKey, sharedBatch = false) {
   if (source.id === destination.id || destination.archived) throw new Error('Choose a different active project.');
-  const sourceVisible=cloneableWorkspaceTabs(source).some(tab=>tab.key===sourceTab);
+  const sourceVisible = sourceTab === 'canvas' ? !isWorkspaceTabHidden(source,'canvas') :
+    cloneableWorkspaceTabs(source).some(tab=>tab.key===sourceTab) ||
+    !!noteLocation(source,sourceTab)?.node?.canvasPage;
   if (!sourceVisible || !cloneDestinationTabs(source,sourceTab,destination).some(tab=>tab.key===destinationTab))
     throw new Error('One of the selected tabs is no longer available for this type of content.');
   const from=noteLocation(source,sourceTab), to=noteLocation(destination,destinationTab);
@@ -238,17 +238,18 @@ export function cloneWorkspaceTab(source: Novel, sourceTab: WorkspaceTabKey, des
     if(node.noteMap?.kind==='gallery')node.noteMap={...node.noteMap,image:transferImage(node.noteMap.image)!};
     if(node.bookStyle?.chapterImage)node.bookStyle={...node.bookStyle,chapterImage:transferImage(node.bookStyle.chapterImage)};
     if(node.kanban)node.kanban={...node.kanban,columns:node.kanban.columns.map(column=>({...column,cards:column.cards.map(card=>({...card,cover:transferImage(card.cover)}))}))};
-    if (node.storyBoardPage) {
-      const page = node.storyBoardPage;
+    const page = node.canvasPage ?? node.storyBoardPage;
+    if (page) {
       delete page.legacyPageId;
-      for (const scene of page.storyBoard.scenes) {
+      for (const scene of page.storyBoard?.scenes ?? []) {
         scene.noteId = scene.noteId ? mapping.get(scene.noteId)?.id : undefined;
       }
       const remapTarget = (target?: HomeTarget): HomeTarget | undefined => {
         if (target?.kind === 'note' || target?.kind === 'page') {
-          const sourceId = target.kind === 'page' ? findPlanningStoryBoard(source, target.id)?.id : target.id;
+          const sourceId = target.kind === 'page'
+            ? homepageEntry(source,target.id)?.id ?? findPlanningStoryBoard(source,target.id)?.id : target.id;
           const id = sourceId && mapping.get(sourceId)?.id;
-          return id ? {kind:'note', id} : undefined;
+          return id ? {...target,id} : undefined;
         }
         return target;
       };
@@ -295,6 +296,7 @@ export function cloneWorkspaceTab(source: Novel, sourceTab: WorkspaceTabKey, des
     return from&&to?[{...relation,from,to}]:[];
   })??[];
   const copies = roots.map(node => copy(node, wrapperDepth + 1));
+  const containsCanvas = (node: NoteNode): boolean => !!node.canvasPage || node.children.some(containsCanvas);
   const inbox: NoteNode = sortThis
     ? {...sortThis, collapsed: false, updatedAt: now, children: [...sortThis.children, ...copies]}
     : {id: newId('inbox'), title: 'Sort This', kind: from.section==='publish'?'folder':'doc', icon: 'folder', content: '', synopsis: '', notes: '', status: '', label: '', children: copies, createdAt: now, updatedAt: now};
@@ -307,6 +309,7 @@ export function cloneWorkspaceTab(source: Novel, sourceTab: WorkspaceTabKey, des
     count: mapping.size,
     novel: {
       ...destination, updatedAt: now, statuses: [...statuses],timeline,financeCurrency,
+      ...(destination.projectHomeId === undefined && copies.some(containsCanvas) ? {projectHomeId:null} : {}),
       ...(familyRelationships.length?{familyRelationships:[...(destination.familyRelationships??[]),...familyRelationships]}:{}),
       ...(gallery.length!==(destination.gallery?.length??0)?{gallery}:{}),
       sections: {...destination.sections,...(copiedMembers.length?{codex:[...destination.sections.codex,...copiedMembers]}:{}),...(mapCopies.size&&to.section!=='maps'?{maps:[...(destination.sections.maps??[]),...mapCopies.values()]}:{}), [to.section]: [...(parentId ? insert(destinationRoots) : nextSiblings),...(to.section==='maps'?mapCopies.values():[])]},

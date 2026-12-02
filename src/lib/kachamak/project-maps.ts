@@ -66,7 +66,16 @@ export function migrateProjectMaps(book:Novel):Novel {
   const homepage=book.homepage&&convertPage(book.homepage,HOME_ROOT);
   const pages=book.homePages?.map(page=>convertPage(page,page.id));
   let changed=homepage!==book.homepage||!!pages?.some((page,i)=>page!==book.homePages![i]);
+  const planningPages = new Map<string, NonNullable<NoteNode['canvasPage']>>();
+  const rememberCanvas = (node: NoteNode) => {
+    if (!node.canvasPage) return;
+    const page = convertPage(node.canvasPage, node.canvasPage.legacyPageId ?? node.id);
+    planningPages.set(node.id,page);
+  };
+  forEachNode(book.sections.planning ?? [],rememberCanvas);
+  for (const item of book.trash ?? []) forEachNode([item.node],rememberCanvas);
   function convertNote(node:NoteNode):NoteNode {
+    const canvasPage = planningPages.get(node.id) ?? node.canvasPage;
     const children=node.children.map(convertNote);
     let link=node.noteMap;
     if(link?.kind==='canvas') {
@@ -76,9 +85,9 @@ export function migrateProjectMaps(book:Novel):Novel {
       const mapId=create(JSON.stringify(['note',node.id]),galleryImage(book.gallery,link.image)?.name||node.title,link.image,link.atlas);
       link={kind:'map',mapId};
     }
-    if(link===node.noteMap && children.every((n,i)=>n===node.children[i]))return node;
+    if(link===node.noteMap && canvasPage === node.canvasPage && children.every((n,i)=>n===node.children[i]))return node;
     changed=true;
-    return {...node,...(link!==node.noteMap?{noteMap:link}:{}),children};
+    return {...node,...(link!==node.noteMap?{noteMap:link}:{}),...(canvasPage !== node.canvasPage ? {canvasPage} : {}),children};
   }
   const sections={...book.sections};
   for(const [section,branch] of Object.entries(sections)) {

@@ -1,8 +1,7 @@
 "use client";
-import {useId,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {useId,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {flushSync} from 'react-dom';
-import {ArrowLeft,FileText,House,Search} from 'lucide-react';
-import {homepageRows} from '@/lib/kachamak/homepage';
+import {ArrowLeft,FileText,Search} from 'lucide-react';
 import {useKachamak} from '@/lib/kachamak/store';
 import {TABS} from '@/lib/kachamak/types';
 import {openProjectNote,returnToPreviousNote,useNoteTrail} from '@/lib/kachamak/note-navigation';
@@ -29,7 +28,7 @@ export function activeWritingEditor() {
   return document.querySelector<HTMLElement>(`${scope} .kachamak-editor[contenteditable="true"]`);
 }
 
-function ProjectSearch({includeHomePages}:{includeHomePages:boolean}) {
+function ProjectSearch() {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const expanded=open && !!q.trim();
@@ -43,13 +42,9 @@ function ProjectSearch({includeHomePages}:{includeHomePages:boolean}) {
   const results = useMemo(() => {
     const query=q.trim().toLocaleLowerCase();
     if(!novel || !query)return [];
-    const pages=includeHomePages ? homepageRows(novel).filter(p=>p.title.toLocaleLowerCase().includes(query))
-      .map(p=>({id:p.id, title:p.title, group:'Canvas', page:true, icon:'', color:undefined})) : [];
-    if(pages.length>=20)return pages.slice(0,20);
-    const notes=searchNotes(indexNotes(novel),q).slice(0,20-pages.length).map(({node,section})=>({id:node.id, title:node.title,
-      group:TABS.find(t=>t.key===section)?.label ?? section, page:false, icon:noteIconKey(node), color:node.color}));
-    return [...pages,...notes];
-  }, [novel,q,includeHomePages]);
+    return searchNotes(indexNotes(novel),q).slice(0,20).map(({node,section})=>({id:node.id, title:node.title,
+      group:TABS.find(t=>t.key===section)?.label ?? section, icon:noteIconKey(node), color:node.color}));
+  }, [novel,q]);
   const activeIndex=Math.min(highlight,results.length-1);
   const activeId=expanded && activeIndex>=0 ? `${listId}-${activeIndex}` : undefined;
   useLayoutEffect(()=>{
@@ -84,7 +79,7 @@ function ProjectSearch({includeHomePages}:{includeHomePages:boolean}) {
   const go = (r: typeof results[number], keyboard=false) => {
     flushSync(()=>{
       const view=useKachamak.getState().view;
-      const opened=r.page && novel ? useKachamak.getState().openHomePage(novel.id,r.id) : openProjectNote(r.id);
+      const opened=openProjectNote(r.id);
       if(keyboard && opened && useKachamak.getState().view==='timeline'){
         useKachamak.getState().setView(view==='split' ? 'split' : 'write');
       }
@@ -131,10 +126,10 @@ function ProjectSearch({includeHomePages}:{includeHomePages:boolean}) {
       {expanded && (
         <div id={listId} role="listbox" aria-label="Search results" className="absolute inset-x-3 top-full z-50 mt-1 max-h-80 overflow-y-auto kachamak-scroll rounded-lg border border-white/10 bg-[#161616] p-1.5 shadow-2xl">
           {results.map((r, i) => {
-            const Icon = r.page ? House : iconByName(r.icon);
+            const Icon = iconByName(r.icon);
             return (
               <button
-                key={(r.page?'home:':'note:')+r.id}
+                key={r.id}
                 id={`${listId}-${i}`}
                 role="option"
                 tabIndex={-1}
@@ -148,7 +143,7 @@ function ProjectSearch({includeHomePages}:{includeHomePages:boolean}) {
                 {Icon ? (
                   <Icon
                     className="h-3.5 w-3.5 shrink-0"
-                    style={{ color: r.color || (r.page ? "#fcd34d" : "#a1a1aa") }}
+                    style={{ color: r.color || "#a1a1aa" }}
                   />
                 ) : (
                   <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" style={{ color: r.color || undefined }} />
@@ -169,6 +164,6 @@ function ProjectSearch({includeHomePages}:{includeHomePages:boolean}) {
   );
 }
 
-export function WorkspaceNavigation({includeHomePages=false}:{includeHomePages?:boolean}={}) {
-  return <div className="flex h-10 min-w-0 shrink-0 items-center gap-1.5 border-b border-border bg-muted/70"><ProjectSearch includeHomePages={includeHomePages}/><NoteBackButton/></div>;
+export function WorkspaceNavigation({actions}:{actions?:ReactNode}={}) {
+  return <div className="flex h-10 min-w-0 shrink-0 items-center gap-1.5 border-b border-border bg-muted/70"><ProjectSearch/><NoteBackButton/>{actions}</div>;
 }

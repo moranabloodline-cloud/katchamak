@@ -1,4 +1,6 @@
 import { normalizeNovelSections, useKachamak } from './store';
+import {canvasLocation, projectHomeNote} from './planning-canvas';
+import {homepageRows, planningCanvasNode} from './homepage';
 import type { NoteNode, Novel } from './types';
 
 export const isDemoWorkspace = () => typeof window !== 'undefined' && window.location.pathname === '/demo';
@@ -85,7 +87,7 @@ export function lockDemoControls() {
 }
 
 const navigation = new Set([
-  'setTab', 'setView', 'select', 'openHomePage', 'showSection',
+  'setTab', 'setView', 'select', 'openHomePage', 'openProjectHome', 'showSection',
   'setLeftPanelWidth', 'setRightPanelWidth', 'toggleLeftPanel', 'toggleRightPanel', 'setRightPanelOpen',
   'setActivePane', 'setSplitRatio', 'setPanelZoom', 'setInfoSynopsisRatio', 'setTreeScope',
   'setSubtreeCollapsed', 'setAllNodesCollapsed', 'selectCanvasInspectorTab', 'selectInspectorTab',
@@ -115,6 +117,8 @@ export function openDemoWorkspace(project: Novel) {
     homePages: project.homePages?.map(page => ({...page, locked:true})),
   };
   normalizeNovelSections(novel);
-  useKachamak.setState({...actions, novels:[novel], activeNovelId:novel.id, activeTab:'binder', view:'homepage',
-    selectedNodeId:null, paneAId:null, paneBId:null, renamingNodeId:null});
+  const firstCanvas = homepageRows(novel)[0];
+  const home = projectHomeNote(novel) ?? (firstCanvas ? planningCanvasNode(novel,firstCanvas.id) : undefined);
+  const location = home ? canvasLocation(state,home) : {activeTab:'binder' as const, view:'write' as const, selectedNodeId:null};
+  useKachamak.setState({...actions, novels:[novel], activeNovelId:novel.id, paneAId:null, paneBId:null, renamingNodeId:null, ...location});
 }

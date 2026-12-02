@@ -141,8 +141,7 @@ export function CanvasPagePreview({novel, initialPageId, notes, describe, onOpen
   const id = trail.at(-1) ?? initialPageId;
   const page = useMemo(() => homepageEntry(novel, id) ?? homepageEntry(novel, initialPageId)!, [novel, id, initialPageId]);
   const pages = useMemo(() => {
-    const boardIds = new Set(novel.homePages?.filter(entry => entry.storyBoard).map(entry => entry.id));
-    return homepageRows(novel).filter(entry => !boardIds.has(entry.id));
+    return homepageRows(novel).filter(entry => !homepageEntry(novel,entry.id)?.storyBoard);
   }, [novel]);
   const sections = useMemo(() => previewSections(page)
     .map(section => ({...section, columns:section.columns.map(column => column.filter(block =>

@@ -26,7 +26,7 @@ import {canConvertNote} from './note-kind';
 import {newTransaction, validTransaction, type TransactionType} from './finance';
 import { DEFAULT_NOTE_ICON, SECTION_KEYS } from "./types";
 import { newNovel, DEFAULT_STATUSES } from "./seed";
-import { uid, findNode, findNodeInNovel, canPlaceNote } from "./utils";
+import { uid, findNode, findNodeInNovel, canPlaceNote, locateNode, forEachNode } from "./utils";
 import { toast } from 'sonner';
 import { cleanAliases, contentText, rebaseChoices, flattenNotes, validLinkChoices } from "./note-links";
 import {DETAIL_BLOCKS,type DetailBlockKey,validHiddenDetailBlocks,validDetailBlockOrder} from './detail-blocks';
@@ -47,7 +47,8 @@ import {moveNoteBranches,reparentEntries,type TreePosition,type BranchSource} fr
 import {inFixedRow,unifiedCanvas} from './canvas-layout';
 import {extractBoard} from './canvas-selection';
 import {importCanvasFile} from './canvas-file';
-import { changeHomepage, EMPTY_HOMEPAGE, HOME_ROOT, homepageEntry, placeHomePage, validHomepage, type HomeChange, type HomePageMove } from './homepage';
+import { canvasPageState, changeHomepage, EMPTY_HOMEPAGE, HOME_ROOT, homepageEntry, placeHomePage, planningCanvasNode, validHomepage, type HomeChange, type HomePageMove, type HomeTarget } from './homepage';
+import {canvasLocation, canvasNote, insertPlanningCanvases, migratePlanningCanvases, projectHomeNote, trashPlanningCanvases, updateCanvasNote} from './planning-canvas';
 import { buildBookWebsite } from './canvas-book-website';
 import { buildCanvasPageTemplate, CANVAS_PAGE_TEMPLATES, type CanvasPageTemplateId } from './canvas-page-templates';
 import { isReadableProject } from './project-validation';
@@ -158,12 +159,14 @@ interface KachamakState {
   renameNovel: (title: string) => void;
   activeHomePageId: string;
   openHomePage: (projectId: string, pageId: string) => boolean;
+  openProjectHome: (projectId: string) => boolean;
+  setProjectHome: (projectId: string, id: string) => boolean;
   deleteHomePage: (bookId:string,pageId:string)=>boolean;
   deleteAllHomePages: (bookId:string)=>boolean;
   moveHomePages: (bookId:string,sources:BranchSource[],parentId:string|null)=>void;
   reorderHomePage: (bookId:string,pageId:string,move:HomePageMove)=>{parentId:string|null}|undefined;
   convertBoardSelection: (projectId:string,pageId:string,ids:string[],title:string,heights:[string,number][])=>boolean;
-  createHomePage: (projectId: string, parentId: string | null, title: string, mode?: 'page'|'board'|'canvas', template?:CanvasPageTemplateId) => boolean;
+  createHomePage: (projectId: string, parentId: string | null, title: string, mode?: 'page'|'board'|'canvas', template?:CanvasPageTemplateId, planning?: {projectHome?: boolean}) => boolean;
   renameHomePage: (projectId: string, pageId: string, title: string) => boolean;
 
   importCanvasLayout: (projectId:string,pageId:string,expected:Novel['homepage'],file:unknown) => boolean;
@@ -292,11 +295,15 @@ export function normalizeNovelSections(n: LegacyNovel): void {
     const detach=(nodes:NoteNode[]):NoteNode|undefined=>{const index=nodes.findIndex(node=>node.id===timelineRoot);if(index>=0)return nodes.splice(index,1)[0];for(const node of nodes){const found=detach(node.children);if(found)return found;}};
     for(const key of SECTION_KEYS.filter(key=>key!=='timeline')){const found=detach(secs[key]!);if(found){secs.timeline!.push(found);break;}}
   }
-  const normalized = migratePlanningStoryBoards(migratePlanningKanban({...n, sections: secs as Novel["sections"]}));
+  const normalized = migratePlanningCanvases(migratePlanningStoryBoards(migratePlanningKanban({...n, sections: secs as Novel["sections"]})));
   n.sections = normalized.sections;
-  if (normalized.homePages !== n.homePages) n.homePages = normalized.homePages;
-  if (normalized.homepage !== n.homepage) n.homepage = normalized.homepage;
-  if (normalized.homepageRemoved !== n.homepageRemoved) n.homepageRemoved = normalized.homepageRemoved;
+  for (const key of ['homepage', 'homepageRemoved', 'homePages', 'projectHomeId'] as const) {
+    if (normalized[key] === undefined) delete n[key];
+  }
+  if (normalized.homePages !== undefined) n.homePages = normalized.homePages;
+  if (normalized.homepage !== undefined) n.homepage = normalized.homepage;
+  if (normalized.homepageRemoved !== undefined) n.homepageRemoved = normalized.homepageRemoved;
+  if (normalized.projectHomeId !== undefined) n.projectHomeId = normalized.projectHomeId;
   if (normalized.trash !== n.trash) n.trash = normalized.trash;
   if (normalized.hiddenTabs !== n.hiddenTabs) n.hiddenTabs = normalized.hiddenTabs;
   if (normalized.hiddenSections !== n.hiddenSections) n.hiddenSections = normalized.hiddenSections;
@@ -530,6 +537,7 @@ export const useKachamak = create<KachamakState>()(
         const n = newNovel(title, author || get().defaultAuthor);
         set((s) => ({
           novels: [...s.novels, n],
+          ...(s.view === 'homepage' ? {view:'write' as const} : {}),
           activeNovelId: n.id,
           activeHomePageId: HOME_ROOT,
           activeTab: "binder",
@@ -556,16 +564,8 @@ export const useKachamak = create<KachamakState>()(
             labels: parsed.labels ?? [],
           };
           normalizeNovelSections(n);
-          set((s) => ({
-            novels: [...s.novels, migrateBookArtwork(n as Novel)],
-            activeNovelId: n.id,
-            activeHomePageId: HOME_ROOT,
-            activeTab: "binder",
-            selectedNodeId: null,
-            paneAId: null,
-            paneBId: null,
-            /* view stays on the last active mode — never reset it */
-          }));
+          set(s => ({novels:[...s.novels, migrateBookArtwork(n)]}));
+          get().openNovel(n.id);
           return { ok: true };
         } catch {
           return { ok: false, error: "Could not read that JSON file." };
@@ -578,15 +578,14 @@ export const useKachamak = create<KachamakState>()(
           activeNovelId: s.activeNovelId === id ? null : s.activeNovelId,
         })),
 
-      openNovel: (id) =>
-        set({
-          activeNovelId: id,
-          activeHomePageId: HOME_ROOT,
-          activeTab: "binder",
-          selectedNodeId: null,
-          paneAId: null,
-          paneBId: null,
-        }),
+      openNovel: (id) => set(state => {
+        const book = state.novels.find(n => n.id === id);
+        const home = projectHomeNote(book);
+        const reset = {activeNovelId:id, activeHomePageId:HOME_ROOT, activeTab:'binder' as const,
+          selectedNodeId:null, paneAId:null, paneBId:null};
+        if (!book || !home) return {...reset, ...(state.view === 'homepage' ? {view:'write' as const} : {})};
+        return {...reset, ...canvasLocation(state, home), novels:state.novels.map(n => n === book ? revealWorkspaceTab(book, 'planning') : n)};
+      }),
 
       closeNovel: () =>
         set({ activeNovelId: null, selectedNodeId: null, paneAId: null, paneBId: null }),
@@ -605,10 +604,12 @@ export const useKachamak = create<KachamakState>()(
           : selectBoard ? opened.node.id : s.selectedNodeId;
         return {
           activeTab: tab, renamingNodeId: null,
-          ...(requestedTab === 'kanban' || selectBoard ? {view:'write' as const, selectedNodeId,
+          ...(selectBoard && opened.node.canvasPage ? canvasLocation(s, opened.node, tab) :
+            requestedTab === 'kanban' || selectBoard ? {view:'write' as const, selectedNodeId,
             ...(s.activePane === 'a' ? {paneAId: selectedNodeId} : {paneBId: selectedNodeId})} :
             tab==="timeline" ? {view:"timeline" as const} :
-            (s.activeTab==="timeline"&&s.view==="timeline" || tab!=='family' && s.view==='family') ? {view:"write" as const} : {}),
+            (s.activeTab==="timeline"&&s.view==="timeline" || tab!=='family' && s.view==='family' ||
+              s.view==='homepage' && tab!=='planning' && book?.projectHomeId !== undefined) ? {view:"write" as const} : {}),
           ...(book && isWorkspaceTabHidden(book,tab)
             ? {novels:s.novels.map(n=>n===book?touch(revealWorkspaceTab(n,tab)):n)} : {}),
         };
@@ -617,6 +618,7 @@ export const useKachamak = create<KachamakState>()(
         const novel=get().novels.find(n=>n.id===get().activeNovelId);
         const hit=novel&&findNodeInNovel(novel,id);
         if(!novel||!hit)return 'This note is no longer available.';
+        if (hit.node.canvasPage) return 'Open this canvas in Planning.';
         if(!novel.openNoteTabs?.includes(id)&&workspaceTabNameTaken(novel,hit.node.title,id))return 'A tab with this name already exists.';
         if (get().view === 'homepage' || (hit.section === 'planning' && isPlanningBoard(hit.node))) get().select(id);
         set(s=>({novels:s.novels.map(n=>n.id===novel.id?touch({...revealWorkspaceTab(n,`note:${id}`),openNoteTabs:[...new Set([...(n.openNoteTabs||[]),id])]}):n),activeTab:`note:${id}`,renamingNodeId:null}));
@@ -741,19 +743,32 @@ export const useKachamak = create<KachamakState>()(
 
       /* klik na notu otvara je u FOKUSIRANOM editoru (activePane) — drugi
          editor zadržava svoju notu (po Nikoli, kao u Scriveneru) */
-      select: (id) =>
-        set((s) => ({
-          ...(s.view==='homepage' && id ? {view:'write' as const} : {}),
-          selectedNodeId: id,
-          paneAId: s.activePane === "a" ? id : s.paneAId,
-          paneBId: s.activePane === "b" ? id : s.paneBId,
-        })),
+      select: (id) => set(s => {
+        if (id && (s.activeTab === 'planning' || s.activeTab.startsWith('note:'))) {
+          const book = s.novels.find(n => n.id === s.activeNovelId);
+          const node = book && findNode(book.sections.planning, id);
+          if (node?.canvasPage) return canvasLocation(s, node, s.activeTab);
+        }
+        return {
+          ...(s.view === 'homepage' && id ? {view:'write' as const} : {}),
+          selectedNodeId:id,
+          paneAId:s.activePane === 'a' ? id : s.paneAId,
+          paneBId:s.activePane === 'b' ? id : s.paneBId,
+        };
+      }),
 
       setRenamingNode: (id) => set({ renamingNodeId: id }),
 
       openHomePage: (projectId, pageId) => {
         const state = get(), novel = state.novels.find(n => n.id === projectId);
         if (state.activeNovelId !== projectId || !novel) return false;
+        const canvas = planningCanvasNode(novel, pageId);
+        if (canvas) {
+          const book = revealWorkspaceTab(novel, 'planning');
+          set({...canvasLocation(state, canvas), renamingNodeId:null,
+            ...(book !== novel ? {novels:state.novels.map(n => n === novel ? touch(book) : n)} : {})});
+          return true;
+        }
         if (homepageEntry(novel, pageId)) {
           set({activeHomePageId: pageId, view: 'homepage'});
           return true;
@@ -765,9 +780,27 @@ export const useKachamak = create<KachamakState>()(
         get().select(board.id);
         return true;
       },
+      openProjectHome: projectId => {
+        const state = get(), book = state.novels.find(n => n.id === projectId && n.id === state.activeNovelId);
+        const node = projectHomeNote(book);
+        if (!book || !node) return false;
+        const visible = revealWorkspaceTab(book, 'planning');
+        set({...canvasLocation(state, node), renamingNodeId:null,
+          ...(visible !== book ? {novels:state.novels.map(n => n === book ? touch(visible) : n)} : {})});
+        return true;
+      },
+      setProjectHome: (projectId,id) => {
+        const state = get(), book = state.novels.find(n => n.id === projectId && n.id === state.activeNovelId);
+        const node = book && findNode(book.sections.planning, id);
+        if (!book || !(node?.canvasPage || node?.storyBoardPage) || book.projectHomeId === id) return false;
+        set({novels:state.novels.map(n => n === book ? touch({...book, projectHomeId:id}) : n)});
+        return true;
+      },
       deleteHomePage: (bookId,pageId) => {
         const state=get(),novel=state.novels.find(n=>n.id===bookId);
         if(!novel||state.activeNovelId!==bookId)return false;
+        const canvas = planningCanvasNode(novel, pageId);
+        if (canvas) {get().deleteNode('planning', canvas.id); return true;}
         const page=homepageEntry(novel,pageId);
         if(!page)return false;
         if(pageId===HOME_ROOT){
@@ -797,7 +830,17 @@ export const useKachamak = create<KachamakState>()(
       },
       deleteAllHomePages: bookId => {
         const state=get(),novel=state.novels.find(n=>n.id===bookId);
-        if(!novel || state.activeNovelId!==bookId || (novel.homepageRemoved && !novel.homePages?.length))return false;
+        if (!novel || state.activeNovelId !== bookId) return false;
+        if (novel.projectHomeId !== undefined) {
+          const next = trashPlanningCanvases(novel);
+          if (next === novel) return false;
+          const keep = (id: string | null) => id && findNodeInNovel(next, id) ? id : null;
+          set({novels:state.novels.map(n => n === novel ? touch(next) : n),
+            selectedNodeId:keep(state.selectedNodeId), paneAId:keep(state.paneAId), paneBId:keep(state.paneBId),
+            activeHomePageId:HOME_ROOT, ...(state.view === 'homepage' ? {view:'write' as const} : {})});
+          return true;
+        }
+        if (novel.homepageRemoved && !novel.homePages?.length) return false;
         set({novels:state.novels.map(n=>n===novel?touch({...n,homepage:undefined,homepageRemoved:true,homePages:[]}):n),
           activeHomePageId:HOME_ROOT});
         return true;
@@ -815,20 +858,56 @@ export const useKachamak = create<KachamakState>()(
       reorderHomePage: (bookId,pageId,move) => {
         const state=get(), novel=state.novels.find(n=>n.id===bookId);
         if (!novel || state.activeNovelId!==bookId) return;
+        const roots = novel.sections.planning;
+        const canvas = planningCanvasNode(novel, pageId);
+        if (canvas) {
+          const location = locateNode(roots, canvas.id);
+          if (!location) return;
+          const {parentId, index} = location;
+          const siblings = parentId ? findNode(roots, parentId)!.children : roots;
+          const adjacent = siblings[index + (move === 'down' ? 1 : -1)];
+          let destination = parentId, position: TreePosition | undefined;
+          if (move === 'outdent') {
+            if (!parentId) return;
+            destination = locateNode(roots, parentId)?.parentId ?? null;
+            position = {id:parentId, side:'after'};
+          } else {
+            if (!adjacent) return;
+            if (move === 'indent') destination = adjacent.id;
+            else position = {id:adjacent.id, side:move === 'up' ? 'before' : 'after'};
+          }
+          try {
+            get().moveTreeNotes(bookId, 'planning', [{id:canvas.id, parentId}], destination, position);
+            return {parentId:destination};
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : 'The canvas could not be moved.');
+            return;
+          }
+        }
         const placed=placeHomePage(novel,pageId,move);
         if (!placed) return;
         set({novels:state.novels.map(n=>n===novel?touch({...n,homePages:placed.pages}):n)});
         return {parentId:placed.parentId};
       },
-      createHomePage: (projectId, parentId, title, mode='canvas', template='blank') => {
+      createHomePage: (projectId, parentId, title, mode='canvas', template='blank', planning) => {
         const state = get(), novel = state.novels.find(n => n.id === projectId);
-        if (state.activeNovelId !== projectId || !novel || !title.trim() || !['page','board','canvas'].includes(mode) || (parentId !== null && !homepageEntry(novel, parentId))) return false;
+        if (state.activeNovelId !== projectId || !novel || !title.trim() || !['page','board','canvas'].includes(mode)) return false;
+        const inPlanning = planning !== undefined || novel.projectHomeId !== undefined;
+        if (parentId !== null && !(inPlanning ? findNode(novel.sections.planning, parentId) : homepageEntry(novel,parentId))) return false;
         if (!CANVAS_PAGE_TEMPLATES.some(item => item.id === template) || (template !== 'blank' && mode !== 'canvas')) return false;
         const root = {id:uid(), title:title.trim(), parentId};
         const pages = template === 'book-website' ? buildBookWebsite(novel,root) : [{
           ...(template === 'blank' ? EMPTY_HOMEPAGE : buildCanvasPageTemplate(template,novel)), ...root, mode,
         }];
         if (pages.some(page => !validHomepage(page) || page.blocks.some(block => !availableProjectImage(novel.gallery,block.image)))) return false;
+        if (inPlanning) {
+          const next = insertPlanningCanvases(migratePlanningCanvases(novel), pages);
+          const node = next && findNode(next.sections.planning, root.id);
+          if (!next || !node) return false;
+          const book = revealWorkspaceTab(planning?.projectHome ? {...next, projectHomeId:root.id} : next, 'planning');
+          set({...canvasLocation(state, node), renamingNodeId:null, novels:state.novels.map(n => n === novel ? touch(book) : n)});
+          return true;
+        }
         set({novels: state.novels.map(n => n === novel ? touch({...n, homePages: [...(n.homePages ?? []), ...pages]}) : n),
           activeHomePageId: root.id, view:'homepage'});
         return true;
@@ -843,6 +922,14 @@ export const useKachamak = create<KachamakState>()(
         result.parent.mode='canvas';
         result.parent.blocks=[...canvas!.blocks.filter(inFixedRow),...result.parent.blocks];
         result.child.mode='canvas';
+        const node = planningCanvasNode(novel, pageId);
+        if (node) {
+          const child = canvasNote(result.child, Date.now());
+          if (!canPlaceNote(novel.sections.planning, node.id, child, 'planning')) return false;
+          const updated = updateCanvasNote(novel, node, result.parent, child);
+          set({...canvasLocation(state, child), novels:state.novels.map(n => n === novel ? touch(updated) : n)});
+          return true;
+        }
         const pages=novel.homePages??[];
         const updated=pageId===HOME_ROOT?{...novel,homepage:result.parent,homePages:[...pages,result.child]}:
           {...novel,homePages:[...pages.map(p=>p.id===pageId?result.parent:p),result.child]};
@@ -863,23 +950,26 @@ export const useKachamak = create<KachamakState>()(
       importCanvasLayout:(projectId,pageId,expected,file)=>{
         const state=get(),book=state.novels.find(n=>n.id===projectId);
         if(!book||state.activeNovelId!==projectId||state.activeHomePageId!==pageId||!homepageEntry(book,pageId))return false;
-        const current=pageId===HOME_ROOT?book.homepage:book.homePages?.find(p=>p.id===pageId);
+        const node = planningCanvasNode(book, pageId);
+        const current = canvasPageState(book, pageId);
         if(current!==expected||current?.locked||!current&&pageId!==HOME_ROOT)return false;
-        const result=importCanvasFile(book,current??EMPTY_HOMEPAGE,file);
+        const result=importCanvasFile(book,(node ? homepageEntry(book, pageId) : current) ?? EMPTY_HOMEPAGE,file);
         if(!result)return false;
         const page={...result.page,viewKey:crypto.randomUUID()};
-        const updated=pageId===HOME_ROOT?{...book,homepage:page}:{...book,homePages:book.homePages!.map(p=>p.id===pageId?{...p,...page}:p)};
+        const updated = node ? updateCanvasNote(book, node, page) : pageId===HOME_ROOT?{...book,homepage:page}:{...book,homePages:book.homePages!.map(p=>p.id===pageId?{...p,...page}:p)};
         set({novels:state.novels.map(n=>n===book?touch(migrateProjectMaps({...updated,gallery:result.gallery})):n)});
         return true;
       },
       changeHomepage: (projectId, action, pageId = HOME_ROOT, unified=false, images) => {
         const state = get(), novel = state.novels.find(n => n.id === projectId);
         if (!novel || state.activeNovelId !== projectId || (pageId===HOME_ROOT && novel.homepageRemoved)) return false;
-        const current = pageId === HOME_ROOT ? novel.homepage ?? EMPTY_HOMEPAGE : novel.homePages?.find(p => p.id === pageId);
+        const node = planningCanvasNode(novel, pageId);
+        const current = node ? homepageEntry(novel, pageId) : pageId === HOME_ROOT && novel.projectHomeId === undefined
+          ? novel.homepage ?? EMPTY_HOMEPAGE : novel.homePages?.find(p => p.id === pageId);
         const next = current && changeHomepage(unified?unifiedCanvas(current):current, action);
         if (!next || next.blocks.some(block=>!availableProjectImage(novel.gallery,block.image))) return false;
         const gallery=images?.length?changeGallery(novel.gallery??[],{type:'add',entries:images}):novel.gallery;
-        const updated = pageId === HOME_ROOT ? {...novel, gallery, homepage: next} :
+        const updated = node ? {...updateCanvasNote(novel, node, next), gallery} : pageId === HOME_ROOT ? {...novel, gallery, homepage: next} :
           {...novel, gallery, homePages: novel.homePages!.map(p => p.id === pageId ? {...p, ...next} : p)};
         const book=next.blocks.some(block=>block.layout==='map'&&!block.mapId&&block.image)?migrateProjectMaps(updated):updated;
         set({novels: state.novels.map(n => n === novel ? touch(book) : n)});
@@ -1076,10 +1166,12 @@ export const useKachamak = create<KachamakState>()(
           ...novel.trash,
         ];
         const removedNode: NoteNode = removed;
+        if (novel.projectHomeId && findNode([removed], novel.projectHomeId)) novel.projectHomeId = null;
         set((s) => {
           const gone = (nid: string | null): boolean =>
             !!nid && (nid === id || !!findNode([removedNode], nid));
           return {
+            ...(s.view === 'homepage' && gone(s.activeHomePageId) ? {view:'write' as const, activeHomePageId:HOME_ROOT} : {}),
             selectedNodeId: gone(s.selectedNodeId) ? null : s.selectedNodeId,
             paneAId: gone(s.paneAId) ? null : s.paneAId,
             paneBId: gone(s.paneBId) ? null : s.paneBId,
@@ -1189,12 +1281,30 @@ export const useKachamak = create<KachamakState>()(
         const source = findNode(roots, id);
         if (!source) return;
         if(section==='codex') preserveCodexLinks(novel);
+        const ids = new Map<string, string>();
+        const aliases = new Map<string, string>();
+        forEachNode([source], note => {
+          const copiedId = uid();
+          ids.set(note.id,copiedId);
+          const legacyPageId = note.canvasPage?.legacyPageId ?? note.storyBoardPage?.legacyPageId;
+          if (legacyPageId) aliases.set(legacyPageId,copiedId);
+        });
+        const copyTarget = (target: HomeTarget): HomeTarget => target.kind === 'page' || target.kind === 'note'
+          ? {...target, id: (target.kind === 'page' ? aliases.get(target.id) : undefined) ?? ids.get(target.id) ?? target.id}
+          : target;
         const deep = (n: NoteNode): NoteNode => ({
           ...n,
-          id: uid(),
+          id: ids.get(n.id)!,
           createdAt: Date.now(),
           updatedAt: Date.now(),
           ...(n.storyBoardPage ? {storyBoardPage: {...structuredClone(n.storyBoardPage), legacyPageId: undefined}} : {}),
+          ...(n.canvasPage ? {canvasPage: {
+            ...n.canvasPage, legacyPageId: undefined, blocks:n.canvasPage.blocks.map(original => {
+              const block = structuredClone(original);
+              return {...block, target:block.target && copyTarget(block.target),
+                links:block.links?.map(link => ({...link,target:copyTarget(link.target)}))};
+            }),
+          }} : {}),
           children: n.children.map(deep),
         });
         const duplicate = deep(source);
@@ -1310,7 +1420,7 @@ export const useKachamak = create<KachamakState>()(
     },get),
     {
       name: STORAGE_KEY,
-      version: 86,
+      version: 87,
       storage: createSessionStorage<KachamakState>(),
       /* v0 → v1: original-style statuses, free-text labels instead of label ids
          v2 → v3: every note gets its icon + colour (like the original app —
@@ -1451,6 +1561,21 @@ export const useKachamak = create<KachamakState>()(
             s.selectedNodeId = board.id;
             if (s.activePane === 'b') s.paneBId = board.id;
             else s.paneAId = board.id;
+          }
+        }
+        if (version < 87) {
+          s.novels = s.novels?.map(migratePlanningCanvases) ?? [];
+          const book = s.novels.find(n => n.id === s.activeNovelId);
+          if (book && s.view === 'homepage') {
+            const id = s.activeHomePageId ?? HOME_ROOT;
+            const page = planningCanvasNode(book, id) ?? findPlanningStoryBoard(book, id);
+            if (page) {
+              s.novels = s.novels.map(n => n === book ? revealWorkspaceTab(book, 'planning') : n);
+              Object.assign(s, canvasLocation(s, page));
+            } else if (book.projectHomeId !== undefined) {
+              s.activeTab = 'planning';
+              s.view = 'write';
+            }
           }
         }
         if (version >= 5) return s;

@@ -1,7 +1,8 @@
 'use client';
 import { migrateBookArtwork, migrateLibraryArtwork } from './migrate-gallery-images';
 import { readWorkspaceRoute, writeWorkspaceRoute } from './workspace-route';
-import {HOME_ROOT, homepageEntry} from './homepage';
+import {HOME_ROOT, planningCanvasNode} from './homepage';
+import {canvasLocation, migratePlanningCanvases, projectHomeNote} from './planning-canvas';
 import { create } from 'zustand';
 import { toast } from 'sonner';
 import { useKachamak, isUsableBackup, normalizeNovelSections, exportNovelJson } from './store';
@@ -368,21 +369,32 @@ function apply(data: LibraryResponse, resolved?: {stored: ReturnType<typeof prep
     navigation.activeNovelId = novel?.id ?? null;
     navigation.activeTab = ['binder','codex','planning','research','templates','prompts','timeline','family','finance','kanban','publish','maps','gallery','trash'].includes(saved.activeTab) ? saved.activeTab as TabKey : novel && typeof saved.activeTab === 'string' && saved.activeTab.startsWith('note:') && findNodeInNovel(novel,saved.activeTab.slice(5)) ? saved.activeTab as TabKey : 'binder';
     const homeId = 'activeHomePageId' in saved ? saved.activeHomePageId : undefined;
-    navigation.activeHomePageId = novel && typeof homeId === 'string' && homepageEntry(novel,homeId) ? homeId : HOME_ROOT;
+    navigation.activeHomePageId = HOME_ROOT;
     navigation.selectedNodeId = note(saved.selectedNodeId);
     if(preferredView==='timeline'&&(!navigation.selectedNodeId||novel&&findNodeInNovel(novel,navigation.selectedNodeId)?.section==='timeline')&&navigation.activeTab!=='trash')navigation.activeTab='timeline';
     navigation.paneAId = note(saved.paneAId); navigation.paneBId = note(saved.paneBId);
     navigation.activePane = saved.activePane === 'b' ? 'b' : 'a';
-    const oldPageId = homeId ?? HOME_ROOT;
-    const movedBoard = preferredView === 'homepage' && novel && !homepageEntry(novel, oldPageId)
-      ? findPlanningStoryBoard(novel, oldPageId) : undefined;
-    if (legacyKanban || movedBoard) {
+    if (legacyKanban) {
       restoredView.view = 'write';
       navigation.activeTab = 'planning';
-      navigation.selectedNodeId = movedBoard?.id ?? legacyKanbanSelection(novel, navigation.selectedNodeId);
+      navigation.selectedNodeId = legacyKanbanSelection(novel, navigation.selectedNodeId);
       if (navigation.activePane === 'a') navigation.paneAId = navigation.selectedNodeId;
       else navigation.paneBId = navigation.selectedNodeId;
-      if (novel) data.snapshot.novels = data.snapshot.novels.map(n => n === novel ? revealWorkspaceTab(n, 'planning') : n);
+    } else if (preferredView === 'homepage' && novel) {
+      const pageId = homeId ?? HOME_ROOT;
+      const page = planningCanvasNode(novel, pageId) ?? findPlanningStoryBoard(novel, pageId) ??
+        (homeId ? undefined : projectHomeNote(novel));
+      if (page) {
+        const {view, ...location} = canvasLocation({activePane:navigation.activePane},page);
+        restoredView.view = view;
+        Object.assign(navigation,location);
+      } else {
+        restoredView.view = 'write';
+        navigation.activeTab = 'planning';
+      }
+    }
+    if (novel && (legacyKanban || preferredView === 'homepage')) {
+      data.snapshot.novels = data.snapshot.novels.map(n => n === novel ? revealWorkspaceTab(n, 'planning') : n);
     }
   }
   const location = !useWebLibrary.getState().ready && (rememberedLibraryLocation() ?? data.snapshot.location);
@@ -651,7 +663,7 @@ async function reconcileRevision(keepDraft = false) {
       !sameLibraryValue(stored.value.novels, local.novels)) {
     const result = await checkClone(checkpoint, local, remote);
     assertCurrent();
-    const copy = result.copy && migratePlanningStoryBoards(migratePlanningKanban(result.copy));
+    const copy = result.copy && migratePlanningCanvases(migratePlanningStoryBoards(migratePlanningKanban(result.copy)));
     cloneBase = copy && stored.value.novels.find(n => n.id === copy.id);
     unverifiedClone = !result.committed && !cloneBase;
     before = {...base,novels:stored.value.novels,collections:stored.value.collections};
@@ -850,7 +862,8 @@ export async function createWebProject(title: string, author: string, collection
   const novel = newNovel(title, author); addNovel(novel, collectionId); await flushWebLibrary(); return novel.id;
 }
 function addNovel(novel: Novel, collectionId: string | null) {
-  useKachamak.setState(s => ({ novels: [...s.novels, novel], activeNovelId: novel.id, activeHomePageId: HOME_ROOT, activeTab: 'binder', selectedNodeId: null, paneAId: null, paneBId: null }));
+  useKachamak.setState(s => ({novels:[...s.novels, novel]}));
+  useKachamak.getState().openNovel(novel.id);
   if (collectionId) useCollections.getState().setMembership(collectionId, novel.id, true);
 }
 export async function prepareWebImport(_collectionId: string | null) { await flushWebLibrary(); }

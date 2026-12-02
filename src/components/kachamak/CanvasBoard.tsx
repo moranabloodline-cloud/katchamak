@@ -61,7 +61,7 @@ function initialPan(key:string,first?:HomeBlock,zoom=1,originX=legacyRowLeft):Po
 }
 export function CanvasBoard({novel,page,byId,change,open,describe,showTree,openMap,toolsHost,showInspector,onToolPicked,onPreviewPage,selection,setSelection,rows,rowContents,heldLines,renderRow,layoutActions,addRow,editClassic,renderClassic,addClassic}:Props){
   const surface=useRef<HTMLDivElement>(null),world=useRef<HTMLDivElement>(null);
-  const positionKey='kachamak-board:'+novel.id+':'+page.id+(page.viewKey?':'+page.viewKey:'');
+  const positionKey='kachamak-board:'+novel.id+':'+(page.legacyPageId ?? page.id)+(page.viewKey?':'+page.viewKey:'');
   const cameraKey=positionKey+':world';
   const snapping=useZoomSetting(positionKey,'snap-edges')!=='off';
   const showGrid=useZoomSetting(positionKey,'grid')==='visible';
@@ -613,7 +613,7 @@ export function CanvasBoard({novel,page,byId,change,open,describe,showTree,openM
   const resetTool=()=>{setTool('select');setFrom(null);cancelGesture();};
   const btn=(label:string,Icon:typeof Plus,fn:()=>void,pressed?:boolean)=><button type="button" title={label} aria-label={label} aria-pressed={pressed} className="cv-icon" onClick={fn}><Icon size={16}/></button>;
   return <section className="cv-board-shell flex-1" role="region" aria-label="Canvas board" aria-describedby={titleId}>
-    <div className="cv-board-main"><header className="cv-board-head"><button type="button" className="md:hidden" aria-label="Show canvas tree" onClick={showTree}><ListTree size={16}/></button>
+    <div className="cv-board-main"><header className="cv-board-head"><button type="button" className="md:hidden" aria-label="Show Planning tree" onClick={showTree}><ListTree size={16}/></button>
       {mindMap?<GitFork size={16} className="cv-icon-tone" data-tool-category="connections"/>:<Layers size={16}/>}<h2 id={titleId}>{page.title}</h2>
       {focused&&!page.locked&&tool==='select'&&<div className="cv-selection-tools">
         {canAddBranch(focused)&&<button type="button" aria-label="Add branch" title="Add branch"

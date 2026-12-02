@@ -3,6 +3,7 @@ import {type HomeBlock,type Homepage,type HomeTarget,homepageEntry,validHomepage
 import {flattenNotes} from './note-links';
 import {availableProjectImage,galleryImageRef,validCoverImage} from './project-image';
 import {findProjectMap} from './project-maps';
+import {findPlanningStoryBoard} from './planning-story-boards';
 import {boardRects} from './canvas-board';
 import {worldRows,legacyRowLeft} from './canvas-layout';
 import type {Novel} from './types';
@@ -22,7 +23,7 @@ export function importCanvasFile(book:Novel,current:Homepage,raw:unknown){
     file.layout.mode!=='canvas'||!validHomepage(file.layout)||!Array.isArray(file.images))return null;
   const gallery:GalleryEntry[]=[...(book.gallery??[])],refs=new Map<string,string>();
   const notes=new Map(flattenNotes(book).map(({node})=>[node.id,node]));
-  const hasTarget=(t?:HomeTarget)=>!t||t.kind==='note'&&notes.has(t.id)||t.kind==='page'&&!!homepageEntry(book,t.id)||t.kind==='tab'||t.kind==='web';
+  const hasTarget=(t?:HomeTarget)=>!t||t.kind==='note'&&notes.has(t.id)||t.kind==='page'&&!!(homepageEntry(book,t.id)||findPlanningStoryBoard(book,t.id))||t.kind==='tab'||t.kind==='web';
   function addImage(name:string,data:string){
     const known=gallery.find(e=>e.kind==='image'&&e.image===data);
     if(known)return galleryImageRef(known.id);

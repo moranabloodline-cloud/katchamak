@@ -5,6 +5,7 @@ import {addFinanceNote} from './Finance';
 import { memo, useEffect, useRef, useState } from "react";
 import {
   Hourglass,
+  House,
   Zap,
   ChevronDown,
   ChevronRight,
@@ -54,6 +55,10 @@ import {branchSources,insideBranches,noteParents,type BranchSource} from '@/lib/
 import {useTreeSelection} from './useTreeSelection';
 import {visibleNoteTree,timelineKind} from '@/lib/kachamak/timeline-tree';
 import {addTimelineNote} from '@/lib/kachamak/timeline-actions';
+import {PlanningCanvasDialog, type CanvasCreation} from './PlanningCanvasDialog';
+import {CloneWorkspaceTabDialog} from './CloneWorkspaceTabDialog';
+import {homepageRows} from '@/lib/kachamak/homepage';
+import {isDemoWorkspace} from '@/lib/kachamak/demo-workspace';
 
 /* fallback only for old notes that never got an icon — the user picks the real one */
 const kindIcon = (n: NoteNode, open: boolean) => {
@@ -103,6 +108,7 @@ interface TreeDnd {
 
 interface TreeRowProps {
   onTemplate: (parentId: string | null) => void;
+  onCanvas: (options: CanvasCreation) => void;
   node: NoteNode;
   section: SectionKey;
   depth: number;
@@ -114,11 +120,12 @@ interface TreeRowProps {
 
 type TreeMenuItem = typeof DropdownMenuItem | typeof ContextMenuItem;
 
-function CreateTreeItems({Item, section, parent, onTemplate}: {
+function CreateTreeItems({Item, section, parent, onTemplate, onCanvas}: {
   Item: TreeMenuItem;
   section: SectionKey;
   parent: NoteNode | null;
   onTemplate: (id: string | null) => void;
+  onCanvas: (options: CanvasCreation) => void;
 }) {
   const id = parent?.id ?? null;
   const create = (kind: Parameters<ReturnType<typeof useKachamak.getState>['addNode']>[2], title?: string) =>
@@ -152,6 +159,8 @@ function CreateTreeItems({Item, section, parent, onTemplate}: {
     <Item onSelect={() => create('doc')}>{parent ? 'Create note' : 'Create top-level note'}</Item>
     {folder}
     {section === 'planning' && <>
+      <Item data-demo-edit-action onSelect={() => onCanvas({parentId:id})}>New canvas</Item>
+      <Item data-demo-edit-action onSelect={() => onCanvas({parentId:id,template:'mind-map'})}>New mind map</Item>
       <Item onSelect={() => create('kanban-board')}>{parent?.kanban ? 'New sub-board' : 'New Kanban board'}</Item>
       <Item onSelect={() => create('story-board')}>New Story Board</Item>
     </>}
@@ -180,8 +189,9 @@ function canCreateChild(section: SectionKey, node: NoteNode) {
   return section !== 'finance' || !node.transaction;
 }
 
-function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissReveal, onTemplate }: TreeRowProps) {
+function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissReveal, onTemplate, onCanvas }: TreeRowProps) {
   const selected = useKachamak((s) => s.selectedNodeId === node.id);
+  const projectHome = useKachamak(s => section === 'planning' && s.novels.some(book => book.id === s.activeNovelId && book.projectHomeId === node.id));
   const renaming = useKachamak((s) => s.renamingNodeId === node.id);
   const { select: selectNode, updateNode, deleteNode, moveNodeTo, duplicateNode, sortChildren, setRenamingNode } = useKachamak.getState();
   const select=(id:string|null)=>{
@@ -203,6 +213,7 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
   const [moveOpen, setMoveOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
+  const [cloneInProject, setCloneInProject] = useState<string | null>(null);
 
   const [deleteInBook, setDeleteInBook] = useState<string | null>(null);
   const needsBook = menuOpen || contextOpen || moveOpen || deleteInBook !== null;
@@ -336,7 +347,7 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
     Separator: typeof DropdownMenuSeparator | typeof ContextMenuSeparator,
   ) => <>
       {canCreateChild(section, node) && <>
-        <CreateTreeItems Item={Item} section={section} parent={node} onTemplate={onTemplate}/>
+        <CreateTreeItems Item={Item} section={section} parent={node} onTemplate={onTemplate} onCanvas={onCanvas}/>
         <Separator className="bg-white/10" />
       </>}
       <Item onSelect={() => setRenamingNode(node.id)}>
@@ -345,7 +356,26 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
       {canConvertNote(section, node) && <Item onSelect={() => useKachamak.getState().convertNote(section, node.id)}>
         {node.kind === 'folder' ? 'Convert to Note' : 'Convert to Folder'}
       </Item>}
-      <Item onSelect={() => {const error=useKachamak.getState().openNoteTab(node.id);if(error)toast.error(error);}}>Open as tab</Item>
+      {(node.canvasPage || node.storyBoardPage) && <Item data-demo-edit-action disabled={projectHome || !novel}
+        onSelect={() => {if (novel) useKachamak.getState().setProjectHome(novel.id,node.id);}}>
+        {projectHome ? 'Current Project Home' : 'Set as Project Home'}
+      </Item>}
+      {node.canvasPage && novel && <Item data-demo-edit-action onSelect={() => setCloneInProject(novel.id)}>Clone to project</Item>}
+      {!node.canvasPage && <Item onSelect={() => {const error=useKachamak.getState().openNoteTab(node.id);if(error)toast.error(error);}}>Open as tab</Item>}
+      {node.canvasPage && novel && (() => {
+        const location = locateNode(novel.sections.planning,node.id);
+        if (!location) return null;
+        const parent = location.parentId && findNode(novel.sections.planning,location.parentId);
+        const siblings = parent ? parent.children : novel.sections.planning;
+        const move = (direction: 'up' | 'down' | 'indent' | 'outdent') =>
+          useKachamak.getState().reorderHomePage(novel.id,node.id,direction);
+        return <>
+          <Item disabled={location.index === 0} onSelect={() => move('up')}>Move up</Item>
+          <Item disabled={location.index === siblings.length - 1} onSelect={() => move('down')}>Move down</Item>
+          <Item disabled={location.index === 0} onSelect={() => move('indent')}>Indent</Item>
+          <Item disabled={!location.parentId} onSelect={() => move('outdent')}>Outdent</Item>
+        </>;
+      })()}
       <Item onSelect={() => duplicateNode(section, node.id)}>
         Duplicate
       </Item>
@@ -539,6 +569,7 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
         ) : (
           <>
             <span className="min-w-0 flex-1 truncate" style={{ color: node.color || undefined }} title={node.title}>{node.title}</span>
+            {projectHome && <House aria-label="Project Home" className="size-3 shrink-0 text-amber-400"/>}
             {section === 'prompts' && node.promptComponent && <span title="Prompt component" className="shrink-0 text-[10px] text-muted-foreground">Component</span>}
           </>
         )}
@@ -573,11 +604,13 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
       {open && hasChildren && (
         <div role="group">
           {node.children.map((c) => (
-            <TreeRow key={c.id} node={c} section={section} depth={depth + 1} onExport={onExport} dnd={dnd} revealed={revealed} onDismissReveal={onDismissReveal} onTemplate={onTemplate} />
+            <TreeRow key={c.id} node={c} section={section} depth={depth + 1} onExport={onExport} dnd={dnd} revealed={revealed} onDismissReveal={onDismissReveal} onTemplate={onTemplate} onCanvas={onCanvas} />
           ))}
         </div>
       )}
 
+      {cloneInProject && <CloneWorkspaceTabDialog sourceId={cloneInProject}
+        tab={{key:`note:${node.id}`,label:node.title,color:node.color}} onClose={() => setCloneInProject(null)}/>}
       {impact && (
         <AlertDialog open onOpenChange={open => { if (!open) setDeleteInBook(null); }}>
           <AlertDialogContent className="border-white/10 bg-[#1b1b1b]" onCloseAutoFocus={e => {
@@ -661,6 +694,8 @@ export const NoteTree = memo(function NoteTree({ section, rootId, reveal, onDism
   const treeScope = useKachamak((s) => s.treeScope);
   const leftZoom = usePanelZoom("left");
   const [templateTarget, setTemplateTarget] = useState<{ bookId: string; parentId: string | null } | null>(null);
+  const [canvasTarget, setCanvasTarget] = useState<{bookId: string; options: CanvasCreation} | null>(null);
+  const [trashCanvasesIn, setTrashCanvasesIn] = useState<string | null>(null);
   useKachamak(s => {
     const book = s.novels.find(n => n.id === s.activeNovelId);
     if (!book || templateTarget) return book;
@@ -671,6 +706,12 @@ export const NoteTree = memo(function NoteTree({ section, rootId, reveal, onDism
   useEffect(() => { setTemplateTarget(null); }, [activeNovelId, section, rootId]);
   const openTemplates = (parentId: string | null) => {
     if (activeNovelId) setTemplateTarget({ bookId: activeNovelId, parentId });
+  };
+  const openCanvasDialog = (options: CanvasCreation) => {if (activeNovelId) setCanvasTarget({bookId:activeNovelId, options});};
+  const openProjectHome = () => {
+    const state = useKachamak.getState();
+    if (!activeNovelId || state.activeNovelId !== activeNovelId || state.openProjectHome(activeNovelId)) return;
+    if (!isDemoWorkspace()) openCanvasDialog({parentId:null,projectHome:true});
   };
   const treeRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -775,7 +816,10 @@ export const NoteTree = memo(function NoteTree({ section, rootId, reveal, onDism
     <div className="flex h-full flex-col">
       {/* traka 2 (levo) — border-b se nastavlja preko editor toolbar-a i Info/
           Details/Mentions reda: jedna linija od leve do desne ivice ekrana */}
-      <WorkspaceNavigation />
+      <WorkspaceNavigation actions={section === 'planning' && <button type="button" aria-label="Project Home" title="Project Home"
+        className="mr-2 shrink-0 rounded p-1.5 text-amber-400 hover:bg-muted" onClick={openProjectHome}>
+        <House className="size-4" aria-hidden="true"/>
+      </button>}/>
 
       <ContextMenu>
       <ContextMenuTrigger asChild>
@@ -791,21 +835,26 @@ export const NoteTree = memo(function NoteTree({ section, rootId, reveal, onDism
         onDrop={handleDropRoot}
       >
         {visibleRoots.map((r) => (
-          <TreeRow key={r.id} node={r} section={section} depth={0} onExport={exportCurrentNote} dnd={treeDnd} revealed={revealed} onDismissReveal={onDismissReveal} onTemplate={openTemplates} />
+          <TreeRow key={r.id} node={r} section={section} depth={0} onExport={exportCurrentNote} dnd={treeDnd} revealed={revealed} onDismissReveal={onDismissReveal} onTemplate={openTemplates} onCanvas={openCanvasDialog} />
         ))}
         {visibleRoots.length === 0 && (
           <p className="px-2 py-4 text-xs text-muted-foreground">
-            {section==='maps'?'Right-click to add a map or folder.':section==='publish'?'Right-click to add a style or folder.':section==='planning'?'Right-click to add a note, folder or board.':'Empty. Right-click here to create your first note.'}
+            {section==='maps'?'Right-click to add a map or folder.':section==='publish'?'Right-click to add a style or folder.':section==='planning'?'Right-click to add a note, folder, canvas or board.':'Empty. Right-click here to create your first note.'}
           </p>
         )}
       </div>
       </ContextMenuTrigger>
       <ContextMenuContent aria-label="Tree actions" className="w-56 font-serif">
         {(!scopedRoot || canCreateChild(section, scopedRoot)) &&
-          <CreateTreeItems Item={ContextMenuItem} section={section} parent={scopedRoot} onTemplate={openTemplates}/>}
+          <CreateTreeItems Item={ContextMenuItem} section={section} parent={scopedRoot} onTemplate={openTemplates} onCanvas={openCanvasDialog}/>}
         <ContextMenuSeparator className="bg-white/10" />
         <ContextMenuItem onSelect={() => rootId?useKachamak.getState().setSubtreeCollapsed(section,rootId,false):setAllNodesCollapsed(section,false)}>Expand all</ContextMenuItem>
         <ContextMenuItem onSelect={() => { onDismissReveal?.(); if (rootId) useKachamak.getState().setSubtreeCollapsed(section,rootId,true); else setAllNodesCollapsed(section,true); }}>Collapse all</ContextMenuItem>
+        {section === 'planning' && <>
+          <ContextMenuItem onSelect={openProjectHome}>Project Home</ContextMenuItem>
+          {!rootId && novel && !isDemoWorkspace() && novel.projectHomeId !== undefined && homepageRows(novel).length > 0 && <ContextMenuItem variant="destructive"
+            onSelect={() => setTrashCanvasesIn(novel.id)}>Move all canvases to Trash…</ContextMenuItem>}
+        </>}
         {hiddenNotes.length > 0 && <>
           <ContextMenuSeparator className="bg-white/10" />
           {hiddenNotes.map(hn=><ContextMenuItem key={hn.id} onSelect={()=>updateNode(section,hn.id,{hidden:false})}><Eye className="mr-2 h-3.5 w-3.5"/>Show <span style={{color:hn.color || undefined}}>{hn.title}</span></ContextMenuItem>)}
@@ -815,6 +864,17 @@ export const NoteTree = memo(function NoteTree({ section, rootId, reveal, onDism
       {drag && <div className="shrink-0 rounded border border-dashed border-teal-400/60 p-2 text-center text-xs" onDragOver={e=>{e.preventDefault();e.dataTransfer.dropEffect='move';}} onDrop={handleDropRoot}>
         Move to {rootId?capLabel:'top level'}
       </div>}
+      {novel && canvasTarget?.bookId === novel.id &&
+        <PlanningCanvasDialog book={novel} options={canvasTarget.options} close={() => setCanvasTarget(null)}/>}
+      {novel && trashCanvasesIn === novel.id && <AlertDialog open onOpenChange={open => {if (!open) setTrashCanvasesIn(null);}}>
+        <AlertDialogContent><AlertDialogHeader>
+          <AlertDialogTitle>Move all canvases to Trash?</AlertDialogTitle>
+          <AlertDialogDescription>Canvases and mind maps will go to Trash. Other Planning items will stay in the tree.</AlertDialogDescription>
+        </AlertDialogHeader><AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction onClick={() => useKachamak.getState().deleteAllHomePages(novel.id)}>Move to Trash</AlertDialogAction>
+        </AlertDialogFooter></AlertDialogContent>
+      </AlertDialog>}
       {novel && templateTarget?.bookId === novel.id && <TemplatePicker templates={novel.sections.templates}
         onClose={() => setTemplateTarget(null)} onChoose={templateId => {
           const state = useKachamak.getState();

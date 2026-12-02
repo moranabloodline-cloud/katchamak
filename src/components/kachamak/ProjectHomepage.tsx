@@ -6,7 +6,7 @@ import {Button} from '@/components/ui/button';
 import {Dialog, DialogContent, DialogHeader, DialogTitle} from '@/components/ui/dialog';
 import {DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuTrigger} from '@/components/ui/dropdown-menu';
 import {canvasParts,unifiedCanvas} from '@/lib/kachamak/canvas-layout';
-import {HOME_ROOT, homepageEntry, homepageRows, type HomeChange, type HomeBlock, type HomeCell, type HomeTarget} from '@/lib/kachamak/homepage';
+import {HOME_ROOT, canvasPageState, homepageEntry, homepageRows, type HomeChange, type HomeBlock, type HomeCell, type HomeTarget} from '@/lib/kachamak/homepage';
 import {flattenNotes} from '@/lib/kachamak/note-links';
 import {openProjectNote} from '@/lib/kachamak/note-navigation';
 import {expandCardGroups} from '@/lib/kachamak/canvas-groups';
@@ -23,6 +23,7 @@ import {CanvasBoard} from './CanvasBoard';
 import {CanvasPagePreview} from './CanvasPagePreview';
 import {CanvasStoryBoard} from './CanvasStoryBoard';
 import {findPlanningStoryBoard} from '@/lib/kachamak/planning-story-boards';
+import {isDemoWorkspace} from '@/lib/kachamak/demo-workspace';
 import type {CanvasFile} from '@/lib/kachamak/canvas-file';
 import {canvasToolLabel,toolsByKind} from './CanvasTools';
 import {CanvasItemEditor,newCanvasBlock} from './CanvasItemEditor';
@@ -65,7 +66,8 @@ function BlockFace({block,title,image}:{block:HomeBlock;title?:string;image?:str
 
 export function ProjectHomepage({novel,pageId=HOME_ROOT,onShowPages,toolsHost,onShowInspector,onToolPicked}:{novel:Novel;pageId?:string;onShowPages?:()=>void;toolsHost?:HTMLDivElement|null;onShowInspector?:()=>void;onToolPicked?:()=>void}) {
   const entry=useMemo(()=>homepageEntry(novel,pageId) ?? homepageEntry(novel,HOME_ROOT)!,[novel,pageId]);
-  const page=useMemo(()=>unifiedCanvas(entry),[entry]);
+  const demo = isDemoWorkspace();
+  const page=useMemo(()=>unifiedCanvas(demo ? {...entry, locked:true} : entry),[entry,demo]);
   const parts=useMemo(()=>canvasParts(page.blocks),[page]);
   const free=useMemo(()=>({...page,blocks:parts.free}),[page,parts]);
   const pages=useMemo(()=>homepageRows(novel),[novel]);
@@ -93,7 +95,7 @@ export function ProjectHomepage({novel,pageId=HOME_ROOT,onShowPages,toolsHost,on
   const fileInput=useRef<HTMLInputElement>(null);
   async function readLayout(file?:File){
     if(!file)return;
-    const expected=page.id===HOME_ROOT?novel.homepage:novel.homePages?.find(p=>p.id===page.id);
+    const expected = canvasPageState(novel, page.id);
     try{
       const incomingFile=JSON.parse(await file.text()) as CanvasFile;
       if(incomingFile?.format!=='kachamak-canvas/1'||incomingFile.projectId!==novel.id)throw Error('Choose a Canvas layout for this book.');
@@ -120,7 +122,7 @@ export function ProjectHomepage({novel,pageId=HOME_ROOT,onShowPages,toolsHost,on
     else setEditor({original,cell:original?.cell??cell});};
   const preview=page.blocks.find(block=>block.id===previewId);
   const details=preview&&blockDisplay(preview,byId,titles,novel.gallery);
-  const describe=(target:HomeTarget)=>target.kind==='page'?(titles.get(target.id)??findPlanningStoryBoard(novel,target.id)?.title??'Unavailable page'):target.kind==='note'?(byId.get(target.id)?.title||'Unavailable note'):target.kind==='web'?new URL(target.url).hostname:(TABS.find(t=>t.key===target.tab)?.label??target.tab);
+  const describe=(target:HomeTarget)=>target.kind==='page'?(titles.get(target.id)??homepageEntry(novel,target.id)?.title??findPlanningStoryBoard(novel,target.id)?.title??'Unavailable page'):target.kind==='note'?(byId.get(target.id)?.title||'Unavailable note'):target.kind==='web'?new URL(target.url).hostname:(TABS.find(t=>t.key===target.tab)?.label??target.tab);
   const openTarget=(target:HomeTarget)=>{
     setMessage('');
     if(target.kind==='page'){

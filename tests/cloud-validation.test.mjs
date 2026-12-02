@@ -197,6 +197,12 @@ for (const [label, source] of [['current', modern], ['missing author', missingAu
     assert.ok(importedId && importedId !== source.id && !beforeImport.some(n => n.id === importedId), label + ': new copy, never replace');
     const expectedImport = {...clone(source), id:importedId, author:source.author??'', trash:clone(source.trash??[]), statuses:clone(source.statuses??[]), labels:clone(source.labels??[])};
     normalizeNovelSections(expectedImport);
+    if (expectedImport.projectHomeId) {
+      expectedImport.hiddenSections = expectedImport.hiddenSections?.filter(key => key !== 'planning');
+      expectedImport.hiddenTabs = expectedImport.hiddenTabs?.filter(key => key !== 'planning');
+      if (expectedImport.hiddenSections === undefined) delete expectedImport.hiddenSections;
+      if (expectedImport.hiddenTabs === undefined) delete expectedImport.hiddenTabs;
+    }
     const savedImport = (await (await call()).json()).snapshot.novels;
     if (source.codex) {
       // The existing Codex migration creates IDs and folder timestamps. Compare

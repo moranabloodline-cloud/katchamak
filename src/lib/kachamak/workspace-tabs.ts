@@ -6,7 +6,7 @@ export function validWorkspaceTabOrder(value:unknown,allowCanvas=false):boolean 
 }
 function availableTabs(novel:Novel): {key:TabKey;label:string;color?:string}[] {
   return [...TABS.filter(tab=>tab.key!=='trash'&&tab.key!=='timeline'&&tab.key!=='family'),...(novel.openNoteTabs??[]).flatMap(id=>{
-    const hit=findNodeInNovel(novel,id);return hit?[{key:`note:${id}` as TabKey,label:hit.node.title,color:hit.node.color}]:[];
+    const hit=findNodeInNovel(novel,id);return hit&&!hit.node.canvasPage?[{key:`note:${id}` as TabKey,label:hit.node.title,color:hit.node.color}]:[];
   }),...TABS.filter(tab=>tab.key==='timeline'||tab.key==='family'),{key:'gallery',label:'Gallery'}];
 }
 function rememberedOrder(novel:Novel,tabs=availableTabs(novel)) {
@@ -39,7 +39,7 @@ export function revealWorkspaceTab(novel:Novel,key:TabKey):Novel {
   };
 }
 export function visibleTabLocation(novel:Novel,key:TabKey,view:ViewMode) {
-  if(view==='homepage' || !isWorkspaceTabHidden(novel,key))return null;
+  if(!isWorkspaceTabHidden(novel,key))return null;
   const tabs=orderedTabs(novel), index=tabs.findIndex(tab=>tab.key===key);
   const adjacent=[...tabs.slice(index+1),...tabs.slice(0,Math.max(index,0)).reverse()];
   const next=adjacent.find(tab=>!isWorkspaceTabHidden(novel,tab.key))?.key;
@@ -49,7 +49,7 @@ export function visibleTabLocation(novel:Novel,key:TabKey,view:ViewMode) {
   if(next==='finance' || next==='publish')return {activeTab:next,view:'write' as const,selectedNodeId:null};
   if(next==='family')return {activeTab:next,view:'family' as const,selectedNodeId:novel.sections.family?.find(n=>!n.hidden)?.id??null};
   if(next==='timeline')return {activeTab:next,view:'timeline' as const,selectedNodeId:null};
-  return {activeTab:next,view:view==='family'||view==='timeline'?'write' as const:view};
+  return {activeTab:next,view:view==='family'||view==='timeline'||view==='homepage'?'write' as const:view};
 }
 export function moveWorkspaceTabOrder(novel:Novel,from:TabKey,to:TabKey):TabKey[]|null {
   const visible=workspaceTabs(novel).map(tab=>tab.key);

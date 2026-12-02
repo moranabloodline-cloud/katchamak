@@ -195,7 +195,8 @@ export async function createWebProject(title: string, author: string, collection
   await ensureVault();
   applying = true;
   try {
-    useKachamak.setState(s => ({ novels: [...s.novels, novel], activeNovelId: novel.id, activeTab: 'binder', selectedNodeId: null, paneAId: null, paneBId: null }));
+    useKachamak.setState(s => ({novels:[...s.novels, novel]}));
+    useKachamak.getState().openNovel(novel.id);
     if (collectionId) useCollections.getState().setMembership(collectionId, novel.id, true);
   } finally { applying = false; }
   await flushWebLibrary(); return novel.id;
@@ -210,7 +211,8 @@ export async function importWebProject(json: string, collectionId: string | null
   await ensureVault();
   applying = true;
   try {
-    useKachamak.setState(s => ({ novels: [...s.novels, novel], activeNovelId: novel.id, selectedNodeId: null }));
+    useKachamak.setState(s => ({novels:[...s.novels, novel]}));
+    useKachamak.getState().openNovel(novel.id);
     if (collectionId) useCollections.getState().setMembership(collectionId, novel.id, true);
   } finally { applying = false; }
   await flushWebLibrary();

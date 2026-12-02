@@ -39,9 +39,11 @@ export function isReadableProject(value: unknown): boolean {
   if (typeof cover.bg !== "string" || typeof cover.icon !== "string" || !validNovelMetadata({series:n.series,seriesIndex:n.seriesIndex,language:n.language,genres:n.genres,subgenres:n.subgenres,chapterCount:n.chapterCount,targetAudience:n.targetAudience,tones:n.tones,writingStyles:n.writingStyles,plotTechniques:n.plotTechniques,sellingPoints:n.sellingPoints,explicitContent:n.explicitContent,archived:n.archived,cover:{image:cover.image}})) return false;
   if (!n.sections || typeof n.sections !== "object" || Array.isArray(n.sections)) return false;
   const sections = n.sections as Record<string, unknown>;
+  const candidates = new Set<string>();
   const isTree = (nodes: unknown, section: string): boolean => Array.isArray(nodes) && nodes.every((value) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return false;
     const node = value as Record<string, unknown>;
+    if (section === 'planning' && typeof node.id === 'string' && (node.canvasPage || node.storyBoardPage)) candidates.add(node.id);
     return typeof node.id === "string" && typeof node.title === "string" &&
       typeof node.kind === "string" && ["content", "synopsis", "notes", "status", "label"].every((key) => node[key] === undefined || typeof node[key] === "string") &&
       (node.ignoreAutoLinking === undefined || typeof node.ignoreAutoLinking === 'boolean') &&
@@ -55,11 +57,16 @@ export function isReadableProject(value: unknown): boolean {
       (node.timelineKind === undefined || (node.timelineKind==="event"||node.timelineKind==="period")) &&
       (node.linkChoices === undefined || Array.isArray(node.linkChoices) && node.linkChoices.every(c => c && Number.isInteger(c.start) && Number.isInteger(c.end) && c.start >= 0 && c.end > c.start && typeof c.text === 'string' && (c.targetId === null || typeof c.targetId === 'string'))) &&
       (node.storyBoardPage === undefined || (section === 'planning' && node.kind === 'doc' && !node.kanban && validPlanningStoryBoard(node.storyBoardPage))) &&
+      (node.canvasPage === undefined || (section === 'planning' && node.kind === 'doc' && !node.kanban && !node.storyBoardPage &&
+        validHomepage(node.canvasPage) && !!node.canvasPage && (node.canvasPage as import('./homepage').Homepage).storyBoard === undefined &&
+        ((node.canvasPage as import('./homepage').PlanningCanvasPage).legacyPageId === undefined ||
+          typeof (node.canvasPage as import('./homepage').PlanningCanvasPage).legacyPageId === 'string'))) &&
       (node.noteIconBeforeFolder === undefined || typeof node.noteIconBeforeFolder === 'string') &&
       isTree(node.children, section);
   });
   if (!SECTION_KEYS.some((key) => key in sections) && !Array.isArray(n.codex)) return false;
   if (!Object.entries(sections).every(([section, nodes]) => isTree(nodes, section))) return false;
+  if (n.projectHomeId !== undefined && n.projectHomeId !== null && (typeof n.projectHomeId !== 'string' || !candidates.has(n.projectHomeId))) return false;
   if (n.statuses !== undefined && (!Array.isArray(n.statuses) || !n.statuses.every((s) => typeof s === "string"))) return false;
   if (n.labels !== undefined && (!Array.isArray(n.labels) || !n.labels.every((label) => label && typeof label === "object" && typeof label.id === "string" && typeof label.name === "string" && typeof label.color === "string"))) return false;
   if (n.trash !== undefined && (!Array.isArray(n.trash) || !n.trash.every((t) =>

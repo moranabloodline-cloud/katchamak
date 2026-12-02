@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Map as MapIcon, BookOpenCheck, Wallet, Images, Workflow, Plus, FolderOpen, BookOpen, LibraryBig, CalendarRange, Network, PanelsTopLeft, NotebookPen, Telescope, MessageSquareQuote } from 'lucide-react';
+import { Map as MapIcon, BookOpenCheck, Wallet, Images, Plus, FolderOpen, BookOpen, LibraryBig, CalendarRange, Network, PanelsTopLeft, NotebookPen, Telescope, MessageSquareQuote } from 'lucide-react';
 import { useKachamak } from '@/lib/kachamak/store';
 import { type Novel, type TabKey, type WorkspaceTabKey } from '@/lib/kachamak/types';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
@@ -58,7 +58,9 @@ export function useOpenWorkspaceTab(novel: Novel | undefined) {
   useEffect(()=>{if(!specialView)lastNoteView.current=view;},[view,specialView]);
   return (key:TabKey)=>{
     if(!novel)return;
-    if (key === 'kanban' || (key.startsWith('note:') && findNode(novel.sections.planning, key.slice(5))?.kanban)) {
+    const node = key.startsWith('note:') ? findNode(novel.sections.planning, key.slice(5)) : null;
+    if (key === 'planning' && view === 'homepage' && useKachamak.getState().activeTab === 'planning') return;
+    if (key === 'kanban' || node?.kanban || node?.storyBoardPage) {
       setTab(key);
       return;
     }
@@ -123,28 +125,16 @@ export function WorkspaceTabs({novel,openTab}:{novel:Novel;openTab:(key:TabKey)=
     if(location)useKachamak.setState(location);
   },[novel,active,view]);
   const tabs=workspaceTabs(novel), hiddenTabs=workspaceTabs(novel,true);
-  const canvasHidden=novel.hiddenTabs?.includes('canvas')??false;
-  const openCanvas=()=>useKachamak.getState().setView('homepage');
-  const canvasButton=<button type="button" className="workspace-ribbon-tile" title="Canvas" aria-current={view==='homepage'?'page':undefined} onClick={openCanvas}>
-    <Workflow aria-hidden="true" className="text-amber-300"/><span>Canvas</span>
-  </button>;
   const tabLabel=(id:unknown)=>tabs.find(tab=>tab.key===id)?.label??'tab';
   const sensors=useSensors(useSensor(PointerSensor,{activationConstraint:{distance:5}}),useSensor(KeyboardSensor,{coordinateGetter:sortableKeyboardCoordinates,keyboardCodes:{start:['Space'],cancel:['Escape'],end:['Space']}}));
   return <><nav ref={ribbon} aria-label="Workspace sections" className="workspace-ribbon">
     <div className="workspace-ribbon-grid">
-      {(!canvasHidden||demo)&&(demo?canvasButton:<ContextMenu modal={false}>
-        <ContextMenuTrigger asChild>{canvasButton}</ContextMenuTrigger>
-        <ContextMenuContent aria-label="Canvas tab actions" className="min-w-36 border-white/15 bg-[#1b1b1b]">
-          <ContextMenuItem onSelect={()=>useKachamak.getState().hideTab(novel.id,'canvas')}>Hide tab</ContextMenuItem>
-          <ContextMenuItem onSelect={()=>setPendingClone({key:'canvas',label:'Canvas',projectId:novel.id})}>Clone to project</ContextMenuItem>
-        </ContextMenuContent>
-      </ContextMenu>)}
     {demo ? tabs.map(tab=>{
       const {icon:Icon,color}=tabStyle(tab.key);
-      return <button key={tab.key} type="button" className="workspace-ribbon-tile" title={tab.label} aria-current={view!=='homepage'&&active===tab.key?'page':undefined} onClick={()=>openTab(tab.key)}><Icon aria-hidden="true" style={{color}}/><span className="max-w-full truncate">{tab.label}</span></button>;
+      return <button key={tab.key} type="button" className="workspace-ribbon-tile" title={tab.label} aria-current={active===tab.key?'page':undefined} onClick={()=>openTab(tab.key)}><Icon aria-hidden="true" style={{color}}/><span className="max-w-full truncate">{tab.label}</span></button>;
     }) : <DndContext key={novel.id} sensors={sensors} collisionDetection={closestCenter} modifiers={[horizontalOnly]} onDragEnd={({active,over})=>{if(over&&active.id!==over.id)useKachamak.getState().moveWorkspaceTab(novel.id,active.id as TabKey,over.id as TabKey);}} accessibility={{screenReaderInstructions:{draggable:'Press Space to move a tab, Left or Right to choose a position, Space to drop, or Escape to cancel.'},announcements:{onDragStart:({active})=>`Moving ${tabLabel(active.id)}.`,onDragOver:({active,over})=>over?`${tabLabel(active.id)} over ${tabLabel(over.id)}.`:undefined,onDragEnd:({active,over})=>over?`Moved ${tabLabel(active.id)}.`:'Tab order unchanged.',onDragCancel:()=> 'Tab move cancelled.'}}}>
       <SortableContext items={tabs.map(tab=>tab.key)} strategy={horizontalListSortingStrategy}>
-        {tabs.map(tab=><SortableWorkspaceTab key={tab.key} tab={tab} active={view!=='homepage' && active===tab.key} onOpen={()=>openTab(tab.key)} onHide={()=>useKachamak.getState().hideTab(novel.id,tab.key)} onDelete={()=>setPendingDelete({...tab,projectId:novel.id})} onClone={()=>setPendingClone({...tab,projectId:novel.id})}/>)}
+        {tabs.map(tab=><SortableWorkspaceTab key={tab.key} tab={tab} active={active===tab.key} onOpen={()=>openTab(tab.key)} onHide={()=>useKachamak.getState().hideTab(novel.id,tab.key)} onDelete={()=>setPendingDelete({...tab,projectId:novel.id})} onClone={()=>setPendingClone({...tab,projectId:novel.id})}/>)}
       </SortableContext>
     </DndContext>}
     </div>
@@ -172,10 +162,7 @@ export function WorkspaceTabs({novel,openTab}:{novel:Novel;openTab:(key:TabKey)=
         </div>
         {nameError&&<p role="alert" className="text-xs text-red-300">{nameError}</p>}
       </form>
-      {(canvasHidden||hiddenTabs.length>0)&&<div aria-label="Hidden tabs" className="mt-3 max-h-60 overflow-y-auto border-t border-white/10 pt-2">
-        {canvasHidden&&<button type="button" className="flex w-full items-center gap-2 rounded p-2 text-left text-xs hover:bg-white/10" onClick={()=>{
-          useKachamak.getState().hideTab(novel.id,'canvas',false);openCanvas();setOpen(false);
-        }}><Workflow className="h-3.5 w-3.5 shrink-0"/>Show Canvas</button>}
+      {hiddenTabs.length>0&&<div aria-label="Hidden tabs" className="mt-3 max-h-60 overflow-y-auto border-t border-white/10 pt-2">
         {hiddenTabs.map(tab=><button type="button" key={tab.key} className="flex w-full items-center gap-2 rounded p-2 text-left text-xs hover:bg-white/10" onClick={()=>{
           openTab(tab.key);
           if(tab.key==='publish')useKachamak.getState().installPublishStyles(novel.id);

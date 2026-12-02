@@ -71,14 +71,19 @@ function normalizeArtwork(book: Novel): Novel {
     // Keep imported rich text self-contained for HTML/Markdown exports.
     for (const embedded of embeddedNoteImages(note)) reference(embedded, note.title);
     const banner = reference(note.event?.banner, note.title);
+    const canvasPage = note.canvasPage && pageArtwork(note.canvasPage,note.title);
+    const storyBoardPage = note.storyBoardPage && pageArtwork(note.storyBoardPage,note.title);
     const children = note.children && mapChanged(note.children, noteArtwork);
     const content = note.content && mapEditorImageRefs(note.content,retainExisting);
     const synopsis = note.synopsis && mapEditorImageRefs(note.synopsis,retainExisting);
     const notes = note.notes && mapEditorImageRefs(note.notes,retainExisting);
     if (note.image === image && note.event?.banner === banner && children === note.children &&
-        content === note.content && synopsis === note.synopsis && notes === note.notes) return note;
+        content === note.content && synopsis === note.synopsis && notes === note.notes &&
+        canvasPage === note.canvasPage && storyBoardPage === note.storyBoardPage) return note;
     return { ...note, ...(image !== note.image && { image }),
-      ...(banner !== note.event?.banner && { event: { ...note.event!, banner } }), children, content, synopsis, notes };
+      ...(banner !== note.event?.banner && { event: { ...note.event!, banner } }),
+      ...(canvasPage !== note.canvasPage ? {canvasPage} : {}), ...(storyBoardPage !== note.storyBoardPage ? {storyBoardPage} : {}),
+      children, content, synopsis, notes };
   }
 
   function pageArtwork<T extends Homepage>(page: T, name: string): T {

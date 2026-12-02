@@ -30,6 +30,7 @@ jobs:
           bun run tests/rehydration.test.mjs
           bun run tests/kanban.test.mjs
           bun run tests/planning-story-boards.test.mjs
+          bun run tests/planning-canvas.test.mjs
       - name: Test collection hierarchy and migration
         run: bun run tests/library.test.mjs
       - name: Test release authorization and activation
