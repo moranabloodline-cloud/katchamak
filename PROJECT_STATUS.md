@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-02 — Graphic Novels u Publishu.** Fabrički stil za štampu bez prepusta koristi format 7 × 10 in, Balsamiq Sans 9,5/11,875 pt za dijalog, isti font u kurzivu za naraciju i Source Sans 3 Bold 27 pt za naslove poglavlja. Gotove table dobijaju sopstvene strane unutar margina. Katalog v18 ažurira fabrički stil uz iste ID-jeve i veze. Prilagođeni stilovi zadržavaju podešavanja.
+
 > **2026-12-02 — Comics u Publishu.** Fabrički stil koristi američki format 6,625 × 10,25 in, Balsamiq Sans 8,5/10,2 pt za dijalog i naraciju i Oswald 26 pt za naslove. Na strani koja sadrži samo jednu gotovu tablu, tabla se postavlja unutar margina. Katalog v17 ažurira fabrički stil uz iste ID-jeve i veze. Prilagođeni stilovi zadržavaju podešavanja.
 
 > **2026-12-02 — Poetry u Publishu.** Fabrički stil za zbirke poezije koristi format 5,5 × 8,5 in, EB Garamond 11,5/15,18 pt za stihove i kurziv od 17 pt za naslove. Prelom čuva ručne prelome stihova i prazne redove. Katalog v16 ažurira fabrički stil uz iste ID-jeve i veze. Prilagođeni stilovi zadržavaju sačuvana podešavanja.
@@ -1006,6 +1008,8 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+- **2026-12-02 — Podešavanja za Graphic Novels.** [The Drawing Lesson](https://www.penguinrandomhouse.com/books/228155/the-drawing-lesson-by-mark-crilley/) i [The Black Panther Party](https://www.penguinrandomhouse.com/books/621144/the-black-panther-party-by-david-f-walker-illustrated-by-marcus-kwame-anderson/) koriste format 7 × 10 in. [Smile](https://www.scholastic.ca/our-books/book/smile-a-graphic-novel-9781338740264) ima format 5,5 × 8 in, a [uzorak prvog izdanja](https://treasurebaybooks.com/wp-content/uploads/2018/11/smile.pdf#page=8) koristi CoopHeavy od 13 pt za naslov prvog poglavlja. Comicraft je napravio [Dave Gibbons Lower](https://www.comicbookfonts.com/Dave-Gibbons-Lower-font-p/bl032i.htm) za *The Originals*. Margine Draftopusovog stila su 23 mm unutra, 16 mm spolja i gore i 30 mm dole. Sadržaj i brojevi strana prate prelom. U uzorku *The Night Window* vide se dijalog i naracija u prvom licu. [TO Comix Press o veličini letteringa](https://www.tocomix.com/articles/reference/lettering) · [Blambot o naraciji](https://blambot.com/pages/comic-book-grammar-tradition).
 
 - **2026-12-02 — Podešavanja za Comics.** Comicraft je napravio [Alchemite](https://www.comicbookfonts.com/Alchemite-font-p/cl307i.htm) za *The Wizard’s Tale*. [Uzorak IDW izdanja](https://borg.com/wp-content/uploads/2013/03/wizardstale-pr.pdf#page=7) koristi Near Myth Legends i Fables na strani naslova poglavlja. Izabrani su [Balsamiq Sans](https://github.com/balsamiq/balsamiqsans) za dijalog i naraciju iste veličine i Oswald za naslove. Naracija se izdvaja kurzivom. [TO Comix Press smernice](https://www.tocomix.com/articles/reference/lettering) · [Blambot o naraciji](https://blambot.com/pages/comic-book-grammar-tradition). Format za štampu bez prepusta je 6,625 × 10,25 in, sa 16 mm unutrašnje i 13 mm ostalih margina. Uključene su naslovna i autorskopravna strana. Gotove table zadržavaju sliku i njen lettering. [PrintNinja format](https://printninja.com/printing-products/comic-book-printing/).
 

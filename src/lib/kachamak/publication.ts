@@ -2,7 +2,7 @@ import {genreSamples} from './genre-samples';
 import {manuscriptEntries,type ManuscriptEntry} from './publish-manuscript';
 import DOMPurify from 'dompurify';
 import type {BookStyle, BlockName, SpecialPage} from './book-style';
-import {fontStacks,glyphs,trims} from './book-style';
+import {fontStacks,glyphs,graphicNovelCaptionedArtHeight,trims} from './book-style';
 import {portableEditorHtml,projectImageSrc} from './project-image';
 import {tableFormatting} from './editor-table-format';
 import {pastedEditorialFormat} from './paste-layout';
@@ -177,12 +177,13 @@ function genreOpening(s:BookStyle,genre:NonNullable<BookStyle['sampleGenre']>,ar
       return '<table style="margin:.8em 0"><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table>';
     }
     const availableHeight=trims[s.trim][1]-s.top-s.bottom;
-    if(genre==='Comics'){
+    if(p.balloons){
+      const balloons=p.balloons.map(({lines,top,left})=>
+        '<span class="comic-balloon" style="top:'+top+'%;left:'+left+'%">'+lines.map(escapeText).join('<br/>')+'</span>',
+      ).join('');
       return '<figure class="comic-specimen" style="max-width:'+Math.round(availableHeight*.48)+'mm">'+
         '<img src="publish-samples/'+p.picture+'.webp" alt="'+escapeText(p.alt)+'"/>'+
-        '<figcaption><span class="comic-narration">The last tram had almost gone.</span>'+
-        '<span class="comic-balloon conductor">LAST STOP!</span>'+
-        '<span class="comic-balloon courier">YOU FORGOT<br/>YOUR SCARF.</span></figcaption></figure>';
+        '<figcaption><span class="comic-narration">'+escapeText(p.caption)+'</span>'+balloons+'</figcaption></figure>';
     }
     return '<figure style="margin:0;break-inside:avoid"><img src="publish-samples/'+p.picture+'.webp" alt="'+escapeText(p.alt)+'" style="display:block;width:100%;max-height:'+Math.round(availableHeight*.72)+'mm;object-fit:contain"/><figcaption style="margin-top:.7em">'+escapeText(p.caption)+'</figcaption></figure>';
   }).join('');
@@ -359,6 +360,7 @@ export function projectStyleProof(book:Novel,s:BookStyle,proof:Proof,sample:Chap
 export function bookCss(s:BookStyle,medium:'print'|'screen'|'ebook'){
   const print=medium==='print',reader=medium==='ebook';
   const poetry=s.sampleGenre==='Poetry';
+  const graphicNovels=s.sampleGenre==='Graphic Novels';
   const fictionLayout=s.bodyFont==='EB Garamond'
     ? s.sampleGenre==='Literary Fiction'||s.sampleGenre==='Fantasy'||s.sampleGenre==='Science Fiction'||
       s.sampleGenre==='Suspense'||s.sampleGenre==='Romance'||s.sampleGenre==='Adventure'||s.sampleGenre==='Historical Fiction'
@@ -390,22 +392,23 @@ article.chapter .stanza-gap{margin-top:${s.paragraphGap||s.leading}em}
 article.chapter .verse .lead{font-variant:normal}`:''}
 ${s.artworkOnlyPages?`.comic-sheet{margin:0;break-inside:avoid}
 .comic-sheet img{display:block;margin-inline:auto;width:auto;height:auto;${print?'max-height:'+(h-s.top-s.bottom-1)+'mm;':''}}`:''}
-${s.sampleGenre==='Comics'?`article.chapter figcaption{font-style:italic;text-align:left;margin-top:.5em}
+${s.sampleGenre==='Comics'||graphicNovels?`article.chapter figcaption{font-style:italic;text-align:left;margin-top:.5em}
 .comic-specimen{position:relative;width:100%;margin:0 auto;break-inside:avoid}
 .comic-specimen img{display:block;width:100%}
 article.chapter .comic-specimen figcaption{position:absolute;inset:0;margin:0}
 .comic-narration,.comic-balloon{position:absolute;border:1px solid #222;background:#fff;color:#111;padding:.35em .6em;print-color-adjust:exact}
 .comic-narration{inset-block-start:2%;inset-inline-start:3%}
 .comic-balloon{border-radius:50%;text-align:center;font-style:normal}
-.comic-balloon::after{content:"";position:absolute;width:.5em;height:.5em;background:#fff;border:solid #222;border-width:0 0 1px 1px;transform:rotate(-28deg);bottom:-.3em;left:42%}
-.comic-balloon.conductor{inset-block-start:55%;inset-inline-start:11%}
-.comic-balloon.courier{inset-block-start:51%;inset-inline-start:55%}`:''}
+.comic-balloon::after{content:"";position:absolute;width:.5em;height:.5em;background:#fff;border:solid #222;border-width:0 0 1px 1px;transform:rotate(-28deg);bottom:-.3em;left:42%}`:''}
+${graphicNovels?'.comic-narration{max-width:62%}.comic-balloon::after{left:16%}':''}
+${graphicNovels&&print?`article.chapter figure:not(.comic-specimen):has(figcaption){margin-inline:0;break-inside:avoid}
+article.chapter figure:not(.comic-specimen):has(figcaption) img{display:block;margin-inline:auto;max-height:${graphicNovelCaptionedArtHeight(s)}mm}`:''}
 ${fictionLayout?'.scene+p{text-indent:0}':''}
 ${s.initial==='Normal'?'':'.opening::first-letter{font-family:'+fontStacks[s.headingFont]+';color:'+accent+';'+(s.initial==='Drop cap'?'float:left;font-size:3em;line-height:.85;margin:.07em .08em 0 0':'font-size:1.9em;line-height:.9')+'}'}
 .title-page{text-align:center;padding-top:${print?h*.19+'mm':'4em'}}.title-page p{text-align:center;text-indent:0}.contents p{text-indent:0;text-align:left;margin:.4em 0}.contents a{text-decoration:none}
 ${rules}
 ${print?`@page{size:${w}mm ${h}mm;margin:${pageMargins(s)};@top-center{content:${s.running?'string(booktitle)':'none'};font:9pt ${fontStacks[s.headingFont]};color:${accent}}@bottom-center{content:${s.folios?'counter(page)':'none'};font:9pt ${fontStacks[s.bodyFont]}}}
-@page titleleaf{@top-center{content:none}@bottom-center{content:none}}article#matter-title-page${fictionLayout||poetry?',article#matter-copyright,article#matter-dedication':''}{page:titleleaf}
+@page titleleaf{@top-center{content:none}@bottom-center{content:none}}article#matter-title-page${fictionLayout||poetry||graphicNovels?',article#matter-copyright,article#matter-dedication':''}{page:titleleaf}
 @page:left{margin-left:${s.outer}mm;margin-right:${s.inner}mm}@page:blank{@top-center{content:none}@bottom-center{content:none}}
 article{break-before:page}article.chapter{break-before:${s.recto?'right':'page'}}article:first-child{break-before:auto}.book-name{string-set:booktitle content();height:0;overflow:hidden;line-height:0}`:'.book-name{display:none}article+article{margin-top:3em;break-before:page}'}
 `;

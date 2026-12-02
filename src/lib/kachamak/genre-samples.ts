@@ -7,7 +7,7 @@ type Passage =
   | {stanza:string[]}
   | {steps:string[]}
   | {table:{columns:string[];rows:string[][]}}
-  | {picture:string;alt:string;caption:string};
+  | {picture:string;alt:string;caption:string;balloons?:{lines:string[];top:number;left:number}[]};
 
 type GenreSample = {title:string;passages:Passage[]};
 
@@ -111,11 +111,19 @@ export const genreSamples:Record<HouseGenre,GenreSample> = {
   },
   Comics: {
     title:'The Last Tram',
-    passages:[{picture:'last-tram',alt:'A four-panel color comic follows a bicycle courier returning a red scarf to a tram conductor.',caption:'“Next stop!” called the conductor. “One scarf!” called the cyclist.'}]
+    passages:[{
+      picture:'last-tram',alt:'A four-panel color comic follows a bicycle courier returning a red scarf to a tram conductor.',
+      caption:'The last tram had almost gone.',
+      balloons:[{lines:['LAST STOP!'],top:55,left:11},{lines:['YOU FORGOT','YOUR SCARF.'],top:51,left:55}],
+    }]
   },
   'Graphic Novels': {
     title:'The Night Window',
-    passages:[{picture:'night-window',alt:'Three ink-wash panels follow a woman back into her family’s shuttered cinema, where dust catches the projector light.',caption:'I had forgotten how much of a room you could see in a single beam of light.'}]
+    passages:[{
+      picture:'night-window',alt:'Three ink-wash panels follow a woman back into her family’s shuttered cinema, where dust catches the projector light.',
+      caption:'I had forgotten how much of a room you could see in a single beam of light.',
+      balloons:[{lines:['Is anyone here?'],top:41,left:45}],
+    }]
   },
   "Children's Books": {
     title:'A Moon for Pip',

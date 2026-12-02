@@ -2,7 +2,7 @@ import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import type {NoteNode, Novel} from './types';
 
-export const houseStyleCatalogVersion = 17;
+export const houseStyleCatalogVersion = 18;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
 
 // Finished-book trim benchmarks (inches), not manuscript submission formats:
@@ -223,6 +223,19 @@ const comics = preset('Comics', illustrated, {
   ink:'#000000', heading:'#000000', accent:'#000000', pages:['Title page','Copyright'],
 });
 
+const legacyGraphicNovels = preset('Graphic Novels', illustrated, {
+  bodyFont:'Cambria', headingFont:'Arial', size:11.5, leading:1.35, headingSize:24,
+  folios:true, chapterGap:.85, bottom:18, inner:20, outer:15,
+});
+// The Drawing Lesson and The Black Panther Party use a 7 × 10 in trade trim.
+// Handwritten dialogue and italic narration share a size; headings use a separate face.
+const graphicNovels = preset('Graphic Novels', illustrated, {
+  trim:'7 × 10 in', bodyFont:'Balsamiq Sans', headingFont:'Source Sans 3',
+  size:9.5, leading:1.25, headingSize:27, chapterGap:1.2,
+  artworkOnlyPages:true, folios:true, top:16, bottom:30, inner:23, outer:16,
+  ink:'#000000', heading:'#000000', accent:'#000000',
+});
+
 export const houseStyles = [
   literaryFiction,
   fantasy,
@@ -238,10 +251,7 @@ export const houseStyles = [
   // https://www.ingramspark.com/blog/what-to-consider-when-publishing-poetry
   poetry,
   comics,
-  preset('Graphic Novels', illustrated, {
-    bodyFont:'Cambria', headingFont:'Arial', size:11.5, leading:1.35, headingSize:24,
-    folios:true, chapterGap:.85, bottom:18, inner:20, outer:15
-  }),
+  graphicNovels,
   // Picture-book treatment for ages 3–7: https://www.taylor.com/blog/a-guide-to-printing-childrens-books
   preset("Children's Books", illustrated, {
     trim:'8.5 × 8.5 in', bodyFont:'Trebuchet MS', headingFont:'Georgia', size:16,
@@ -310,6 +320,7 @@ const revisions = [
   {version:15, previous:legacyShortStories, replacement:shortStories},
   {version:16, previous:legacyPoetry, replacement:poetry},
   {version:17, previous:legacyComics, replacement:comics},
+  {version:18, previous:legacyGraphicNovels, replacement:graphicNovels},
 ].map(({version,previous,replacement})=>({version,originalKey:settingsKey(previous.style),...replacement}));
 const originalGenres=new Map([...houseStyles.map(p=>[settingsKey(p.style),p.name] as const),
   ...revisions.map(p=>[p.originalKey,p.name] as const)]);

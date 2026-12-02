@@ -52,6 +52,10 @@ const schema=z.object({
   copyright:z.string().max(10000),dedication:z.string().max(10000),biography:z.string().max(10000),colophon:z.string().max(10000)
 });
 export type BookStyle=z.infer<typeof schema>;
+// Leave room for a chapter heading and caption on a page with an illustration.
+export function graphicNovelCaptionedArtHeight(s:BookStyle){
+  return Math.floor((trims[s.trim][1]-s.top-s.bottom)*.78);
+}
 export type BlockName=typeof blockNames[number];
 export type SpecialPage=typeof specialPages[number];
 export const validBookStyle=(value:unknown):value is BookStyle=>schema.safeParse(value).success;

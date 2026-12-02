@@ -1,5 +1,5 @@
 import {AlignmentType,Bookmark,BorderStyle,Document,ExternalHyperlink,Footer,Header,HeadingLevel,ImageRun,InternalHyperlink,LevelFormat,Packer,PageNumber,Paragraph,SectionType,Table,TableBorders,TableCell,TableLayoutType,TableRow,TextRun,VerticalAlignTable,WidthType,type INumberingOptions,type IParagraphOptions,type IRunOptions,type ISectionOptions,type ParagraphChild} from 'docx';
-import {type BookStyle,trims} from './book-style';
+import {type BookStyle,graphicNovelCaptionedArtHeight,trims} from './book-style';
 import {imageBytes} from './publish-export';
 import type {Publication} from './publication';
 import {tableProperties} from './editor-table-format';
@@ -10,6 +10,7 @@ const alignment={left:AlignmentType.LEFT,right:AlignmentType.RIGHT,center:Alignm
 const verticalAlignment={top:VerticalAlignTable.TOP,middle:VerticalAlignTable.CENTER,bottom:VerticalAlignTable.BOTTOM};
 export async function wordEdition(book:Publication,s:BookStyle){
   const [width,height]=trims[s.trim],space=s.size*20,ink=s.ink.slice(1),accent=s.accent.slice(1);
+  const graphicNovels=s.sampleGenre==='Graphic Novels';
   const ids=new Map(book.sections.map((v,i)=>[v.id,'Section_'+i]));
   const art=new Map<string,Promise<{data:Uint8Array<ArrayBuffer>;width:number;height:number}>>();
   const image=async(el:HTMLImageElement)=>{
@@ -21,7 +22,9 @@ export async function wordEdition(book:Publication,s:BookStyle){
       return {data:imageBytes(canvas.toDataURL('image/png')),width:picture.width,height:picture.height};
     })());
     const img=await art.get(src)!;
-    const factor=Math.min(1,(width-s.inner-s.outer)*96/25.4/img.width,(height-s.top-s.bottom-5)*96/25.4/img.height,el.classList.contains('chapter-art')?85/img.height:1);
+    const maxHeight=graphicNovels&&el.closest('figure')?.querySelector('figcaption')?
+      graphicNovelCaptionedArtHeight(s):height-s.top-s.bottom-5;
+    const factor=Math.min(1,(width-s.inner-s.outer)*96/25.4/img.width,maxHeight*96/25.4/img.height,el.classList.contains('chapter-art')?85/img.height:1);
     return new ImageRun({type:'png',data:img.data,transformation:{width:Math.max(1,Math.round(img.width*factor)),height:Math.max(1,Math.round(img.height*factor))},altText:{name:el.alt||'Illustration',description:el.alt||'',title:el.alt||''}});
   };
   async function inline(node:Node,format:IRunOptions={}):Promise<ParagraphChild[]>{
@@ -140,7 +143,7 @@ export async function wordEdition(book:Publication,s:BookStyle){
       const stanza=poetry&&node.matches('pre,.verse');
       const startsStanza=stanza&&node.classList.contains('stanza-gap');
       const emptyVerseLine=poetry&&tag==='P'&&node.childNodes.length===1&&node.firstElementChild?.tagName==='BR';
-      const comicCaption=s.sampleGenre==='Comics'&&tag==='FIGCAPTION';
+      const comicCaption=(s.sampleGenre==='Comics'||graphicNovels)&&tag==='FIGCAPTION';
       const format:IRunOptions={font:h?s.headingFont:s.bodyFont,color:h?s.heading.slice(1):decoration?accent:ink,bold:(h&&!italicTitle)||!!node.closest('th'),italics:italicTitle||comicCaption||block?.italic,size:Math.round(2*(chapter?s.headingSize:s.size*(block?.size??1)))};
       let lead:TextRun|undefined;
       if(open && s.initial!=='Normal'){

@@ -582,6 +582,47 @@ const comicCaptionXml=xml(strFromU8(comicCaptionWord['word/document.xml']));
 const wordCaption=[...comicCaptionXml.getElementsByTagName('w:p')].find(p=>p.textContent==='At dawn.');
 assert.equal(wordCaption.getElementsByTagName('w:sz')[0].getAttribute('w:val'),'17');
 assert.equal(wordCaption.getElementsByTagName('w:i').length,1);
+const graphicNovelsNode=house().children[13];
+const graphicNovelsStyle=graphicNovelsNode.bookStyle;
+const legacyGraphicNovels={...legacyComics,sampleGenre:'Graphic Novels',bodyFont:'Cambria',headingFont:'Arial',
+  size:11.5,leading:1.35,headingSize:24,folios:true,chapterGap:.85,bottom:18,inner:20,outer:15,
+  pages:['Title page','Copyright','Contents']};
+const stockGraphicNovels={...graphicNovelsNode,bookStyle:legacyGraphicNovels,links:[comicsNode.id]};
+const customGraphicNovels={...stockGraphicNovels,id:'custom-graphic-novels',bookStyle:{...legacyGraphicNovels,headingSize:30}};
+const catalogV17={...comicsUpgrade,publishStyleCatalogVersion:17,sections:{...comicsUpgrade.sections,
+  publish:[{...house(),children:[comicsNode,stockGraphicNovels,customGraphicNovels]}],
+}};
+const graphicNovelsUpgrade=refreshHouseStyles(catalogV17);
+assert.deepEqual(graphicNovelsUpgrade.sections.publish[0].children,[
+  comicsNode,{...stockGraphicNovels,bookStyle:graphicNovelsStyle},customGraphicNovels,
+]);
+assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[catalogV17]},101).novels,[graphicNovelsUpgrade]);
+assert.equal(refreshHouseStyles(graphicNovelsUpgrade),graphicNovelsUpgrade);
+assert.deepEqual([graphicNovelsStyle.trim,graphicNovelsStyle.bodyFont,graphicNovelsStyle.headingFont,
+  graphicNovelsStyle.size,graphicNovelsStyle.leading,graphicNovelsStyle.headingSize],
+  ['7 × 10 in','Balsamiq Sans','Source Sans 3',9.5,1.25,27]);
+const graphicNovelEdition=publication(comicBook,graphicNovelsStyle);
+const graphicNovelHtml=htmlEdition(graphicNovelEdition,graphicNovelsStyle);
+assert.match(graphicNovelHtml,/size:177\.8mm 254mm/);
+assert.match(graphicNovelHtml,/article\.chapter figcaption\{font-style:italic/);
+assert.match(graphicNovelHtml,/figure:not\(\.comic-specimen\):has\(figcaption\) img\{[^}]*max-height:162mm/);
+assert.match(graphicNovelHtml,/article#matter-title-page,article#matter-copyright,article#matter-dedication\{page:titleleaf\}/);
+assert.match(graphicNovelHtml,/article\.chapter\{break-before:page\}/);
+assert.deepEqual(graphicNovelEdition.sections.find(section=>section.kind==='chapter').html,comicLeaves[0].html);
+const graphicNovelEpub=unzipSync(new Uint8Array(await epubEdition(graphicNovelEdition,graphicNovelsStyle).arrayBuffer()));
+assert.match(strFromU8(graphicNovelEpub['Book/section-4.xhtml']),/comic-sheet/);
+assert.match(strFromU8(graphicNovelEpub['Book/nav.xhtml']),/Original page title/);
+assert.deepEqual(graphicNovelEpub['Book/image-1.png'],comicEpub['Book/image-1.png']);
+const graphicNovelWord=unzipSync(new Uint8Array(await (await wordEdition({title:'Graphic novel',author:'',lang:'en',
+  sections:[{id:'caption',title:'Caption',kind:'chapter',html:'<figure><figcaption>At dawn.</figcaption></figure>'}]},
+  graphicNovelsStyle)).arrayBuffer()));
+const graphicNovelWordXml=xml(strFromU8(graphicNovelWord['word/document.xml']));
+const graphicNovelPage=graphicNovelWordXml.getElementsByTagName('w:pgSz')[0];
+assert.equal(graphicNovelPage.getAttribute('w:w'),String(7*1440));
+assert.equal(graphicNovelPage.getAttribute('w:h'),String(10*1440));
+const graphicNovelCaption=[...graphicNovelWordXml.getElementsByTagName('w:p')].find(p=>p.textContent==='At dawn.');
+assert.equal(graphicNovelCaption.getElementsByTagName('w:sz')[0].getAttribute('w:val'),'19');
+assert.equal(graphicNovelCaption.getElementsByTagName('w:i').length,1);
 const {bookFontCss,bookFontAssets}=await import('../src/lib/kachamak/publish-fonts.ts');
 const {readFileSync}=await import('node:fs');
 const staticFaces=['roman','italic','bold','bold-italic'];
@@ -590,7 +631,7 @@ for(const [node,expected] of [[literary,['eb-garamond']],[fantasy,['source-serif
   [science,['eb-garamond','source-sans-3']],[mystery,['source-serif-4']],[thriller,['tinos','source-sans-3']],
   [suspense,['eb-garamond']],[horror,['alegreya','ibm-plex-mono']],[romance,['eb-garamond','nunito']],
   [adventure,['eb-garamond','cormorant-garamond']],[historical,['eb-garamond','forum']],[shortStories,['source-serif-4','oswald']],
-  [poetryNode,['eb-garamond']],[comicsNode,['balsamiq-sans','oswald']]]){
+  [poetryNode,['eb-garamond']],[comicsNode,['balsamiq-sans','oswald']],[graphicNovelsNode,['balsamiq-sans','source-sans-3']]]){
   const s=node.bookStyle,assets=bookFontAssets(s);
   assert.deepEqual(assets.licenses,expected.map(prefix=>prefix+'-LICENSE.txt'));
   assert.deepEqual(assets.faces.map(({file})=>file),expected.flatMap(prefix=>
@@ -624,8 +665,8 @@ for(const node of house().children){
     assert.equal(sampleDOM.querySelectorAll('p.verse br').length,9);
     assert.equal(sampleDOM.querySelectorAll('p.verse.stanza-gap').length,2);
   }
-  if(node.title==='Comics'){
-    assert.equal(sampleDOM.querySelectorAll('figure.comic-specimen .comic-balloon').length,2);
+  if(node.title==='Comics'||node.title==='Graphic Novels'){
+    assert.equal(sampleDOM.querySelectorAll('figure.comic-specimen .comic-balloon').length,node.title==='Comics'?2:1);
     assert.ok(sampleDOM.querySelector('figure.comic-specimen .comic-narration').textContent.trim());
   }
   if(['Comics','Graphic Novels',"Children's Books"].includes(node.title)){
