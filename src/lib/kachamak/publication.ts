@@ -1,5 +1,5 @@
 import {genreSamples} from './genre-samples';
-import {manuscriptEntries,type ManuscriptEntry} from './publish-manuscript';
+import {manuscriptEntries,type ManuscriptSource} from './publish-manuscript';
 import DOMPurify from 'dompurify';
 import type {BookStyle, BlockName, SpecialPage} from './book-style';
 import {captionedArtHeight,fontStacks,glyphs,investingCaptionScale,investingTableScale,pictureBookArtHeight,textbookCaptionScale,textbookMinorHeadingScale,textbookTableScale,trims} from './book-style';
@@ -9,10 +9,15 @@ import {pastedEditorialFormat} from './paste-layout';
 import {academicBibliographyScale,academicFootnotes,academicHangingIndent,academicNoteScale,isBibliography,linkedAcademicFootnotes} from './academic-publication';
 import type {Novel,NoteNode} from './types';
 
-export type Proof = 'Manuscript'|'Title page'|'Chapter opening'|'Body text'|'Scene break'|'Special blocks'|'End matter'|SpecialPage;
+export type Proof = 'Manuscript'|'Chapter opening'|'Body text'|'Scene break'|'Special blocks'|SpecialPage;
 export const proofs:Proof[]=['Manuscript','Title page','Chapter opening','Body text','Scene break','Special blocks','Copyright','Dedication','Contents','About the author','Colophon'];
 export type Leaf={id:string;title:string;kind:'chapter'|'part'|'special';html:string};
 export type Publication={title:string;author:string;lang:string;sections:Leaf[];coverImage?:string};
+type EditionIssueKind='image'|'link'|'hidden'|'empty-folder'|'empty-note'|'cover'|'chapter-art';
+export type EditionIssue={kind:EditionIssueKind;title:string;path?:string;count:number};
+export type PreparedEdition={book:Publication;issues:EditionIssue[];hasContent:boolean};
+export type PublicationSource=ManuscriptSource&Pick<Novel,'title'|'author'|'language'|'gallery'|'cover'>;
+const embeddedImage=(src?:string)=>!!src&&/^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/]+=*$/i.test(src);
 export const escapeText=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 export function chapterNumber(index:number,format:BookStyle['numbering']){
   if(format==='None')return '';
@@ -95,8 +100,10 @@ function formatTextbookExhibits(body:HTMLElement){
   }
   markNumericCells(body);
 }
-function cleanBody(raw:string,book:Novel,sceneBreak:string,targets:Map<string,string>,genre?:BookStyle['sampleGenre']){
-  const el=document.implementation.createHTMLDocument('').createElement('div');
+function cleanBody(raw:string,book:PublicationSource,sceneBreak:string,targets:Map<string,string>|undefined,genre?:BookStyle['sampleGenre'],
+  report?:(kind:EditionIssueKind)=>void,cleanDocument?:Document){
+  if(!raw.trim())return '';
+  const el=(cleanDocument??document.implementation.createHTMLDocument('')).createElement('div');
   raw=portableEditorHtml(raw,book.gallery);
   if(raw.includes('src="gallery:')){
     const template=document.createElement('template');
@@ -121,10 +128,10 @@ function cleanBody(raw:string,book:Novel,sceneBreak:string,targets:Map<string,st
     }
     if(n.tagName==='IMG'){
       const src=projectImageSrc(book.gallery,n.getAttribute('src')??'');
-      if(src && /^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(src))n.setAttribute('src',src);
-      else {n.replaceWith(document.createTextNode(n.getAttribute('alt')??''));continue;}
+      if(src&&embeddedImage(src))n.setAttribute('src',src);
+      else {report?.('image');n.replaceWith(el.ownerDocument.createTextNode(n.getAttribute('alt')??''));continue;}
     }
-    if(n.tagName==='A' && n.getAttribute('href')?.startsWith('#note/')){
+    if(targets&&n.tagName==='A'&&n.getAttribute('href')?.startsWith('#note/')){
       const target=targets.get(n.getAttribute('href')!.slice(6));
       if(target)n.setAttribute('href','#'+target);else n.removeAttribute('href');
     }
@@ -185,7 +192,7 @@ function chapterHead(title:string,index:number,s:BookStyle,art?:string){
     (s.ornament==='None'?'':'<div class="ornament">'+glyphs[s.ornament]+'</div>')+
     (num?'<div class="number">'+escapeText(num)+'</div>':'')+'<h1>'+escapeText(title)+'</h1></header>';
 }
-function special(page:SpecialPage,book:Novel,style:BookStyle,chapters:Leaf[]):Leaf {
+function special(page:SpecialPage,book:PublicationSource,style:BookStyle,chapters:Leaf[]):Leaf {
   const content:Record<SpecialPage,string>={
     'Title page':'<header class="title-page"><h1>'+escapeText(book.title)+'</h1><p>'+escapeText(book.author)+'</p></header>',
     Copyright:paras(style.copyright||('© '+book.author).trim()),
@@ -253,7 +260,7 @@ function bookLanguage(language?:string){
   return named[(language??'').toLowerCase()] || (/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(language??'')?language!:'en');
 }
 export type BinderChapterChoice={node:NoteNode;path:string;ancestors:NoteNode[];number:number};
-export function binderChapterChoices(book:Novel):BinderChapterChoice[]{
+export function binderChapterChoices(book:ManuscriptSource):BinderChapterChoice[]{
   const choices:BinderChapterChoice[]=[];
   let chapterCount=0;
   function visit(nodes:NoteNode[],ancestors:NoteNode[],parentPath:string,parentNumber:number){
@@ -290,7 +297,7 @@ function firstSheetExcerpt(body:HTMLElement){
   }
   return body.innerHTML;
 }
-export function prepareChapterSample(book:Novel,choice:BinderChapterChoice){
+export function prepareChapterSample(book:PublicationSource,choice:BinderChapterChoice){
   const passages:string[]=[];
   const targets=new Map<string,string>();
   function collect(node:NoteNode){
@@ -322,24 +329,13 @@ function artworkOnlyPage(html:string){
   const artwork=images[0].closest('a[href]')??images[0];
   return '<figure class="comic-sheet">'+artwork.outerHTML+'</figure>';
 }
-// Select an opening in export order. Child notes have their own inclusion flags.
-export function projectOpeningSample(book:Novel,entries:ManuscriptEntry[],choices:BinderChapterChoice[]){
-  const visible=new Set(choices.map(c=>c.node.id));
-  const targets=new Map<string,string>();
-  let number=0;
-  for(const {node,included} of entries){
-    if(!included||node.kind==='act')continue;
-    const content=cleanBody(node.content??'',book,'<hr>',targets);
-    if(isPart(node,content))continue;
-    number++;
-    if(visible.has(node.id)&&hasPassage(content))return chapterSample(node.title,number,content);
-  }
-  return null;
+function chapterLayout(title:string,number:number,style:BookStyle,content:string,body:string,art?:string){
+  const artwork=(style.artworkOnlyPages||style.pictureBookPages)?artworkOnlyPage(content):undefined;
+  return artwork??(style.pictureBookPages?'':chapterHead(title,number,style,art))+body;
 }
 export type ChapterSample=ReturnType<typeof prepareChapterSample>;
-export function chapterSpecimen(book:Novel,s:BookStyle,sample:ChapterSample,thumbnail:boolean):Publication{
+export function chapterSpecimen(book:PublicationSource,s:BookStyle,sample:ChapterSample,thumbnail:boolean):Publication{
   const bibliography=s.sampleGenre==='Academic'&&isBibliography(sample.title);
-  const head=s.pictureBookPages||bibliography?'':chapterHead(sample.title,sample.number,s,projectImageSrc(book.gallery,s.chapterImage));
   let body=(thumbnail?sample.excerpt:sample.full).replaceAll('<hr>',divider(s));
   if(s.sampleGenre==='Poetry'||s.sampleGenre==='Investing'||s.sampleGenre==='Textbook'){
     const content=document.createElement('div');content.innerHTML=body;
@@ -353,40 +349,88 @@ export function chapterSpecimen(book:Novel,s:BookStyle,sample:ChapterSample,thum
     if(bibliography)body='<section class="academic-bibliography"><h1>'+escapeText(sample.title)+'</h1>'+body+'</section>';
   }
   return {title:book.title,author:book.author,lang:bookLanguage(book.language),sections:[
-    {id:'binder-sample',kind:'chapter',title:sample.title,html:(s.pictureBookPages?artworkOnlyPage(body):undefined)??head+body}
+    {id:'binder-sample',kind:bibliography?'special':'chapter',title:sample.title,
+      html:bibliography?body:chapterLayout(sample.title,sample.number,s,sample.full,body,projectImageSrc(book.gallery,s.chapterImage))}
   ]};
 }
-export function publication(book:Novel,s:BookStyle,proof:Proof='Manuscript'):Publication{
+export function publication(book:PublicationSource,s:BookStyle,proof:Proof='Manuscript'):Publication{
   if (proof==='Chapter opening'||proof==='Body text'||proof==='Scene break'||proof==='Special blocks'){
     return genreProof(s,proof,projectImageSrc(book.gallery,s.chapterImage));
   }
   if(proof!=='Manuscript')return projectStyleProof(book,s,proof,null);
+  return prepareEdition(book,s).book;
+}
+
+export function prepareEdition(book:PublicationSource,s:BookStyle,rows=manuscriptEntries(book)):PreparedEdition{
+  const issues:EditionIssue[]=[];
+  const cleanDocument=document.implementation.createHTMLDocument('');
   const chapters:Leaf[]=[];let index=0,footnoteNumber=0;
   const academic=s.sampleGenre==='Academic';
-  const art=projectImageSrc(book.gallery,s.chapterImage);
+  const chapterImage=projectImageSrc(book.gallery,s.chapterImage);
+  const art=embeddedImage(chapterImage)?chapterImage:undefined;
+  const coverImage=projectImageSrc(book.gallery,book.cover?.image);
+  if(book.cover?.image&&!embeddedImage(coverImage))issues.push({kind:'cover',title:'Cover image',count:1});
+  if(s.chapterImage&&!art)issues.push({kind:'chapter-art',title:'Chapter image',count:1});
+  const entries=rows.filter(row=>row.included).map((row,i)=>{
+    const {node,parentPath}=row;
+    const counts=new Map<EditionIssueKind,number>();
+    const report=(kind:EditionIssueKind)=>counts.set(kind,(counts.get(kind)??0)+1);
+    const content=cleanBody(node.content??'',book,divider(s),undefined,s.sampleGenre,report,cleanDocument);
+    return {row,id:'entry-'+i,content,hasContent:hasPassage(content),report,recordIssues:()=>{
+      for(const [kind,count] of counts)issues.push({kind,title:node.title,path:parentPath,count});
+    }};
+  });
+  const byNote=new Map(entries.map(entry=>[entry.row.node.id,entry]));
+  const skipped=new Set<string>();
+  function hasSection(node:NoteNode):boolean{
+    let children=false;
+    for(const child of node.children)children=hasSection(child)||children;
+    const entry=byNote.get(node.id);
+    if(!entry)return children;
+    if(node.kind==='folder'&&!entry.hasContent&&!children){skipped.add(node.id);return false;}
+    return true;
+  }
+  for(const node of book.sections.binder??[])hasSection(node);
   const targets=new Map<string,string>();
-  const entries=manuscriptEntries(book).filter(row=>row.included);
-  entries.forEach(({node},i)=>targets.set(node.id,'entry-'+i));
-  for(const {node} of entries){
-    const content=cleanBody(node.content??'',book,divider(s),targets,s.sampleGenre);
+  for(const {row:{node},id} of entries)if(!skipped.has(node.id))targets.set(node.id,id);
+  let hasContent=false;
+  for(const entry of entries){
+    const {row:{node,hidden},id,report,recordIssues}=entry;
+    if(skipped.has(node.id)){
+      report('empty-folder');recordIssues();continue;
+    }
+    if(hidden)report('hidden');
+    let {content}=entry;
+    if(content.includes('href="#note/')){
+      const body=cleanDocument.createElement('div');body.innerHTML=content;
+      for(const link of body.querySelectorAll('a[href^="#note/"]')){
+        const target=targets.get(link.getAttribute('href')!.slice(6));
+        if(target)link.setAttribute('href','#'+target);
+        else {link.removeAttribute('href');report('link');}
+      }
+      content=body.innerHTML;
+    }
     const part=isPart(node,content);
-    const bibliography=academic&&isBibliography(node.title)&&hasPassage(content);
-    const leaf:Leaf={id:targets.get(node.id)!,title:node.title,kind:bibliography?'special':part?'part':'chapter',html:''};
-    const artwork=!part&&(s.artworkOnlyPages||s.pictureBookPages)?artworkOnlyPage(content):undefined;
+    if(!part&&!entry.hasContent&&(!node.children.length||s.pictureBookPages))report('empty-note');
+    if(entry.hasContent)hasContent=true;
+    const bibliography=academic&&isBibliography(node.title)&&entry.hasContent;
+    const leaf:Leaf={id,title:node.title,kind:bibliography?'special':part?'part':'chapter',html:''};
     if(!part&&!bibliography)index++;
     leaf.html=bibliography?'<section class="academic-bibliography"><h1>'+escapeText(node.title)+'</h1>'+content+'</section>':
       part?'<h1>'+escapeText(node.title)+'</h1>'+content:
-      artwork??(s.pictureBookPages?'':chapterHead(node.title,index,s,art))+openingBody(content,s.sampleGenre==='Poetry').innerHTML;
+      chapterLayout(node.title,index,s,content,openingBody(content,s.sampleGenre==='Poetry').innerHTML,art);
     if(academic){
       const formatted=academicFootnotes(leaf.html,leaf.id,footnoteNumber);
       leaf.html=formatted.html;footnoteNumber=formatted.number;
     }
     chapters.push(leaf);
+    recordIssues();
   }
   const front=s.pages.filter(p=>!['About the author','Colophon'].includes(p));
   const back=s.pages.filter(p=>['About the author','Colophon'].includes(p));
-  return {title:book.title,author:book.author,lang:bookLanguage(book.language),coverImage:projectImageSrc(book.gallery,book.cover?.image),
-    sections:[...front.map(p=>special(p,book,s,chapters)),...chapters,...back.map(p=>special(p,book,s,chapters))]};
+  return {hasContent,issues,book:{title:book.title,author:book.author,lang:bookLanguage(book.language),
+    coverImage:embeddedImage(coverImage)?coverImage:undefined,
+    sections:[...front.map(p=>special(p,book,s,chapters)),...chapters,...back.map(p=>special(p,book,s,chapters))]}};
 }
 // Share the opening (right-hand) margins with the paged print layout.
 export function pageMargins(s:BookStyle){
@@ -397,9 +441,9 @@ function specialBlocks(body:HTMLElement,s:BookStyle){
     (s.sampleGenre==='Textbook'||s.sampleGenre==='Self-Help'?',figure,ol':s.sampleGenre==='Investing'?',figure':'');
   return Array.from(body.querySelectorAll(selector)).filter(n=>!n.parentElement?.closest(selector)).map(n=>n.outerHTML).join('');
 }
-export function projectStyleProof(book:Novel,s:BookStyle,proof:Proof,sample:ChapterSample|null,thumbnail=false):Publication{
+export function projectStyleProof(book:PublicationSource,s:BookStyle,proof:Proof,sample:ChapterSample|null,thumbnail=false,edition?:Publication):Publication{
   const model:Publication={title:book.title,author:book.author,lang:bookLanguage(book.language),sections:[]};
-  if(proof==='Manuscript')return publication(book,s);
+  if(proof==='Manuscript')return edition??publication(book,s);
   if(proof==='Chapter opening'&&sample)return chapterSpecimen(book,s,sample,thumbnail);
   if(proof==='Chapter opening'||proof==='Title page')return {...model,sections:[special('Title page',book,s,[])]};
   if(proof==='Body text'||proof==='Scene break'||proof==='Special blocks'){
@@ -415,8 +459,8 @@ export function projectStyleProof(book:Novel,s:BookStyle,proof:Proof,sample:Chap
     if(html)model.sections.push({id:'binder-passage',kind:'special',title:sample.title,html:html.replaceAll('<hr>',divider(s))});
     return model;
   }
-  const contents=proof==='Contents'?manuscriptEntries(book).filter(row=>row.included).map(({node},i)=>({id:'entry-'+i,title:node.title,kind:'chapter' as const,html:''})):[];
-  return {...model,sections:[special(proof==='End matter'?'About the author':proof,book,s,contents)]};
+  const contents=proof==='Contents'?(edition??prepareEdition(book,s).book).sections.filter(section=>section.id.startsWith('entry-')):[];
+  return {...model,sections:[special(proof,book,s,contents)]};
 }
 export function bookCss(s:BookStyle,medium:'print'|'screen'|'ebook'){
   const print=medium==='print',reader=medium==='ebook';

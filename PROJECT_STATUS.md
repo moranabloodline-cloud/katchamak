@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-03 — Pouzdaniji Publish izvoz.** Pregled pre izvoza prikazuje redosled sekcija i upozorenja za slike, linkove, skrivene izabrane stavke i prazne strane. Prazni folderi bez izabranog sadržaja se preskaču. Binder pregled i izvoz dele pravilo za strane sa samo ilustracijom. PDF priprema ima otkazivanje, rok i ponovni pokušaj. House Styles koristi ID foldera, a provere EPUBCheck i gotovih PDF-ova pokrivaju roman, strip, monografiju i udžbenik.
+
 > **2026-12-03 — Publish pregled stilova.** Žanrovski uzorci se otvaraju podrazumevano. Isti birač nudi Binder hijerarhiju sa sklopljenim granama i pretragom. Minijature čekaju svoj dokument i fontove, a promene izbora u levom stablu primenjuju se pre prikaza.
 
 > **2026-12-03 — Textbook u Publishu.** Stil formata 7 × 10 in koristi Tinos 11,5/14,95 pt za tekst i Source Sans 3 Bold za naslove poglavlja od 28 pt, podnaslove od 14 pt i niže podnaslove od 12 pt. Tabele imaju natpis iznad, desno poravnate brojeve i zaglavlje koje se ponavlja pri prelomu. Ilustracija i opis prelamaju se zajedno. Zadaci koriste numerisane liste. Katalog v27 dodaje stil u postojeći House styles.
@@ -1028,6 +1030,13 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-03 — Publish pregled izvoza i oporavak PDF-a
+
+- Publish formira izdanje jednom za pregled i izvoz. Eksplicitno uključene skrivene stavke se prijavljuju, dok su podrazumevano izostavljene. Nedostajuće slike i linkovi prijavljuju se uz naslov Binder stavke. Provera ne menja sadržaj rukopisa.
+- Dugme New folder uklonjeno je iz radne površine. Desni panel prilagođava redove užoj širini i koristi preciznije nazive. Stara automatska pretraga uzorka i neaktivni End matter više nisu u kodu.
+- Store v112 pamti ID House Styles foldera radi zadržavanja hijerarhije, ID-jeva i korisničkih podešavanja pri nadogradnji. Provere objave pokreću Publish regresije, EPUBCheck i pregled dimenzija, teksta i fontova gotovih PDF-ova.
+- Na izolovanom primeru potvrđeni su upozorenje pre izvoza, otkazivanje, istek roka i uspešan ponovni pokušaj PDF-a. Prvi prelom 882 strane (40 poglavlja i 400 scena) trajao je 19–23 sekunde u lokalnom Chromiumu. Provera izvoza gotovog pregleda otvorila se za oko jednu sekundu uz isti prelom.
 
 - **2026-12-03 — Brz pregled stilova i Binder poređenje.** [Atticus](https://www.atticus.io/tutorial/quick-start-guide/) odvaja pregled od podešavanja i izvoza, a [Vellum](https://help.vellum.pub/preview/) omogućava izbor poglavlja u pregledu. Pregledani su i [Reedsy Studio](https://reedsy.com/studio/format-a-book/), [Pressbooks](https://github.com/pressbooks/pressbooks), [Byte-Sized Book Formatter](https://github.com/bytesizedbooksmith/byte-sized-book-formatter) i [Jutoh](https://www.jutoh.com/specifications.html). Draftopus zadržava Binder kao izvor rukopisa. Uzorci koriste isti sačuvani stil u galeriji i u Proof prikazu, a osamljene ilustracije i tekst slikovnice prate njen prelom. Pretraga sužava izbor po naslovu i precima i prikazuje prvih 60 poklapanja. Kontekst i identitet izvora određuju okvir pregleda pre prikaza. Kataloška i skladišna šema su iste.
 

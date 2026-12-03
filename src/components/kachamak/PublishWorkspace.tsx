@@ -7,7 +7,7 @@ import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@/components/ui/dia
 import {DropdownMenu,DropdownMenuTrigger,DropdownMenuContent,DropdownMenuItem} from '@/components/ui/dropdown-menu';
 import {baseStyle,fontStacks,trims,type BookStyle} from '@/lib/kachamak/book-style';
 import {bookFontCss} from '@/lib/kachamak/publish-fonts';
-import {binderChapterChoices,bookArticles,bookCss,defaultSampleGenre,escapeText,pageMargins,projectStyleProof,prepareChapterSample,proofs,publication,type ChapterSample,type Proof} from '@/lib/kachamak/publication';
+import {binderChapterChoices,bookArticles,bookCss,defaultSampleGenre,escapeText,pageMargins,projectStyleProof,prepareChapterSample,prepareEdition,proofs,publication,type ChapterSample,type Proof,type Publication,type PublicationSource} from '@/lib/kachamak/publication';
 import {houseStyleCatalogVersion,withGenreSample} from '@/lib/kachamak/house-styles';
 import {galleryImage,galleryImageRef} from '@/lib/kachamak/project-image';
 import {findNode,locateNode} from '@/lib/kachamak/utils';
@@ -17,6 +17,7 @@ import {PublishManuscript} from './PublishManuscript';
 import {manuscriptEntries} from '@/lib/kachamak/publish-manuscript';
 import {PublishTools} from './PublishTools';
 import {PublishSamplePicker} from './PublishSamplePicker';
+import {PublishExportReview,type PublishFormat} from './PublishExportReview';
 import {proofDocument,PublishProof,previewModes,type PreviewMode} from './PublishProof';
 
 const btn='inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border border-white/15 px-2.5 py-1.5 text-xs hover:bg-white/5 disabled:opacity-40';
@@ -25,8 +26,8 @@ type StyleCard={name:string;style:BookStyle;node:NoteNode};
 function styleCards(nodes:NoteNode[]):StyleCard[]{
   return nodes.flatMap(node=>node.hidden?[]:node.bookStyle?[{name:node.title,style:node.bookStyle,node}]:styleCards(node.children));
 }
-function styleProof(book: Novel, style: BookStyle, proof: Proof, comparison: ChapterSample | null, thumbnail = false) {
-  if (comparison) return projectStyleProof(book, style, proof, comparison, thumbnail);
+function styleProof(book:PublicationSource,style:BookStyle,proof:Proof,comparison:ChapterSample|null,thumbnail=false,edition?:Publication) {
+  if(comparison||edition) return projectStyleProof(book,style,proof,comparison,thumbnail,edition);
   return publication(book, style, proof);
 }
 function MiniatureFrame({name,source,width,height,scale}:{name:string;source:string;width:number;height:number;scale:number}){
@@ -41,7 +42,7 @@ function MiniatureFrame({name,source,width,height,scale}:{name:string;source:str
       });
     }}/>;
 }
-function Miniature({book,entry,comparison,selected,choose}:{book:Novel;entry:StyleCard;comparison:ChapterSample|null;selected:boolean;choose:()=>void}){
+function Miniature({book,entry,comparison,selected,choose}:{book:PublicationSource;entry:StyleCard;comparison:ChapterSample|null;selected:boolean;choose:()=>void}){
   const holder=useRef<HTMLDivElement>(null),[width,setWidth]=useState(0);
   useLayoutEffect(()=>{
     const element=holder.current;
@@ -85,14 +86,17 @@ export function PublishWorkspace({novel,selected,rootId,zoom,toolsHost,inspector
     return choices;
   },[books,novel.id]);
   const needsHouseStyles=(novel.publishStyleCatalogVersion??0)<houseStyleCatalogVersion;
-  const rows=useMemo(()=>manuscriptEntries(novel),[novel]);
-  const chapterChoices=useMemo(()=>binderChapterChoices(novel),[novel]);
+  const binder=novel.sections.binder;
+  const {title,author,language,cover,gallery:assets,publishManuscript}=novel;
+  const manuscript=useMemo(()=>({title,author,language,cover,gallery:assets,publishManuscript,sections:{binder}}),
+    [title,author,language,cover,assets,publishManuscript,binder]);
+  const rows=useMemo(()=>manuscriptEntries(manuscript),[manuscript]);
+  const chapterChoices=useMemo(()=>binderChapterChoices(manuscript),[manuscript]);
   const [comparisonId,setComparisonId]=useState<string|null>(null);
   const selectedChapter=chapterChoices.find(choice=>choice.node.id===comparisonId);
-  const comparison=useMemo(()=>selectedChapter?prepareChapterSample(novel,selectedChapter):null,[novel,selectedChapter]);
+  const comparison=useMemo(()=>selectedChapter?prepareChapterSample(manuscript,selectedChapter):null,[manuscript,selectedChapter]);
   useEffect(()=>{if(comparisonId&&!selectedChapter)setComparisonId(null);},[comparisonId,selectedChapter]);
   const includedRows=useMemo(()=>rows.filter(row=>row.included),[rows]);
-  const hasContents=includedRows.length>0;
   const [focusNote,setFocusNote]=useState<string|null>(null);
   const focusIndex=includedRows.findIndex(row=>row.node.id===focusNote);
   const anchor=inspector==='manuscript'&&focusIndex>=0?'entry-'+focusIndex:undefined;
@@ -107,7 +111,8 @@ export function PublishWorkspace({novel,selected,rootId,zoom,toolsHost,inspector
   const print = previewMode === 'Print';
   const [darkReader,setDarkReader]=useState(false);
   const [saving,setSaving]=useState(false),[styleName,setStyleName]=useState(''),[destination,setDestination]=useState('');
-  const [busy,setBusy]=useState(false),[pdfStyleId,setPdfStyleId]=useState<string|null>(null);
+  const [busy,setBusy]=useState(false),[reviewFormat,setReviewFormat]=useState<PublishFormat|null>(null);
+  const [pdfRequest,setPdfRequest]=useState<{styleId:string;book:Publication}|null>(null);
   const [proofAttempt,retryProof]=useReducer((count:number)=>count+1,0);
   const [loadedProofRevision,notifyProofLoaded]=useReducer((count:number)=>count+1,0);
   const frame=useRef<HTMLIFrameElement>(null);
@@ -120,7 +125,8 @@ export function PublishWorkspace({novel,selected,rootId,zoom,toolsHost,inspector
     setView({selectionId,inspector,gallery:enteredManuscript?false:moved?!saved:gallery,
       proof:enteredManuscript?'Manuscript':moved&&gallery&&saved?'Chapter opening':proof});
     if(moved&&saved&&selectionId)setGalleryStyleId(selectionId);
-    if(moved&&pdfStyleId)setPdfStyleId(null);
+    if(moved&&pdfRequest)setPdfRequest(null);
+    if(moved&&reviewFormat)setReviewFormat(null);
   }
   const show=(nextGallery:boolean,nextProof:Proof=proof,nextId=selectionId,nextInspector=inspector)=>
     setView({selectionId:nextId,inspector:nextInspector,gallery:nextGallery,proof:nextProof});
@@ -134,88 +140,104 @@ export function PublishWorkspace({novel,selected,rootId,zoom,toolsHost,inspector
   const hasStyle=!!entry;
   const styleId=entry?.node.id;
   const options=treeOptions(roots);
+  const needsEdition=!!reviewFormat||!!pdfRequest||(!gallery&&(proof==='Manuscript'||proof==='Contents'));
+  const edition=useMemo(()=>needsEdition&&hasStyle?prepareEdition(manuscript,s,rows):null,[needsEdition,hasStyle,manuscript,s,rows]);
   const source=useMemo(()=>{
     if(gallery||!hasStyle)return '';
-    const book=styleProof(novel,s,proof,comparison);
+    const book=styleProof(manuscript,s,proof,comparison,false,proof==='Manuscript'||proof==='Contents'?edition?.book:undefined);
+    if(!book)return '';
     if(!book.sections.length)return '';
     return proofDocument(book,s,print,previewMode === 'Print' ? undefined : previewMode);
-  },[novel,s,proof,print,previewMode,gallery,comparison,hasStyle]);
+  },[manuscript,s,proof,print,previewMode,gallery,comparison,hasStyle,edition]);
   const compare=(id:string|null)=>{
-    setComparisonId(id);show(gallery,'Chapter opening');setPdfStyleId(null);
+    setComparisonId(id);show(gallery,'Chapter opening');setPdfRequest(null);
   };
   const open=(card:StyleCard)=>{
     setGalleryStyleId(card.node.id);
     useKachamak.getState().select(card.node.id);
-    onInspect('tools');setPdfStyleId(null);
+    onInspect('tools');setPdfRequest(null);
     show(false,'Chapter opening',card.node.id,'tools');
   };
   const change=(next:BookStyle)=>{
     const state=useKachamak.getState();
     if(!entry)return;
-    setPdfStyleId(null);
+    setPdfRequest(null);
     state.updateNode('publish',entry.node.id,{bookStyle:next});
     if(!saved)state.select(entry.node.id);
     if(gallery)setPreviewMode('Print');
     show(false,gallery?'Chapter opening':proof,entry.node.id);
   };
   const saveAs=()=>{setDestination(folder?.id??'');setStyleName(entry?entry.name+' copy':'New style');setSaving(true);};
-  const inspect=(v:Proof)=>{setPdfStyleId(null);show(false,v);};
-  const download=async(format:'PDF'|'EPUB'|'DOCX'|'HTML')=>{
-    if(!entry)return;
-    if(!hasContents){toast.error('Select at least one Binder item in Manuscript.');return;}
+  const inspect=(v:Proof)=>{setPdfRequest(null);show(false,v);};
+  const printProof=()=>{
+    try{frame.current?.contentWindow?.print();}
+    catch{toast.error('The print dialog could not open. Try Print / Save PDF again.');}
+  };
+  const download=async()=>{
+    const format=reviewFormat;
+    if(!format||!entry||!edition?.hasContent)return;
+    setReviewFormat(null);
     if(format==='PDF'){
       if(!gallery&&print&&proof==='Manuscript'){
-        const proofFrame=frame.current;
-        const status=proofFrame?.contentDocument?.documentElement.dataset.ready;
-        if(status==='yes'){proofFrame?.contentWindow?.print();return;}
+        const status=frame.current?.dataset.proofStatus;
+        if(status==='yes'){printProof();return;}
         if(status==='error')retryProof();
       }
-      setPreviewMode('Print');show(false,'Manuscript');setPdfStyleId(entry.node.id);return;
+      setPreviewMode('Print');show(false,'Manuscript');setPdfRequest({styleId:entry.node.id,book:edition.book});return;
     }
     setBusy(true);
-    try{await (await import('@/lib/kachamak/publish-export')).exportEdition(format,publication(novel,s),s);}
-    catch{toast.error('The edition could not be exported. Please try again.');}finally{setBusy(false);}
+    try{await (await import('@/lib/kachamak/publish-export')).exportEdition(format,edition.book,s);}
+    catch{toast.error('The '+format+' export failed. Try exporting again.');}finally{setBusy(false);}
   };
   useEffect(()=>{
-    if(!pdfStyleId)return;
-    if(pdfStyleId!==styleId||!hasContents){setPdfStyleId(null);return;}
+    if(!pdfRequest)return;
+    if(pdfRequest.styleId!==styleId||pdfRequest.book!==edition?.book||!edition.hasContent){
+      setPdfRequest(null);
+      toast.message('The edition changed. Review the PDF export again.');
+      return;
+    }
     if(!print||gallery||proof!=='Manuscript')return;
-    const proofFrame=frame.current;
-    const status=proofFrame?.contentDocument?.documentElement.dataset.ready;
+    const status=frame.current?.dataset.proofStatus;
     if(status!=='yes'&&status!=='error')return;
-    setPdfStyleId(null);
-    if(status==='yes')proofFrame?.contentWindow?.print();
-    else toast.error('PDF pagination failed. Use Print / Save PDF to retry.');
-  },[pdfStyleId,styleId,hasContents,loadedProofRevision,print,gallery,proof]);
-  const group=(items:StyleCard[])=>items.length>0&&<section className="mb-7"><div className="grid gap-3" style={{gridTemplateColumns:"repeat(auto-fill,minmax(min(100%,232px),1fr))"}}>{items.map(card=><Miniature key={card.node.id} book={novel} entry={card} comparison={comparison} selected={card.node.id===entry?.node.id} choose={()=>open(card)}/>)}</div></section>;
+    setPdfRequest(null);
+    if(status==='yes')printProof();
+    else toast.error('PDF preparation stopped. Try Print / Save PDF again.');
+  },[pdfRequest,styleId,edition,loadedProofRevision,print,gallery,proof]);
+  const installStyles=()=>{
+    useKachamak.getState().installPublishStyles(novel.id);
+    const book=useKachamak.getState().novels.find(book=>book.id===novel.id);
+    if((book?.publishStyleCatalogVersion??0)<houseStyleCatalogVersion)toast.error('The house styles folder could not be identified. Restore it from Trash if it was removed.');
+  };
+  const group=(items:StyleCard[])=>items.length>0&&<section className="mb-7"><div className="grid gap-3" style={{gridTemplateColumns:"repeat(auto-fill,minmax(min(100%,232px),1fr))"}}>{items.map(card=><Miniature key={card.node.id} book={manuscript} entry={card} comparison={comparison} selected={card.node.id===entry?.node.id} choose={()=>open(card)}/>)}</div></section>;
   return <>
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-white/10 px-3 py-2">
         <button className={btn+' md:hidden'} onClick={onShowTree} aria-label="Style folders"><FolderTree className="size-4"/></button>
-        <button className={btn+(gallery?active:'')} onClick={()=>{const id=folder?.id??null;setPdfStyleId(null);setGalleryStyleId(entry?.node.id);onInspect('tools');useKachamak.getState().select(id);show(true,proof,id,'tools');}}><Grid2X2 className="size-3.5"/>Styles</button>
+        <button className={btn+(gallery?active:'')} onClick={()=>{const id=folder?.id??null;setPdfRequest(null);setGalleryStyleId(entry?.node.id);onInspect('tools');useKachamak.getState().select(id);show(true,proof,id,'tools');}}><Grid2X2 className="size-3.5"/>Styles</button>
         <button disabled={!entry} className={btn+(!gallery?active:'')} onClick={()=>{if(gallery&&entry)open(entry);}}><BookOpen className="size-3.5"/>Proof</button>
         {(gallery||proof==='Chapter opening')&&<div role="group" aria-label="Style samples" className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 border-l border-white/10 pl-2 max-sm:order-last max-sm:w-full max-sm:border-0 max-sm:pl-0">
           <PublishSamplePicker roots={novel.sections.binder??[]} choices={chapterChoices} selected={selectedChapter} choose={compare} triggerClass={btn+' bg-background'}/>
         </div>}
-        {comparison&&!comparison.full&&(gallery||proof==='Chapter opening')&&<span role="status" className="text-xs text-muted-foreground">This chapter has no text yet.</span>}
+        {comparison&&!comparison.full&&(gallery||proof==='Chapter opening')&&<span role="status" className="text-xs text-muted-foreground">This Binder item is empty.</span>}
         <span className="min-w-1 flex-1"/>
         <button className={btn+' lg:hidden'} onClick={onShowTools} aria-label="Show style tools"><Settings2 className="size-4"/></button>
-        <DropdownMenu><DropdownMenuTrigger asChild><button data-demo-edit-action disabled={busy||!!pdfStyleId||!hasContents||!entry} title={!entry?'Choose a book style':!hasContents?'Select at least one Binder item in Manuscript':undefined} className={btn}>{pdfStyleId?'Preparing PDF…':busy?'Exporting…':'Export book'}<Download className="size-3.5"/></button></DropdownMenuTrigger>
-          <DropdownMenuContent align="end">{(['PDF','EPUB','DOCX','HTML'] as const).map(f=><DropdownMenuItem key={f} onSelect={()=>void download(f)}>{f==='PDF'?'Print / Save PDF':f}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
+        {pdfRequest&&<button type="button" className={btn} onClick={()=>setPdfRequest(null)}>Cancel PDF</button>}
+        <DropdownMenu><DropdownMenuTrigger asChild><button data-demo-edit-action disabled={busy||!!pdfRequest||!entry} title={!entry?'Choose a book style':undefined} className={btn}>{pdfRequest?'Preparing PDF…':busy?'Exporting…':'Export book'}<Download className="size-3.5"/></button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end">{(['PDF','EPUB','DOCX','HTML'] as const).map(f=><DropdownMenuItem key={f} onSelect={()=>setReviewFormat(f)}>{f==='PDF'?'Print / Save PDF':f}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
       </div>
-      {gallery?<div className="kachamak-scroll min-h-0 flex-1 overflow-auto p-5" style={{zoom}}><div className="mb-5 flex flex-wrap items-center justify-between gap-2"><h1 className="text-xl font-semibold">{folder?.title??'Book styles'}</h1><div className="flex flex-wrap gap-2">{needsHouseStyles&&<button type="button" className={btn} onClick={()=>useKachamak.getState().installPublishStyles(novel.id)}>{novel.publishStyleCatalogVersion||novel.publishStylesInstalled?'Update House styles':'Add House styles'}</button>}<button className={btn} onClick={()=>{useKachamak.getState().addNode('publish',folder?.id??null,'folder','New folder');}}>New folder</button>{otherStyles.length>0&&<button className={btn} onClick={()=>setImporting(true)}>Use style from another book</button>}</div></div>
-        {savedCards.length?group(savedCards):<button className={btn} onClick={saveAs}>Create a style in this folder</button>}
+      {gallery?<div className="kachamak-scroll min-h-0 flex-1 overflow-auto p-5" style={{zoom}}><div className="mb-5 flex flex-wrap items-center justify-between gap-2"><h1 className="text-xl font-semibold">{folder?.title??'Book styles'}</h1><div className="flex flex-wrap gap-2">{needsHouseStyles&&<button type="button" className={btn} onClick={installStyles}>{novel.publishStyleCatalogVersion||novel.publishStylesInstalled?'Update house styles':'Add house styles'}</button>}{otherStyles.length>0&&<button className={btn} onClick={()=>setImporting(true)}>Copy style from another book</button>}</div></div>
+        {savedCards.length?group(savedCards):<button className={btn} onClick={saveAs}>Create style</button>}
       </div>:<>
         <div className="flex shrink-0 flex-wrap items-center gap-2 px-3 py-2 text-xs">
           <strong className="mr-auto truncate">{entry?.name??"Book proof"}</strong>
           <select aria-label="Preview content" className={btn+' bg-background'} value={proof} onChange={e=>inspect(e.target.value as Proof)}>{proofs.map(v=><option key={v} value={v}>{v==='Chapter opening'?(comparison?'Binder excerpt':(s.sampleGenre??defaultSampleGenre)+' sample'):v}</option>)}</select>
           <select aria-label="Preview mode" className={btn+' bg-background'} value={previewMode} onChange={event=>{
-            setPdfStyleId(null);
+            setPdfRequest(null);
             setPreviewMode(event.target.value as PreviewMode);
           }}>{previewModes.map(mode=><option key={mode}>{mode}</option>)}</select>
           {!print&&<button type="button" className={btn} aria-pressed={darkReader} aria-label="Dark reader preview" title={darkReader?'Use light reader background':'Use dark reader background'} onClick={()=>setDarkReader(!darkReader)}>{darkReader?<Sun className="size-3.5"/>:<Moon className="size-3.5"/>}</button>}
         </div>
-        {!entry?<p className="p-5 text-sm text-muted-foreground">Choose a style to preview the book.</p>:proof==='Manuscript'&&!hasContents?<p className="p-5 text-sm text-muted-foreground">Select a Binder chapter or note in Manuscript to preview the book.</p>:!source?<p role="status" className="p-5 text-sm text-muted-foreground">{proof==='Scene break'?'Choose a Binder excerpt with a scene break.':proof==='Special blocks'?'Choose a Binder excerpt with special blocks.':'This chapter has no text yet.'}</p>:<PublishProof key={proofAttempt+':'+styleId+':'+source} anchor={anchor} source={source} mode={previewMode} darkReader={darkReader} frameRef={frame} onLoaded={notifyProofLoaded} zoom={zoom}/>}
+        {!entry?<p className="p-5 text-sm text-muted-foreground">Choose a style to preview the book.</p>:proof==='Manuscript'&&!edition?.hasContent?<p className="p-5 text-sm text-muted-foreground">Select a Binder item with text or an available image in Manuscript to preview the book.</p>:!source?<p role="status" className="p-5 text-sm text-muted-foreground">{proof==='Scene break'?'This excerpt has no scene break.':proof==='Special blocks'?'This excerpt has no special blocks.':'This Binder item is empty.'}</p>:<PublishProof key={proofAttempt+':'+styleId+':'+source} anchor={anchor} source={source} mode={previewMode} darkReader={darkReader} frameRef={frame} onLoaded={notifyProofLoaded} onRetry={retryProof} zoom={zoom}/>}
       </>}
     </div>
     {toolsHost&&createPortal(inspector==='manuscript'?<PublishManuscript book={novel} rows={rows} change={action=>{
@@ -226,7 +248,10 @@ export function PublishWorkspace({novel,selected,rootId,zoom,toolsHost,inspector
       }else setFocusNote(null);
       inspect('Manuscript');useKachamak.getState().changePublishManuscript(novel.id,action);
     }}/>:entry?<PublishTools novel={novel} name={entry.name} style={s} change={change} save={saveAs} inspect={inspect} print={gallery||print}/>:<button className={btn} onClick={saveAs}>Create style</button>,toolsHost)}
-    <Dialog open={importing} onOpenChange={setImporting}><DialogContent aria-describedby={undefined}><DialogHeader><DialogTitle>Use style from another book</DialogTitle></DialogHeader>
+    <PublishExportReview format={reviewFormat} edition={edition} close={()=>setReviewFormat(null)} confirm={()=>void download()} edit={()=>{
+      setReviewFormat(null);setPdfRequest(null);onShowTools();onInspect('manuscript');show(false,'Manuscript',selectionId,'manuscript');
+    }}/>
+    <Dialog open={importing} onOpenChange={setImporting}><DialogContent aria-describedby={undefined}><DialogHeader><DialogTitle>Copy style from another book</DialogTitle></DialogHeader>
       <div className="grid max-h-[60vh] gap-2 overflow-y-auto">{otherStyles.map(item=><button key={item.book.id+':'+item.node.id} className={btn+' justify-start text-left'} onClick={()=>{
         const style={...withGenreSample(item.node.bookStyle!,item.node.title)};
         if(style.chapterImage){
@@ -238,7 +263,7 @@ export function PublishWorkspace({novel,selected,rootId,zoom,toolsHost,inspector
         const id=useKachamak.getState().addNode('publish',folder?.id??null,{bookStyle:style},item.node.title);
         if(id){setImporting(false);show(false,'Chapter opening',id);}
       }}>{item.path}</button>)}</div></DialogContent></Dialog>
-    <Dialog open={saving} onOpenChange={setSaving}><DialogContent aria-describedby={undefined}><DialogHeader><DialogTitle>Save as style</DialogTitle></DialogHeader>
+    <Dialog open={saving} onOpenChange={setSaving}><DialogContent aria-describedby={undefined}><DialogHeader><DialogTitle>{entry?'Save as new style':'Create style'}</DialogTitle></DialogHeader>
       <form className="grid gap-4" onSubmit={e=>{e.preventDefault();const name=styleName.trim();if(!name)return;
         const id=useKachamak.getState().addNode('publish',destination||null,{bookStyle:s},name);if(id){setSaving(false);show(false,'Chapter opening',id);}
       }}><label className="grid gap-1 text-sm">Style name<input autoFocus required maxLength={200} className={btn+' bg-background'} value={styleName} onChange={e=>setStyleName(e.target.value)}/></label>

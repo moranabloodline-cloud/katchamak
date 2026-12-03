@@ -1,6 +1,7 @@
 import {baseStyle, type BookStyle} from './book-style';
 import {houseGenres, type HouseGenre} from './house-genres';
 import {DEFAULT_NOTE_ICON, type NoteNode, type Novel} from './types';
+import {findNode} from './utils';
 
 export const houseStyleCatalogVersion = 27;
 export const previousHouseStyleNames = new Set(['Folio','Briar','Signal','Vesper','Quarto','Solstice']);
@@ -459,11 +460,15 @@ function hasTextbookStyle(nodes:NoteNode[],id:string):boolean{
 
 export function refreshHouseStyles(book:Novel): Novel {
   const version=book.publishStyleCatalogVersion??0;
-  if(version<2 || version>=houseStyleCatalogVersion)return book;
+  if(version<2)return book;
   const original=book.sections.publish??[];
   const nodes=version===2?attachGenreSamples(original):original;
-  const candidates=nodes.filter(node=>node.kind==='folder'&&node.title==='House styles');
-  const library=candidates.length===1?candidates[0]:undefined;
+  const library=book.publishStyleLibraryId?findNode(nodes,book.publishStyleLibraryId):identifyLegacyLibrary(nodes);
+  if(!library||library.kind!=='folder')return book;
+  const publishStyleLibraryId=library.id;
+  if(version>=houseStyleCatalogVersion){
+    return book.publishStyleLibraryId===publishStyleLibraryId?book:{...book,publishStyleLibraryId};
+  }
   const replacements=new Map<NoteNode,BookStyle>();
   if(library){
     for(const revision of revisions){
@@ -488,10 +493,47 @@ export function refreshHouseStyles(book:Novel): Novel {
       children=[...children,{id,title:textbook.name,kind:'doc',icon:DEFAULT_NOTE_ICON,createdAt:now,updatedAt:now,
         synopsis:'',notes:'',content:'',status:'',label:'',children:[],bookStyle:structuredClone(textbook.style)}];
     }
-    if(children!==library.children)publish=nodes.map(node=>node===library?{...node,children}:node);
+    if(children!==library.children)publish=replaceLibrary(nodes,library,{...library,children});
   }
   const trash=version===2?book.trash.map(item=>item.section==='publish'?{...item,node:attachGenreSamples([item.node])[0]}:item):book.trash;
-  return {...book,sections:{...book.sections,publish},trash,publishStyleCatalogVersion:houseStyleCatalogVersion};
+  return {...book,sections:{...book.sections,publish},trash,publishStyleLibraryId,publishStyleCatalogVersion:houseStyleCatalogVersion};
+}
+
+function identifyLegacyLibrary(roots:NoteNode[]):NoteNode|undefined{
+  const named:NoteNode[]=[],stable:NoteNode[]=[];
+  const matching:{node:NoteNode;count:number}[]=[];
+  function visit(nodes:NoteNode[]){
+    for(const node of nodes){
+      if(node.kind==='folder'){
+        if(node.title==='House styles')named.push(node);
+        if(node.children.some(child=>child.id===node.id+'-house-textbook'))stable.push(node);
+        const genres=new Set(node.children.flatMap(child=>{
+          if(!child.bookStyle)return [];
+          const genre=child.bookStyle.sampleGenre??originalGenres.get(settingsKey(child.bookStyle));
+          return genre?[genre]:[];
+        }));
+        if(genres.size>=2)matching.push({node,count:genres.size});
+      }
+      if(node.children.length)visit(node.children);
+    }
+  }
+  visit(roots);
+  if(stable.length===1)return stable[0];
+  matching.sort((a,b)=>b.count-a.count);
+  if(matching[0]&&matching[0].count>(matching[1]?.count??0))return matching[0].node;
+  return named.length===1?named[0]:undefined;
+}
+
+function replaceLibrary(nodes:NoteNode[],original:NoteNode,replacement:NoteNode):NoteNode[]{
+  let changed=false;
+  const next=nodes.map(node=>{
+    if(node===original){changed=true;return replacement;}
+    if(!node.children.length)return node;
+    const children=replaceLibrary(node.children,original,replacement);
+    if(children===node.children)return node;
+    changed=true;return {...node,children};
+  });
+  return changed?next:nodes;
 }
 
 export function withGenreSample(style:BookStyle,title:string):BookStyle{

@@ -116,9 +116,13 @@ export function proofDocument(book: Publication, style: BookStyle, print: boolea
   return '<!doctype html><html data-draftopus-proof lang="'+book.lang+'"><head><meta charset="utf-8"><title>'+escapeText(book.title)+'</title><style data-pagedjs-ignore>'+bookFontCss(style)+'</style><style>'+bookCss(style,print?'print':'ebook')+readerLayout+contentsLayout+'</style><style data-pagedjs-ignore>'+screen+'</style>'+
     '<script>window.PagedConfig={auto:false};</script><script src="/publish-pagination.js"></script>'+'</head><body>'+bookArticles(book,print?'print':'reader')+paginate+'</body></html>';
 }
-export function PublishProof({source,mode,darkReader,frameRef,onLoaded,zoom,anchor}:{darkReader:boolean;anchor?:string;zoom:number;source:string;mode:PreviewMode;frameRef:React.RefObject<HTMLIFrameElement|null>;onLoaded:()=>void}){
+const paginationDeadline=45_000;
+
+export function PublishProof({source,mode,darkReader,frameRef,onLoaded,onRetry,zoom,anchor}:{darkReader:boolean;anchor?:string;zoom:number;source:string;mode:PreviewMode;frameRef:React.RefObject<HTMLIFrameElement|null>;onLoaded:()=>void;onRetry:()=>void}){
   const print = mode === 'Print';
-  const [status, setStatus] = useState('Setting pages…');
+  const [status, setStatus] = useState('Paginating…');
+  const [failed,setFailed]=useState(false);
+  const phase=useRef<'pending'|'ready'|'failed'>('pending');
   const [page, setPage] = useState(0);
   const [count, setCount] = useState(0);
   const [pageEdges, setPageEdges] = useState<{left:number;right:number;middle:number} | null>(null);
@@ -126,6 +130,20 @@ export function PublishProof({source,mode,darkReader,frameRef,onLoaded,zoom,anch
   const sheets = useRef<HTMLElement[]>([]);
   const latestAnchor = useRef(anchor);
   useLayoutEffect(() => { latestAnchor.current = anchor; }, [anchor]);
+
+  useEffect(()=>{
+    const frame=frameRef.current;
+    if(!frame||phase.current!=='pending')return;
+    const timer=window.setTimeout(()=>{
+      if(frame!==frameRef.current||phase.current!=='pending')return;
+      phase.current='failed';
+      frame.dataset.proofStatus='error';
+      setStatus('Pagination took too long.');
+      setFailed(true);
+      onLoaded();
+    },paginationDeadline);
+    return ()=>window.clearTimeout(timer);
+  },[frameRef,onLoaded]);
 
   function showPage(index: number) {
     const next = Math.min(sheets.current.length - 1, Math.max(0, index));
@@ -197,11 +215,12 @@ export function PublishProof({source,mode,darkReader,frameRef,onLoaded,zoom,anch
 
   const arrow = 'absolute z-10 grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-white/15 bg-neutral-900/85 text-white shadow-md hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-amber-400 disabled:opacity-40';
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col" onKeyDown={navigateWithKey}>
-    <div className="relative flex min-h-0 flex-1">
-    <iframe ref={frameRef} title={print?'Print proof':mode+' proof'} className="min-h-0 w-full flex-1 border-0 bg-neutral-800" sandbox="allow-scripts allow-same-origin allow-modals" srcDoc={source}
+    <div className="relative flex min-h-0 flex-1 bg-neutral-800">
+    <iframe ref={frameRef} title={print?'Print proof':mode+' proof'} className={'min-h-0 w-full flex-1 border-0'+(failed?' invisible':'')} sandbox="allow-scripts allow-same-origin allow-modals" srcDoc={failed?'':source}
       onLoad={event=>{
-        const {contentWindow:w, contentDocument:doc} = event.currentTarget;
-        if (!w || !doc?.documentElement.hasAttribute('data-draftopus-proof')) return;
+        const frame=event.currentTarget;
+        const {contentWindow:w,contentDocument:doc}=frame;
+        if(phase.current!=='pending'||!w||!doc?.documentElement.hasAttribute('data-draftopus-proof'))return;
         applyAppearance(doc.documentElement);
         w.addEventListener('wheel', e => {
           if (e.ctrlKey) {
@@ -227,10 +246,15 @@ export function PublishProof({source,mode,darkReader,frameRef,onLoaded,zoom,anch
           revealEntry(doc, id, true);
         });
         const done = () => {
-          if (frameRef.current?.contentDocument !== doc) return;
+          if (phase.current!=='pending'||frameRef.current!==frame||frame.contentDocument!==doc)return;
           if (doc.documentElement.dataset.ready !== 'yes') {
-            setStatus(print ? 'Pagination failed. Use Print / Save PDF or reopen the proof to try again.' : 'Pagination failed. Switch preview mode to try again.');
+            phase.current='failed';
+            frame.dataset.proofStatus='error';
+            setStatus('Pagination failed.');
+            setFailed(true);
           } else {
+            phase.current='ready';
+            frame.dataset.proofStatus='yes';
             sheets.current = Array.from(doc.querySelectorAll(pageSelector));
             setCount(sheets.current.length);
             setStatus('');
@@ -246,8 +270,9 @@ export function PublishProof({source,mode,darkReader,frameRef,onLoaded,zoom,anch
         <button type="button" className={arrow} style={{left:pageEdges.right,top:pageEdges.middle}} aria-label="Next page" disabled={page+1 >= count} onClick={()=>showPage(page+1)}><ChevronRight className="size-4"/></button>
       </>}
     </div>
-    <div className="flex min-h-11 shrink-0 items-center justify-center border-t border-white/10 px-2 py-1 text-xs">
+    <div className="flex min-h-11 shrink-0 items-center justify-center gap-2 border-t border-white/10 px-2 py-1 text-xs">
       <span role="status" className="text-center tabular-nums text-muted-foreground">{status || (page+1)+' / '+count}</span>
+      {failed&&<button type="button" onClick={onRetry} className="rounded border border-border px-2 py-1">Retry preview</button>}
     </div>
   </div>;
 }

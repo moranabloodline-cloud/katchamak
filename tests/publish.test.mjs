@@ -8,7 +8,8 @@ const {workspaceTabs}=await import('../src/lib/kachamak/workspace-tabs.ts');
 const {houseStyles,houseStyleCatalogVersion}=await import('../src/lib/kachamak/house-styles.ts');
 const {genreSamples}=await import('../src/lib/kachamak/genre-samples.ts');
 const {baseStyle,trims,validBookStyle}=await import('../src/lib/kachamak/book-style.ts');
-const {publication,htmlEdition,binderChapterChoices,prepareChapterSample,chapterSpecimen,projectOpeningSample,projectStyleProof}=await import('../src/lib/kachamak/publication.ts');
+const {publication,prepareEdition,htmlEdition,binderChapterChoices,prepareChapterSample,chapterSpecimen,projectStyleProof}=await import('../src/lib/kachamak/publication.ts');
+const {manuscriptEntries,changeManuscript}=await import('../src/lib/kachamak/publish-manuscript.ts');
 const {epubEdition}=await import('../src/lib/kachamak/publish-export.ts');
 const {wordEdition}=await import('../src/lib/kachamak/publish-word.ts');
 const {manuscriptHtml,manuscriptMarkdown}=await import('../src/lib/kachamak/manuscript-export.ts');
@@ -36,20 +37,13 @@ const inspectorText=/Related Timeline events|Inspector-only crossing|Timeline-on
   assert.deepEqual(choices.map(c=>c.node.id),[first.id,'chosen','scene','next','copy']);
   assert.deepEqual(choices.filter(c=>c.node.title==='Arrival').map(c=>c.path),['Part II / Light & shadow / Arrival','Arrival']);
   assert.deepEqual(choices.find(c=>c.node.id==='scene').ancestors.map(n=>n.id),['part','chosen']);
-  const {manuscriptEntries}=await import('../src/lib/kachamak/publish-manuscript.ts');
-  const auto=projectOpeningSample(fixture,manuscriptEntries(fixture),choices);
-  assert.equal(auto.title,'Arrival');
-  assert(auto.full.includes('Another arrival.'));
   const empty={...fixture,publishManuscript:{included:[]}};
-  assert.equal(projectOpeningSample(empty,manuscriptEntries(empty),choices),null);
-  const onlyParent={...fixture,publishManuscript:{included:['chosen']}};
-  const parentSample=projectOpeningSample(onlyParent,manuscriptEntries(onlyParent),choices);
-  assert(parentSample.full.includes('First line.')&&!parentSample.full.includes('Fresh rain'));
   for(const {style} of houseStyles){
-    assert(projectStyleProof(fixture,style,'Chapter opening',auto,true).sections[0].html.includes('Another arrival.'));
-    assert(projectStyleProof(empty,style,'Chapter opening',null,true).sections[0].html.includes(fixture.title.replace('&','&amp;')));
-    assert.equal(projectStyleProof(fixture,style,'Scene break',auto).sections.length,0);
-    assert.equal(projectStyleProof(fixture,style,'Special blocks',auto).sections.length,0);
+    const explicit=prepareChapterSample(fixture,choices.at(-1));
+    assert(projectStyleProof(fixture,style,'Chapter opening',explicit,true).sections[0].html.includes('Another arrival.'));
+    assert(publication(empty,style,'Chapter opening').sections[0].html.length>0);
+    assert.equal(projectStyleProof(fixture,style,'Scene break',explicit).sections.length,0);
+    assert.equal(projectStyleProof(fixture,style,'Special blocks',explicit).sections.length,0);
   }
   const sample=prepareChapterSample(fixture,choices[1]);
   assert.equal(sample.number,2);
@@ -68,6 +62,40 @@ const inspectorText=/Related Timeline events|Inspector-only crossing|Timeline-on
   }
   assert.equal(JSON.stringify(fixture),before);
   assert.deepEqual(binderChapterChoices({...fixture,sections:{binder:[]}}),[]);
+}
+{
+  const first=book().sections.binder[0];
+  const note=(id,title,kind,content,extra={})=>({...first,id,title,kind,content,children:[],...extra});
+  const art=note('art','Comic artwork','chapter','<p><img src="gallery:art" alt="Archive illustration"></p>');
+  const scratch=note('scratch','Private working notes','folder','',{hidden:true,children:[
+    note('private','Working note','doc','<p>Private working text.</p>'),
+  ]});
+  const empty=note('empty','Empty folder','folder','<p><br></p>');
+  const text=note('reference','Links and images','chapter','<p><a href="#note/private">Private</a> <a href="#note/empty">Empty</a> <a href="#note/art">Comic artwork</a><img data-draftopus-image="gallery:missing" alt="Missing figure"><img src="https://example.test/external.jpg"></p>');
+  const fixture={...book(),sections:{...book().sections,binder:[art,scratch,empty,text]},
+    cover:{...book().cover,image:'gallery:missing'},gallery:[{id:'art',kind:'image',name:'Art',parentId:null,image:'data:image/png;base64,iVBORw0KGgo='}]};
+  const comic={...houseStyles.find(style=>style.name==='Comics').style,pages:['Contents'],chapterImage:'gallery:missing'};
+  const rows=manuscriptEntries(fixture);
+  assert(rows.find(r=>r.node.id==='private').hidden&&!rows.find(r=>r.node.id==='private').included);
+  const before=JSON.stringify(fixture);
+  const edition=prepareEdition(fixture,comic,rows);
+  assert.equal(edition.hasContent,true);
+  assert.deepEqual(edition.book.sections.map(s=>s.title),['Contents','Comic artwork','Links and images']);
+  assert.deepEqual(edition.issues.map(({kind,count})=>[kind,count]),[['cover',1],['chapter-art',1],['empty-folder',1],['image',2],['link',2]]);
+  assert.match(new JSDOM(edition.book.sections[2].html).window.document.body.textContent,/Missing figure/);
+  assert.match(edition.book.sections[2].html,/href="#entry-0"/);
+  assert.doesNotMatch(edition.book.sections[2].html,/#note\//);
+  assert.doesNotMatch(publication(fixture,comic,'Contents').sections[0].html,/Empty folder|Private working notes/);
+  const sample=prepareChapterSample(fixture,binderChapterChoices(fixture)[0]);
+  for(const thumbnail of [true,false]){
+    assert.equal(chapterSpecimen(fixture,comic,sample,thumbnail).sections[0].html,edition.book.sections[1].html);
+  }
+  const plan=changeManuscript(fixture,{type:'include',id:'private',value:true});
+  const explicit=prepareEdition({...fixture,publishManuscript:plan},comic);
+  assert(explicit.issues.some(issue=>issue.kind==='hidden'&&issue.title==='Working note'));
+  assert(explicit.book.sections.some(section=>section.title==='Working note'));
+  assert(!prepareEdition({...fixture,publishManuscript:{included:['empty']}},comic).hasContent);
+  assert.equal(JSON.stringify(fixture),before);
 }
 const original=JSON.stringify(book().sections.binder);
 assert(!workspaceTabs(book()).some(t=>t.key==='publish'));
@@ -219,7 +247,6 @@ assert.equal(JSON.stringify(book().sections.binder),original);
   assert.deepEqual(Array.from(doc.getElementsByTagName('w:vertAlign'),mark=>mark.getAttribute('w:val')),['subscript','superscript']);
   assert.equal(passage.content,content);
 }
-const {manuscriptEntries}=await import('../src/lib/kachamak/publish-manuscript.ts');
 const {stepWorkspaceHistory}=await import('../src/lib/kachamak/store.ts');
 const {setHistoryOwner}=await import('../src/lib/kachamak/workspace-history.ts');
 setHistoryOwner('publish-test');
@@ -1023,6 +1050,23 @@ const movedTextbook={...catalogV26,sections:{...catalogV26.sections,publish:[
   catalogV26.sections.publish[0],{...house(),id:'my-publish-folder',title:'Custom',children:[savedTextbook]},
 ]}};
 assert.equal(refreshHouseStyles(movedTextbook).sections.publish,movedTextbook.sections.publish);
+{
+  const previous=catalogV26.sections.publish[0];
+  const catalogue={...previous,title:'My publishing styles'};
+  const container={...previous,id:'publishing-work',title:'Publishing work',children:[catalogue]};
+  const renamed={...catalogV26,publishStyleLibraryId:undefined,sections:{...catalogV26.sections,publish:[container]}};
+  const upgraded=refreshHouseStyles(renamed);
+  assert.equal(upgraded.publishStyleLibraryId,previous.id);
+  assert.equal(upgraded.sections.publish[0].children[0].title,catalogue.title);
+  assert.deepEqual(upgraded.sections.publish[0].children[0].children.slice(0,-1),catalogue.children);
+  assert.equal(upgraded.sections.publish[0].children[0].children.at(-1).id,textbookAdded.id);
+  assert.equal(refreshHouseStyles(upgraded),upgraded);
+  assert.deepEqual(useKachamak.persist.getOptions().migrate({novels:[renamed]},111).novels,[upgraded]);
+  assert(validCloudLibrary({novels:[upgraded],collections:[]}));
+  assert(!validCloudLibrary({novels:[{...upgraded,publishStyleLibraryId:{}}],collections:[]}));
+  const absent={...renamed,publishStyleLibraryId:previous.id,sections:{...renamed.sections,publish:[]}};
+  assert.equal(refreshHouseStyles(absent),absent);
+}
 assert.deepEqual([textbook.trim,textbook.bodyFont,textbook.headingFont,textbook.size,textbook.leading,textbook.headingSize],
   ['7 × 10 in','Tinos','Source Sans 3',11.5,1.3,28]);
 const diagram=readFileSync('public/publish-samples/textbook-distance-time.webp');

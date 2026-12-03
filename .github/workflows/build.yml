@@ -119,6 +119,19 @@ jobs:
           bun run tests/project-files.test.mjs
           bun run tests/folder-access.test.mjs
           bun run tests/web-library.test.mjs
+      - name: Test Publish styles, manuscript review and exports
+        run: bun run tests/publish.test.mjs
+      - name: Validate generated EPUBs and print PDFs
+        run: |
+          export PUBLISH_TOOLS_DIR="$RUNNER_TEMP/publish-tools"
+          npm install --prefix "$PUBLISH_TOOLS_DIR" --no-save --no-package-lock playwright-core@1.65.1
+          curl --fail --location --retry 2 https://github.com/w3c/epubcheck/releases/download/v5.3.0/epubcheck-5.3.0.zip -o "$PUBLISH_TOOLS_DIR/epubcheck.zip"
+          unzip -q "$PUBLISH_TOOLS_DIR/epubcheck.zip" -d "$PUBLISH_TOOLS_DIR"
+          sudo apt-get update -q
+          sudo apt-get install -y poppler-utils
+          export PUBLISH_EPUBCHECK_JAR="$PUBLISH_TOOLS_DIR/epubcheck-5.3.0/epubcheck.jar"
+          export PUBLISH_CHROMIUM="$(command -v google-chrome)"
+          bun run tests/publish-artifacts.test.mjs
       - name: Lint application and build scripts
         run: bun x --no-install eslint src scripts --max-warnings 0
       - name: Type-check application

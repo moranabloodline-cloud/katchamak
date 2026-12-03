@@ -9,7 +9,8 @@ export type ManuscriptChange =
   | {type:'include';id:string;value:boolean}
   | {type:'all'|'none'|'binderOrder'}
   | {type:'move';id:string;target:string;after:boolean};
-export type ManuscriptEntry={node:NoteNode;parentPath:string;included:boolean};
+export type ManuscriptEntry={node:NoteNode;parentPath:string;included:boolean;hidden:boolean};
+export type ManuscriptSource=Pick<Novel,'publishManuscript'>&{sections:Pick<Novel['sections'],'binder'>};
 
 export function validPublishManuscript(value:unknown){
   if(value===undefined)return true;
@@ -18,17 +19,18 @@ export function validPublishManuscript(value:unknown){
   const plan=value as PublishManuscript;
   return validIds(plan.included)&&validIds(plan.order);
 }
-export function manuscriptEntries(book:Novel):ManuscriptEntry[]{
+export function manuscriptEntries(book:ManuscriptSource):ManuscriptEntry[]{
   const included=book.publishManuscript?.included;
   const selected=included?new Set(included):null;
   const rows:ManuscriptEntry[]=[];
-  function visit(nodes:NoteNode[],parentPath:string){
+  function visit(nodes:NoteNode[],parentPath:string,parentHidden:boolean){
     for(const node of nodes){
-      rows.push({node,parentPath,included:selected?.has(node.id)??true});
-      visit(node.children,parentPath?parentPath+' / '+node.title:node.title);
+      const hidden=parentHidden||!!node.hidden;
+      rows.push({node,parentPath,hidden,included:selected?.has(node.id)??!hidden});
+      visit(node.children,parentPath?parentPath+' / '+node.title:node.title,hidden);
     }
   }
-  visit(book.sections.binder??[],'');
+  visit(book.sections.binder??[],'',false);
   const order=book.publishManuscript?.order;
   if(!order?.length)return rows;
   const byId=new Map(rows.map(row=>[row.node.id,row]));
@@ -52,7 +54,7 @@ export function changeManuscript(book:Novel,change:ManuscriptChange):PublishManu
     if(!row)return old;
     if(change.type==='include'){
       if(row.included===change.value)return old;
-      const included=new Set(old?.included??ids);
+      const included=new Set(rows.filter(item=>item.included).map(item=>item.node.id));
       if(change.value)included.add(change.id);else included.delete(change.id);
       next.included=[...included];
     }else{
