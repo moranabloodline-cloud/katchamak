@@ -16,6 +16,7 @@ import type {
   ViewMode,
 } from "./types";
 import {novelSettingsPatch,type NovelSettingsPatch} from "./project-settings";
+import {validLibraryAppearance,type LibraryAppearance} from "./library-appearance";
 import {changeManuscript,type ManuscriptChange} from './publish-manuscript';
 import {baseStyle,validBookStyle} from './book-style';
 import {houseStyles,houseStyleCatalogVersion,previousHouseStyleNames,refreshHouseStyles} from './house-styles';
@@ -172,6 +173,7 @@ interface KachamakState {
   importCanvasLayout: (projectId:string,pageId:string,expected:Novel['homepage'],file:unknown) => boolean;
   changeHomepage: (projectId:string,action:HomeChange,pageId?:string,unified?:boolean,images?:GalleryImage[]) => boolean;
   updateNovelSettings: (id:string,patch:NovelSettingsPatch) => boolean;
+  updateNovelAppearance: (id: string, patch: LibraryAppearance) => void;
   setDefaultAuthor: (a: string) => void;
 
   /* status list (per novel, edited via the status dropdown "Edit…") */
@@ -982,6 +984,16 @@ export const useKachamak = create<KachamakState>()(
         const values=novelSettingsPatch(novel,patch);if(!values)return false;
         set(s=>({novels:s.novels.map(n=>n.id===id?touch({...n,...values}):n)}));return true;
       },
+      updateNovelAppearance: (id, patch) => {
+        if (!validLibraryAppearance(patch)) return;
+        set((state) => {
+          const novel = state.novels.find((n) => n.id === id);
+          if (!novel) return state;
+          const next = { ...novel, ...patch };
+          if (next.icon === novel.icon && next.color === novel.color) return state;
+          return { novels: state.novels.map((n) => n === novel ? next : n) };
+        });
+      },
 
       renameNovel: (title) =>
         set((s) => ({
@@ -1421,7 +1433,7 @@ export const useKachamak = create<KachamakState>()(
     },get),
     {
       name: STORAGE_KEY,
-      version: 112,
+      version: 113,
       storage: createSessionStorage<KachamakState>(),
       /* v0 → v1: original-style statuses, free-text labels instead of label ids
          v2 → v3: every note gets its icon + colour (like the original app —
@@ -1434,6 +1446,7 @@ export const useKachamak = create<KachamakState>()(
          (no data migration; older stores simply lack the field) */
       migrate: (persisted, version) => {
         const s = persisted as KachamakState;
+        if (version < 113) { /* Existing projects inherit their library icon and colour. */ }
         if (version < 84) { /* Workshop inputs use optional formatting on existing prompt blocks. */ }
         if (version < 83) { /* Existing length choices keep their saved word targets. */ }
         if (version < 82) { /* Saved choices keep their original controls. */ }

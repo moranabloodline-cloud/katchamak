@@ -1,7 +1,7 @@
 "use client";
 
 import {projectImageSrc} from '@/lib/kachamak/project-image';
-import { createContext, useContext, useEffect, useRef, useState, type DragEvent, type HTMLAttributes, type ReactNode } from "react";
+import { createContext, createElement, useContext, useEffect, useRef, useState, type DragEvent, type HTMLAttributes, type ReactNode } from "react";
 import { Archive, ArrowUpDown, BookOpen, ChevronDown, ChevronRight, Download, FolderOpen, Layers, LayoutGrid, List, MoreVertical, Plus, Search } from "lucide-react";
 import {saveWebLibrary} from "@/lib/kachamak/cloud-library";
 import {useKachamak, exportNovelJson } from "@/lib/kachamak/store";
@@ -12,11 +12,14 @@ import { canMoveCollection, useCollections, type Collection } from "@/lib/kacham
 import { useLibraryPreferences } from "@/lib/kachamak/library-preferences";
 import {compareLibraryProjects,groupLibraryProjects} from '@/lib/kachamak/library-order';
 import { bindDashboardZoom } from "@/lib/kachamak/dashboard-zoom";
+import { iconByName } from "@/lib/kachamak/icons";
+import type { LibraryAppearance } from "@/lib/kachamak/library-appearance";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AccountMenu } from "./AccountMenu";
 import { CollectionIcon } from './CollectionIcon';
 import { HelpCenter } from "./HelpCenter";
 import { LibrarySaveStatus } from "./WebLibraryStorage";
+import { TreeIconPicker } from "./TreeIconPicker";
 import { toast } from "sonner";
 
 // Each surface owns one menu, shared by right-click and its ellipsis button.
@@ -61,13 +64,35 @@ function collectionPath(collections: Collection[], id: string | null): Collectio
 
 function Cover({ novel, small = false }: { novel: Novel; small?: boolean }) {
   const image = projectImageSrc(novel.gallery, novel.cover?.image);
-  return <span data-project-cover aria-hidden="true" className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-r-md border border-[#d7b469]/20 shadow-[4px_5px_14px_#0007] ${small ? "h-12 w-8 text-xl" : "aspect-[2/3] w-full text-5xl"}`} style={{ background: novel.cover?.bg || "linear-gradient(135deg,#30291f,#171717)" }}>
-    {image?<img src={image} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover"/>:<>
-    <span className="absolute inset-y-0 left-0 w-[7%] border-r border-black/30 bg-black/20" />
-    <span className="absolute inset-[8%] border border-white/15" />
-    <span className="drop-shadow-lg">{novel.cover?.icon || <BookOpen className={small ? "h-4 w-4" : "h-12 w-12 text-[#dbc38d]"} />}</span>
+  const Icon = iconByName(novel.icon);
+  const coverIconSize = small ? "size-4" : "size-12";
+  return <span data-project-cover aria-hidden="true" className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-r-md shadow-[4px_5px_14px_#0007] ${small ? "h-12 w-8 text-xl" : "aspect-[2/3] w-full text-5xl"}`} style={image ? undefined : { background: novel.cover?.bg || "linear-gradient(135deg,#30291f,#171717)" }}>
+    {image ? <img src={image} alt="" draggable={false} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-fill" /> : <>
+      <span className="absolute inset-y-0 left-0 w-[7%] border-r border-black/30 bg-black/20" />
+      <span className="absolute inset-[8%] border border-white/15" />
+      <span className="text-[#dbc38d] drop-shadow-lg" style={{ color: novel.color }}>
+        {Icon ? createElement(Icon, { className: coverIconSize }) : novel.cover?.icon || <BookOpen className={coverIconSize} />}
+      </span>
     </>}
   </span>;
+}
+
+function LibraryIconButton({ appearance, label, className, onChange, children }: {
+  appearance: LibraryAppearance;
+  label: string;
+  className: string;
+  onChange: (patch: LibraryAppearance) => void;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return <TreeIconPicker open={open} onOpenChange={setOpen} icon={appearance.icon} color={appearance.color}
+    onIcon={(icon) => onChange({ icon: icon || undefined })}
+    onColor={(color) => onChange({ color: color || undefined })} allowDefault>
+    <button type="button" aria-label={label} title={label} style={{ color: appearance.color }}
+      className={`inline-flex shrink-0 items-center justify-center rounded hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-amber-400 ${className}`}>
+      <span aria-hidden="true" className="contents">{children}</span>
+    </button>
+  </TreeIconPicker>;
 }
 
 interface Props {
@@ -84,7 +109,8 @@ interface Props {
 
 export function DashboardLibrary(props: Props) {
   const { novels } = props;
-  const { collections, moveCollection, moveProject, setMembership } = useCollections();
+  const { collections, moveCollection, moveProject, setMembership, updateCollectionAppearance } = useCollections();
+  const updateNovelAppearance = useKachamak((state) => state.updateNovelAppearance);
   const prefs = useLibraryPreferences();
   const { selectedCollection, expanded, layout, sort, group, coverZoom } = prefs;
   const active = collections.find((c) => c.id === selectedCollection);
@@ -172,17 +198,31 @@ export function DashboardLibrary(props: Props) {
   </DropdownMenuContent></LibraryItemMenu>;
   const projectsAt = (id: string | null) => novels.filter((n) => !!n.archived===showArchived).filter((n) => id ? collections.find((c) => c.id === id)?.projectIds.includes(n.id) : !collections.some((c) => c.projectIds.includes(n.id)));
   const sortedCollections = (parentId: string | null) => collections.filter((c) => c.parentId === parentId).sort((a, b) => ['title','series','author'].includes(sort) ? a.name.localeCompare(b.name) : (sort === "created" ? (b.createdAt ?? 0) - (a.createdAt ?? 0) : (b.updatedAt ?? 0) - (a.updatedAt ?? 0)));
+  const collectionIconButton = (collection: Collection, className: string, iconSize = "size-4", currentlyOpen = false) =>
+    <LibraryIconButton appearance={collection} label={`Change icon and colour for collection ${collection.name}`}
+      className={`${collection.color ? "" : "text-[#cba457]"} ${className}`} onChange={(patch) => updateCollectionAppearance(collection.id, patch)}>
+      <CollectionIcon name={collection.name} icon={collection.icon} open={currentlyOpen} className={iconSize} />
+    </LibraryIconButton>;
+  const projectIconButton = (novel: Novel, className: string) => {
+    const Icon = iconByName(novel.icon) ?? BookOpen;
+    return <LibraryIconButton appearance={novel} label={`Change icon and colour for project ${novel.title}`}
+      className={`${novel.color ? "" : "text-[#bfae8c]"} ${className}`} onChange={(patch) => updateNovelAppearance(novel.id, patch)}>
+      {createElement(Icon, { className: "size-4" })}
+    </LibraryIconButton>;
+  };
   const tree = (parentId: string | null, depth = 0): ReactNode => <>
     {sortedCollections(parentId).map((c) => <div key={c.id}>
       <LibraryItem {...dropZone(c.id)} {...dragProps({ kind: "collection", id: c.id, sourceId: c.parentId })} data-tree-collection={c.id} className={`group/library-item flex h-9 items-center rounded-md pr-1 text-sm ${dropTarget === c.id ? "bg-amber-400/25 ring-1 ring-inset ring-amber-300" : location === c.id ? "bg-amber-400/10 text-[#f5d99d]" : "text-[#bcb8b0] hover:bg-white/5"}`} style={{ paddingLeft: 6 + depth * 16, minWidth: 150 + depth * 16 }}>
         <button type="button" aria-label={`${expanded.includes(c.id) ? "Collapse" : "Expand"} ${c.name}`} aria-expanded={expanded.includes(c.id)} onClick={() => prefs.toggleExpanded(c.id)} className="shrink-0 rounded p-1 hover:bg-white/10">{expanded.includes(c.id) ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}</button>
-        <button type="button" onClick={() => navigate(c.id)} aria-current={location === c.id ? "location" : undefined} className="flex min-w-0 flex-1 items-center gap-2 text-left" title={c.name}><CollectionIcon name={c.name} className="h-4 w-4 shrink-0 text-[#cba457]" /><span className="truncate">{c.name}</span></button>
+        {collectionIconButton(c, "mr-1 size-6")}
+        <button type="button" onClick={() => navigate(c.id)} aria-current={location === c.id ? "location" : undefined} className="min-w-0 flex-1 truncate text-left" title={c.name}>{c.name}</button>
         {folderMenu(c)}
       </LibraryItem>
       {expanded.includes(c.id) && tree(c.id, depth + 1)}
     </div>)}
     {projectsAt(parentId).map((n) => <LibraryItem key={n.id} {...dragProps({ kind: "project", id: n.id, sourceId: parentId })} data-tree-project={n.id} className="group/library-item flex h-9 items-center rounded-md pr-1 text-sm text-[#bcb8b0] hover:bg-white/5" style={{ paddingLeft: 30 + depth * 16, minWidth: 150 + depth * 16 }}>
-      <button type="button" onClick={() => props.onOpenProject(n.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left" title={n.title}><BookOpen className="h-4 w-4 shrink-0 text-[#bfae8c]" /><span className="truncate">{n.title}</span>{n.demo&&<span className="shrink-0 text-[10px] text-amber-300">Demo</span>}</button>{projectMenu(n, parentId)}
+      {projectIconButton(n, "mr-1 size-6")}
+      <button type="button" onClick={() => props.onOpenProject(n.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left" title={n.title}><span className="truncate">{n.title}</span>{n.demo&&<span className="shrink-0 text-[10px] text-amber-300">Demo</span>}</button>{projectMenu(n, parentId)}
     </LibraryItem>)}
   </>;
 
@@ -226,19 +266,33 @@ export function DashboardLibrary(props: Props) {
           </div>
         </div>
         <div ref={libraryRef} {...dropZone(location)} data-testid="library-content" className={`min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 kachamak-scroll ${dropTarget !== undefined && dropTarget === location ? "bg-amber-400/[0.04] ring-1 ring-inset ring-amber-400/40" : ""}`}>
-          <div className="mb-5 flex items-center gap-2"><h1 className="min-w-0 flex-1 truncate font-serif text-2xl text-[#f2ead9]" title={active?.name ?? (showArchived?"Archived":"Library")}>{active?.name ?? (showArchived?"Archived":"Library")}</h1><span className="shrink-0 text-xs text-muted-foreground">{itemCount} {itemCount === 1 ? "item" : "items"}</span></div>
-          {folders.length > 0 && <section aria-label="Folders" className="mb-6"><div className={layout === "grid" ? "grid gap-3" : "space-y-1"} style={layout === "grid" ? gridStyle : undefined}>{folders.map((c) => <LibraryItem key={c.id} {...dragProps({ kind: "collection", id: c.id, sourceId: c.parentId })} {...dropZone(c.id)} data-library-collection={c.id} className={`group/library-item flex min-w-0 items-center rounded-lg border px-2 py-3 ${dropTarget === c.id ? "border-amber-300 bg-amber-400/15" : "border-white/10 bg-white/[0.02] hover:border-[#a97f33]/60"}`}>
-            <button type="button" onClick={() => navigate(c.id)} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-left" aria-label={`Open collection ${c.name}`}><span className={`flex shrink-0 items-center justify-center ${layout === "list" ? "h-12 w-8" : ""}`}><CollectionIcon name={c.name} open className={`shrink-0 text-[#d1ac60] ${layout === "grid" ? "h-9 w-9" : "h-6 w-6"}`} /></span><span className="min-w-0 flex-1 basis-16"><span className="block truncate text-sm text-[#e9dfcb]">{c.name}</span>{layout === "grid" && <span className="mt-0.5 block text-xs text-muted-foreground">Collection</span>}</span>{layout === "list" && <><span className="w-14 text-xs text-muted-foreground">Collection</span><span className="w-24 text-xs text-muted-foreground">—</span><span className="w-24 text-xs text-muted-foreground/70">{c.updatedAt ? modified(c.updatedAt) : "—"}</span></>}</button>{folderMenu(c)}
+          <div className="mb-5 flex items-center gap-2">
+            {active && collectionIconButton(active, "size-8", "size-5", true)}
+            <h1 className="min-w-0 flex-1 truncate font-serif text-2xl text-[#f2ead9]" title={active?.name ?? (showArchived ? "Archived" : "Library")}>{active?.name ?? (showArchived ? "Archived" : "Library")}</h1>
+            <span className="shrink-0 text-xs text-muted-foreground">{itemCount} {itemCount === 1 ? "item" : "items"}</span>
+          </div>
+          {folders.length > 0 && <section aria-label="Folders" className="mb-6"><div className={layout === "grid" ? "grid gap-3" : "space-y-1"} style={layout === "grid" ? gridStyle : undefined}>{folders.map((c) => <LibraryItem key={c.id} {...dragProps({ kind: "collection", id: c.id, sourceId: c.parentId })} {...dropZone(c.id)} data-library-collection={c.id} className={`group/library-item flex min-w-0 items-center gap-2 rounded-lg border px-2 py-3 ${dropTarget === c.id ? "border-amber-300 bg-amber-400/15" : "border-white/10 bg-white/[0.02] hover:border-[#a97f33]/60"}`}>
+            {collectionIconButton(c, layout === "grid" ? "size-9" : "h-12 w-8", layout === "grid" ? "size-8" : "size-6", true)}
+            <button type="button" onClick={() => navigate(c.id)} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-left" aria-label={`Open collection ${c.name}`}><span className="min-w-0 flex-1 basis-16"><span className="block truncate text-sm text-[#e9dfcb]">{c.name}</span>{layout === "grid" && <span className="mt-0.5 block text-xs text-muted-foreground">Collection</span>}</span>{layout === "list" && <><span className="w-14 text-xs text-muted-foreground">Collection</span><span className="w-24 text-xs text-muted-foreground">—</span><span className="w-24 text-xs text-muted-foreground/70">{c.updatedAt ? modified(c.updatedAt) : "—"}</span></>}</button>{folderMenu(c)}
           </LibraryItem>)}</div></section>}
           {projectGroups.map(([name, entries]) => entries.length > 0 && <section key={name || "projects"} aria-label={name || "Projects"} className="mb-6">{name && <h2 className="mb-3 border-b border-white/10 pb-2 text-sm text-[#d9c394]">{name}</h2>}
             <div className={layout === "grid" ? "grid items-start gap-x-5 gap-y-7" : "space-y-1"} style={layout === "grid" ? gridStyle : undefined}>{entries.map((n) => <LibraryItem as="article" key={n.id} {...dragProps({ kind: "project", id: n.id, sourceId: location })} data-library-project={n.id} className={`group group/library-item relative min-w-0 ${layout === "list" ? "flex items-center gap-2 rounded-md border border-white/[0.07] bg-white/[0.02] px-2 py-2 hover:bg-white/5" : ""}`}>
-              <button type="button" onClick={() => props.onOpenProject(n.id)} aria-label={`Open ${n.title}`} className={layout === "grid" ? "block w-full text-left" : "flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-left"}>
+              <button type="button" onClick={() => props.onOpenProject(n.id)} aria-label={`Open ${n.title}`} className={layout === "grid" ? "block w-full" : "shrink-0"}>
                 <Cover novel={n} small={layout === "list"} />
-                <span className={layout === "grid" ? "mt-3 block pr-6" : "min-w-0 flex-1 basis-24"}><span className="block break-words font-serif text-base leading-snug text-[#eee7d8] group-hover:text-[#f5d99d]">{n.title}{n.demo&&<span className="ml-2 inline-block rounded border border-amber-400/30 px-1.5 py-0.5 align-middle font-sans text-[10px] text-amber-300">Demo</span>}</span>{n.series&&<span className="mt-1 block text-xs text-muted-foreground">{n.series}{n.seriesIndex?" · "+n.seriesIndex:""}</span>}{layout === "list" && <span className="text-xs text-muted-foreground">{n.author}</span>}</span>
-                {layout === "list" && <span className="w-14 text-xs text-muted-foreground">Novel</span>}
-                <span title="Manuscript words in Binder" className={layout === "grid" ? "mt-1.5 block text-xs leading-relaxed text-muted-foreground" : "w-24 text-xs text-muted-foreground"}>{novelWords(n).toLocaleString()} words</span>
-                <span title={new Date(n.updatedAt).toLocaleString()} className={layout === "grid" ? "block text-xs leading-relaxed text-muted-foreground/70" : "w-24 text-xs text-muted-foreground/70"}>{layout === "grid" ? "Modified " : ""}{modified(n.updatedAt)}</span>
               </button>
+              <div className={`flex min-w-0 gap-1.5 ${layout === "grid" ? "mt-3 items-start pr-6" : "flex-1 items-center"}`}>
+                {projectIconButton(n, "size-6")}
+                <button type="button" onClick={() => props.onOpenProject(n.id)} className={layout === "grid" ? "min-w-0 flex-1 text-left" : "flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-left"}>
+                  <span className={layout === "grid" ? "block" : "min-w-0 flex-1 basis-24"}>
+                    <span className="block break-words font-serif text-base leading-snug text-[#eee7d8] group-hover:text-[#f5d99d]">{n.title}{n.demo && <span className="ml-2 inline-block rounded border border-amber-400/30 px-1.5 py-0.5 align-middle font-sans text-[10px] text-amber-300">Demo</span>}</span>
+                    {n.series && <span className="mt-1 block text-xs text-muted-foreground">{n.series}{n.seriesIndex ? " · " + n.seriesIndex : ""}</span>}
+                    {layout === "list" && <span className="text-xs text-muted-foreground">{n.author}</span>}
+                  </span>
+                  {layout === "list" && <span className="w-14 text-xs text-muted-foreground">Novel</span>}
+                  <span title="Manuscript words in Binder" className={layout === "grid" ? "mt-1.5 block text-xs leading-relaxed text-muted-foreground" : "w-24 text-xs text-muted-foreground"}>{novelWords(n).toLocaleString()} words</span>
+                  <span title={new Date(n.updatedAt).toLocaleString()} className={layout === "grid" ? "block text-xs leading-relaxed text-muted-foreground/70" : "w-24 text-xs text-muted-foreground/70"}>{layout === "grid" ? "Modified " : ""}{modified(n.updatedAt)}</span>
+                </button>
+              </div>
               <div className={layout === "grid" ? "absolute right-2 top-2 rounded has-[button[data-state=open]]:opacity-100 opacity-0 group-hover/library-item:opacity-100 group-focus-within/library-item:opacity-100" : ""}>{projectMenu(n, location)}</div>
             </LibraryItem>)}</div>
           </section>)}

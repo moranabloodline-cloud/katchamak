@@ -115,7 +115,7 @@ async function loadAll(unchanged?: string,preview=useWebLibrary.getState().previ
     if (loc.kind === 'project') { novels.push(await loadProject(loc)); if (parentId) collections.find(c => c.id === parentId)!.projectIds.push(loc.id); return; }
     const raw = await readText(loc.handle, '.collection.json');
     const meta = raw ? JSON.parse(raw) : {};
-    const collection: Collection = { id: loc.id, name: meta.name ?? loc.name, parentId, projectIds: [], createdAt: meta.createdAt ?? Date.now(), updatedAt: meta.updatedAt ?? Date.now() };
+    const collection: Collection = { id: loc.id, name: meta.name ?? loc.name, parentId, projectIds: [], createdAt: meta.createdAt ?? Date.now(), updatedAt: meta.updatedAt ?? Date.now(), icon: meta.icon, color: meta.color };
     collections.push(collection); expected.set(loc.id + ':.collection.json', raw);
     for await (const child of loc.handle.values()) {
       if (child.kind !== 'directory' || child.name.startsWith('.')) continue;
@@ -372,7 +372,7 @@ async function saveSnapshot() {
     if (index < 0) throw new Error('Collection hierarchy contains a cycle.');
     const c = pending.splice(index, 1)[0];
     const loc = await place(c.id, 'collection', c.name, c.parentId);
-    await writeOwned(loc, '.collection.json', JSON.stringify({ id: c.id, name: c.name, createdAt: c.createdAt, updatedAt: c.updatedAt }, null, 2));
+    await writeOwned(loc, '.collection.json', JSON.stringify({ id: c.id, name: c.name, createdAt: c.createdAt, updatedAt: c.updatedAt, icon: c.icon, color: c.color }, null, 2));
   }
   const converter = editorMarkdownConverter({ headingStyle: 'atx', codeBlockStyle: 'fenced' });
   for (const novel of novels) {

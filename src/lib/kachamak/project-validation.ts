@@ -7,6 +7,7 @@ import type { Novel, SectionKey } from './types';
 import { validHiddenInspectorTabs, validInspectorByTab } from './inspector-tabs';
 import { SECTION_KEYS } from './types';
 import { validNovelMetadata } from './project-settings';
+import { validLibraryAppearance } from './library-appearance';
 import { validHiddenDetailBlocks, validDetailBlockOrder } from './detail-blocks';
 import {validAtlas,type MapAtlas} from './canvas-map';
 import {validNoteMap} from './note-map';
@@ -28,6 +29,7 @@ export function isReadableProject(value: unknown): boolean {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const n = value as Record<string, unknown>;
   if (typeof n.title !== "string" || !n.title.trim()) return false;
+  if (!validLibraryAppearance({ icon: n.icon, color: n.color })) return false;
   if (n.author !== undefined && typeof n.author !== "string") return false;
   if (!n.cover || typeof n.cover !== "object" || Array.isArray(n.cover)) return false;
   if(!validPublishManuscript(n.publishManuscript) || (n.publishStylesInstalled!==undefined && typeof n.publishStylesInstalled!=='boolean'))return false;

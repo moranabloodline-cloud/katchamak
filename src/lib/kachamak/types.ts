@@ -1,6 +1,7 @@
 import type { StoryEvent, TimelinePreferences } from './story-calendar';
 import type {DetailBlockKey} from './detail-blocks';
 import type {KinshipKind} from './kinship';
+import type {LibraryAppearance} from './library-appearance';
 /* every tab is the same note system — Codex included */
 export type SectionKey =
   | "binder"
@@ -134,7 +135,7 @@ export interface TrashItem {
   originalIndex?: number; // original position among siblings; absent in older backups
 }
 
-export interface Novel {
+export interface Novel extends LibraryAppearance {
   mapsEnabled?: boolean;
   publishEnabled?: boolean;
   publishStylesInstalled?: boolean;

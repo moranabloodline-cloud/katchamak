@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-03 — Korice i ikonice u biblioteci.** Slike korica popunjavaju okvir od ivice do ivice u mreži i listi. Projekti i kolekcije koriste postojeći birač ikonice i boje. Izbori se čuvaju kao opcioni metapodaci uz postojeću biblioteku.
+
 > **2026-12-03 — Povratak na vrh radnog prostora.** Strelica se prikazuje pri dnu radne površine nakon vertikalnog pomeranja. U Split režimu vraća aktivni editor, a u Publish Proof prikazu otvara prvu stranu. Publish prijavljuje i uvezene interne linkove bez odredišta.
 
 > **2026-12-03 — Pouzdaniji Publish izvoz.** Pregled pre izvoza prikazuje redosled sekcija i upozorenja za slike, linkove, skrivene izabrane stavke i prazne strane. Prazni folderi bez izabranog sadržaja se preskaču. Binder pregled i izvoz dele pravilo za strane sa samo ilustracijom. PDF priprema ima otkazivanje, rok i ponovni pokušaj. House Styles koristi ID foldera, a provere EPUBCheck i gotovih PDF-ova pokrivaju roman, strip, monografiju i udžbenik.

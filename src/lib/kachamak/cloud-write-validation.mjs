@@ -1,6 +1,7 @@
 import {validEditorAppearance} from './page-format-validation.mjs';
 import {isReadableProject} from './project-validation.ts';
 import {CLOUD_NOTE_LEVELS,cloudNoteLevels} from './utils.ts';
+import {validLibraryAppearance} from './library-appearance.ts';
 
 export function validCloudLibrary(value) {
   if (!value || !Array.isArray(value.novels) || !Array.isArray(value.collections)) return false;
@@ -27,7 +28,7 @@ export function validCloudLibrary(value) {
     for (const key of ['binder','codex','planning','research','templates','prompts']) if (!visit(n.sections[key], seen, 0, cloudNoteLevels(key))) return false;
   }
   for (const c of value.collections) {
-    if (!c || !validId(c.id) || collections.has(c.id) || typeof c.name !== 'string' || !c.name.trim() || !Array.isArray(c.projectIds) || !c.projectIds.every(id => ids.has(id))) return false;
+    if (!c || !validId(c.id) || collections.has(c.id) || typeof c.name !== 'string' || !c.name.trim() || !validLibraryAppearance(c) || !Array.isArray(c.projectIds) || !c.projectIds.every(id => ids.has(id))) return false;
     collections.set(c.id, c);
   }
   for (const c of value.collections) {
