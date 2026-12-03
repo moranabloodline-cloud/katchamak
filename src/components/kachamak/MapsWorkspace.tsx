@@ -27,7 +27,7 @@ export function MapsWorkspace({novel,selected,host,featuresHost,showTree,showToo
       <button className={controls} type="button" data-demo-edit-action onClick={()=>create('folder')}><FolderPlus size={14}/>Folder</button>
       <button className={controls} type="button" onClick={()=>create('doc')}><Plus size={14}/>New map</button>
     </header>
-    {map&&image?<div className="relative min-h-0 flex-1">
+    {map&&image?<div className="relative isolate min-h-0 flex-1">
       <CanvasMapStudio key={map.id+':'+image.slice(-24)} block={atlasBlock(map)} image={image} initialPinId={visit?.pinId}
         host={host} featuresHost={featuresHost} showTools={showTools} onPick={onToolPicked} backLabel={visit?(visit.origin.view==='homepage'?'Back to canvas':'Back to note'):'Map library'} close={()=>leaveMap(novel,map.id)}
         persist={atlas=>{
