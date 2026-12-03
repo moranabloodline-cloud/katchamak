@@ -1,4 +1,5 @@
 "use client";
+import {useWorkspaceScrollTarget} from './WorkspaceScrollTop';
 
 import { useEffect, useRef, useState } from "react";
 import {
@@ -337,11 +338,12 @@ export function EditorToolbar({node,inspectorId,board=false}: {node?: NoteNode |
 /* One note surface, used by Write and both Split panes. Format supplies page
    defaults; explicit inline styles in the manuscript remain local overrides. */
 export function EditorPage({ node, section, continuous=false }: { node: NoteNode; section: SectionKey; continuous?:boolean }) {
+  const workspaceScroll=useWorkspaceScrollTarget();
   const appearance=useNoteAppearance(node);
   const updateNode = useKachamak((s) => s.updateNode);
 
   return (
-    <div className={continuous ? "min-h-0" : "min-h-0 flex-1 overflow-y-auto kachamak-scroll"} style={continuous?undefined:{scrollbarGutter:'stable'}}>
+    <div ref={continuous?undefined:workspaceScroll} className={continuous ? "min-h-0" : "min-h-0 flex-1 overflow-y-auto kachamak-scroll"} style={continuous?undefined:{scrollbarGutter:'stable'}}>
       <div className="px-6 py-6">
         {/* min(48rem, 100%) — stubac nikad ne buje iz panela ni pri uvećanom
             zoomu (100% je u koordinatama zoomovanog elementa) */}

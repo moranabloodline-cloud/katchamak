@@ -5,7 +5,7 @@ import type {EditionIssue,PreparedEdition} from '@/lib/kachamak/publication';
 export type PublishFormat='PDF'|'EPUB'|'DOCX'|'HTML';
 const issueText:Record<EditionIssue['kind'],string>={
   image:'Some images cannot be included. The export keeps their descriptions when available.',
-  link:'Some links target notes outside this edition. The export keeps the link text.',
+  link:'Some internal links have no target in this edition. The export keeps the link text.',
   hidden:'This hidden Binder item is selected for export.',
   'empty-folder':'An empty folder is skipped.',
   'empty-note':'This page is included without body content.',

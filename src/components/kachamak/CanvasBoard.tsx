@@ -1,4 +1,5 @@
 'use client';
+import {BackToTopButton} from './WorkspaceScrollTop';
 
 import {useEffect,useId,useLayoutEffect,useMemo,useRef,useState,type Dispatch,type SetStateAction,type ReactNode,type PointerEvent as PEvent} from 'react';
 import {createPortal} from 'react-dom';
@@ -612,6 +613,9 @@ export function CanvasBoard({novel,page,byId,change,open,describe,showTree,openM
   };
   const resetTool=()=>{setTool('select');setFrom(null);cancelGesture();};
   const btn=(label:string,Icon:typeof Plus,fn:()=>void,pressed?:boolean)=><button type="button" title={label} aria-label={label} aria-pressed={pressed} className="cv-icon" onClick={fn}><Icon size={16}/></button>;
+  let contentTop=Infinity;
+  for(const rect of rects.values())contentTop=Math.min(contentTop,rect.y);
+  for(const rect of rowRects.values())contentTop=Math.min(contentTop,rect.y);
   return <section className="cv-board-shell flex-1" role="region" aria-label="Canvas board" aria-describedby={titleId}>
     <div className="cv-board-main"><header className="cv-board-head"><button type="button" className="md:hidden" aria-label="Show Planning tree" onClick={showTree}><ListTree size={16}/></button>
       {mindMap?<GitFork size={16} className="cv-icon-tone" data-tool-category="connections"/>:<Layers size={16}/>}<h2 id={titleId}>{page.title}</h2>
@@ -737,6 +741,10 @@ export function CanvasBoard({novel,page,byId,change,open,describe,showTree,openM
         <ContextMenuItem onSelect={()=>remove(menu.block,menu.column)}><Trash2 size={14}/>Delete {menu.column!==undefined?'column':menu.block.layout==='line'?'connection':menu.block.layout}</ContextMenuItem>
       </>}
     </ContextMenuContent>}</ContextMenu>
+    {Number.isFinite(contentTop)&&pan.y+contentTop*zoom<0&&<BackToTopButton className="bottom-14" onClick={()=>{
+      setPan(current=>({...current,y:24-contentTop*zoom}));
+      surface.current?.focus({preventScroll:true});
+    }}/>}
     <div className="cv-board-dock">
       {btn('Select items',MousePointer2,resetTool,tool==='select')}{btn('Pan board',Hand,()=>{setFrom(null);setTool('pan');},tool==='pan')}
       <span className="cv-dock-divider"/>{btn('Zoom out',Minus,()=>{lastPointer.current=null;setZoom(zoom/1.2);})}

@@ -1,4 +1,5 @@
 'use client';
+import {useWorkspaceScrollTarget} from './WorkspaceScrollTop';
 
 import {usePanelZoom} from './CtrlZoom';
 import {useEffect, useMemo, useRef, useState, type Dispatch, type DragEvent, type SetStateAction} from 'react';
@@ -218,6 +219,7 @@ export function GalleryEditDialog({novel, editing, close}: {novel: Novel; editin
 export function GalleryCanvas({novel,folderId,openFolder,setDrag,inspector,edit}:Location & {
   novel:Novel; setDrag:SetGalleryDrag; inspector?:GalleryInspector; edit:(action:GalleryEdit)=>void;
 }) {
+  const workspaceScroll=useWorkspaceScrollTarget<HTMLElement>();
   const entries=novel.gallery??[];
   const path=galleryPath(entries,folderId);
   const items=useMemo(()=>(novel.gallery??[]).filter(entry=>entry.parentId===folderId)
@@ -289,7 +291,7 @@ export function GalleryCanvas({novel,folderId,openFolder,setDrag,inspector,edit}
   const selectedImage=selection.size===1 ? items.find(item=>item.kind==='image'&&selection.has(item.id)) : undefined;
   const folderName=['Gallery',...path.map(item=>item.name)].join(' / ');
   const imageType=selectedImage?.kind==='image'?selectedImage.image.match(/^data:image\/(png|jpeg|webp)[;,]/i)?.[1]?.toUpperCase():undefined;
-  return <section style={{zoom:"var(--workspace-canvas-zoom, 1)"}} aria-label="Project gallery" className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain kachamak-scroll">
+  return <section ref={workspaceScroll} style={{zoom:"var(--workspace-canvas-zoom, 1)"}} aria-label="Project gallery" className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain kachamak-scroll">
     {inspector?.preview&&createPortal(selectedImage?.kind==='image' ? <section className="space-y-3">
       <h3 className="break-words text-sm font-semibold">{selectedImage.name}</h3>
       <img src={selectedImage.image} alt={selectedImage.name} className="max-h-64 w-full rounded-lg border border-border bg-muted/25 object-contain"/>

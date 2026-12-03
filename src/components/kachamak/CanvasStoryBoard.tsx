@@ -1,4 +1,5 @@
 'use client';
+import {useWorkspaceScrollTarget} from './WorkspaceScrollTop';
 
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type FormEvent} from 'react';
 import {AlignLeft, AlignStartVertical, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ExternalLink, Focus, LockKeyhole, Minus, MoveHorizontal, Pencil, Plus, UnlockKeyhole} from 'lucide-react';
@@ -202,6 +203,7 @@ export function CanvasStoryBoard({page, board, novel, change, openNote, onShowPa
   const [error, setError] = useState(false);
   const [plotlineFilter, setPlotlineFilter] = useState('');
   const gridRef = useRef<HTMLDivElement>(null);
+  const workspaceScroll=useWorkspaceScrollTarget(gridRef);
   const matrixRef = useRef<HTMLTableElement>(null);
   const zoomScope = 'kachamak-story-board:' + novel.id + ':' + (zoomId ?? page.id);
   const savedZoom = Number(useZoomSetting(zoomScope, 'zoom'));
@@ -374,7 +376,7 @@ export function CanvasStoryBoard({page, board, novel, change, openNote, onShowPa
       {(!board.chapters.length || !board.plotlines.length) && <p className="canvas-story-empty">
         {locked ? 'No scenes on this board.' : 'Add a chapter and a plotline to start placing scenes.'}
       </p>}
-      <div ref={gridRef} className="canvas-story-scroll kachamak-scroll" role="region" aria-label="Story grid" tabIndex={0}>
+      <div ref={workspaceScroll} className="canvas-story-scroll kachamak-scroll" role="region" aria-label="Story grid" tabIndex={0}>
         <table ref={matrixRef} className="canvas-story-matrix" data-full-synopses={fullSynopses || undefined}
           aria-label="Chapters and plotlines" style={{'--story-chapters': Math.max(1, board.chapters.length), zoom} as CSSProperties}>
           <thead>

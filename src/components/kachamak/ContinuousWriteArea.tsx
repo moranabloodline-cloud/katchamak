@@ -1,4 +1,5 @@
 'use client';
+import {useWorkspaceScrollTarget} from './WorkspaceScrollTop';
 import {useEffect,useId,useRef,useState} from 'react';
 import DOMPurify from 'dompurify';
 import {NotePreview} from './NotePreview';
@@ -22,9 +23,10 @@ export function ContinuousWriteArea({section,rootId}:{section:SectionKey;rootId?
   const selectedId=useKachamak(s=>s.selectedNodeId);
   const novel=novels.find(n=>n.id===projectId),notes=continuousSelection(novel?.sections[section]??[],selectedId,rootId);
   const scrollRef=useRef<HTMLDivElement>(null),[preview,setPreview]=useState<string|null>(null);
+  const workspaceScroll=useWorkspaceScrollTarget(scrollRef);
   useEffect(()=>{if(scrollRef.current)scrollRef.current.scrollTop=0;},[selectedId,section,rootId,projectId]);
   return <div data-note-link-scope={scope} onDoubleClick={event=>{if(!event.shiftKey&&!event.ctrlKey&&!event.metaKey&&!event.altKey)trimWordSelection((event.target as Element).closest<HTMLElement>('.kachamak-editor'));}} className="flex h-full min-h-0 flex-col"><style>{noteAnchorStyles(novel,scope)}</style>
-    <div ref={scrollRef} aria-label="Continuous manuscript · read only" className="min-h-0 flex-1 overflow-y-auto kachamak-scroll pb-[40vh]" style={{scrollbarGutter:'stable'}}>
+    <div ref={workspaceScroll} aria-label="Continuous manuscript · read only" className="min-h-0 flex-1 overflow-y-auto kachamak-scroll pb-[40vh]" style={{scrollbarGutter:'stable'}}>
       {notes.map(node=>{
         const appearance=noteAppearance(defaults,settings,node);
         return <section key={node.id} data-continuous-note={node.id} aria-label={node.title||'Untitled note'} className="px-6 py-6 [&+section]:border-t [&+section]:border-border/50">

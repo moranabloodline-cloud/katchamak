@@ -71,7 +71,7 @@ const inspectorText=/Related Timeline events|Inspector-only crossing|Timeline-on
     note('private','Working note','doc','<p>Private working text.</p>'),
   ]});
   const empty=note('empty','Empty folder','folder','<p><br></p>');
-  const text=note('reference','Links and images','chapter','<p><a href="#note/private">Private</a> <a href="#note/empty">Empty</a> <a href="#note/art">Comic artwork</a><img data-draftopus-image="gallery:missing" alt="Missing figure"><img src="https://example.test/external.jpg"></p>');
+  const text=note('reference','Links and images','chapter','<p><a href="#note/private">Private</a> <a href="#note/empty">Empty</a> <a href="#note/art">Comic artwork</a> <a href="#missing-heading">Imported heading</a><img data-draftopus-image="gallery:missing" alt="Missing figure"><img src="https://example.test/external.jpg"></p>');
   const fixture={...book(),sections:{...book().sections,binder:[art,scratch,empty,text]},
     cover:{...book().cover,image:'gallery:missing'},gallery:[{id:'art',kind:'image',name:'Art',parentId:null,image:'data:image/png;base64,iVBORw0KGgo='}]};
   const comic={...houseStyles.find(style=>style.name==='Comics').style,pages:['Contents'],chapterImage:'gallery:missing'};
@@ -81,7 +81,9 @@ const inspectorText=/Related Timeline events|Inspector-only crossing|Timeline-on
   const edition=prepareEdition(fixture,comic,rows);
   assert.equal(edition.hasContent,true);
   assert.deepEqual(edition.book.sections.map(s=>s.title),['Contents','Comic artwork','Links and images']);
-  assert.deepEqual(edition.issues.map(({kind,count})=>[kind,count]),[['cover',1],['chapter-art',1],['empty-folder',1],['image',2],['link',2]]);
+  assert.deepEqual(edition.issues.map(({kind,count})=>[kind,count]),[['cover',1],['chapter-art',1],['empty-folder',1],['image',2],['link',3]]);
+  assert.doesNotMatch(edition.book.sections[2].html,/href="#missing-heading"/);
+  assert.match(new JSDOM(edition.book.sections[2].html).window.document.body.textContent,/Imported heading/);
   assert.match(new JSDOM(edition.book.sections[2].html).window.document.body.textContent,/Missing figure/);
   assert.match(edition.book.sections[2].html,/href="#entry-0"/);
   assert.doesNotMatch(edition.book.sections[2].html,/#note\//);

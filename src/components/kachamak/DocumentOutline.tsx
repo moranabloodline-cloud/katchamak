@@ -1,4 +1,5 @@
 "use client";
+import {useWorkspaceScrollTarget} from './WorkspaceScrollTop';
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
@@ -13,6 +14,7 @@ export function DocumentOutline({ children, title, scopeKey, pane }: {
   pane?: "a" | "b";
 }) {
   const contentRef = useRef<HTMLDivElement>(null);
+  const workspaceScroll=useWorkspaceScrollTarget(contentRef);
   const [open, setOpen] = useState(false);
   const outlineScope = JSON.stringify([scopeKey, pane]);
   const [previousScope, setPreviousScope] = useState(outlineScope);
@@ -103,6 +105,6 @@ export function DocumentOutline({ children, title, scopeKey, pane }: {
         </ul> : <p className="px-2 py-1 text-xs italic leading-relaxed text-muted-foreground/70">Headings you add to this note will appear here.</p>}
       </nav></div>}
     </aside>
-    <div ref={contentRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto kachamak-scroll">{children}</div>
+    <div ref={workspaceScroll} className="min-h-0 min-w-0 flex-1 overflow-y-auto kachamak-scroll">{children}</div>
   </div>;
 }

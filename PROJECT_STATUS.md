@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-03 — Povratak na vrh radnog prostora.** Strelica se prikazuje pri dnu radne površine nakon vertikalnog pomeranja. U Split režimu vraća aktivni editor, a u Publish Proof prikazu otvara prvu stranu. Publish prijavljuje i uvezene interne linkove bez odredišta.
+
 > **2026-12-03 — Pouzdaniji Publish izvoz.** Pregled pre izvoza prikazuje redosled sekcija i upozorenja za slike, linkove, skrivene izabrane stavke i prazne strane. Prazni folderi bez izabranog sadržaja se preskaču. Binder pregled i izvoz dele pravilo za strane sa samo ilustracijom. PDF priprema ima otkazivanje, rok i ponovni pokušaj. House Styles koristi ID foldera, a provere EPUBCheck i gotovih PDF-ova pokrivaju roman, strip, monografiju i udžbenik.
 
 > **2026-12-03 — Publish pregled stilova.** Žanrovski uzorci se otvaraju podrazumevano. Isti birač nudi Binder hijerarhiju sa sklopljenim granama i pretragom. Minijature čekaju svoj dokument i fontove, a promene izbora u levom stablu primenjuju se pre prikaza.
@@ -1030,6 +1032,11 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-03 — Povratak na vrh i Publish interne veze
+
+- Radna površina registruje stvarne oblasti skrolovanja. Povratak na vrh čuva horizontalni položaj i nezavisnu poziciju drugog Split editora. Za Canvas i Publish Proof koristi postojeće komande prikaza.
+- Provera izvoza prijavljuje uvezene interne linkove bez odredišta i zadržava njihov vidljiv tekst. Veze do uključenih Binder stavki se mapiraju na odgovarajuće sekcije izdanja.
 
 ### 2026-12-03 — Publish pregled izvoza i oporavak PDF-a
 

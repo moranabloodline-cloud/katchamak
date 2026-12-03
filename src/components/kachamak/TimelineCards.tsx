@@ -1,4 +1,5 @@
 'use client';
+import {useWorkspaceScrollTarget} from './WorkspaceScrollTop';
 import {Plus} from 'lucide-react';
 import type {ReactNode} from 'react';
 import {eventType,eventDuration,formatDate,type StoryCalendar,type StoryEvent,type TimelineGroup} from '@/lib/kachamak/story-calendar';
@@ -10,7 +11,8 @@ import {TimelineCardMenu} from './TimelineCardMenu';
 
 export function TimelineCards({gallery,rows,calendar,groups,compact,synopsis,selectedId,onEdit,onAdd,showBanners=true,content,links,readOnly=false}:{showBanners?:boolean;content?:StoryEvent['cardDetail'];links?:(row: EventRow)=>ReactNode;readOnly?:boolean;gallery?:Novel['gallery'];rows:EventRow[];calendar:StoryCalendar;groups:TimelineGroup[];compact:boolean;synopsis:boolean;selectedId?:string;onEdit:(row:EventRow)=>void;onAdd:()=>void}) {
   const cardCalendar=calendar.dateFormat ? calendar : {...calendar,dateFormat:'MMMM D^, YYYY E'};
-  return <div className="min-h-0 flex-1 overflow-auto px-3 py-6 sm:px-5 kachamak-scroll"><div className="mx-auto max-w-[54rem]">
+  const workspaceScroll=useWorkspaceScrollTarget();
+  return <div ref={workspaceScroll} className="min-h-0 flex-1 overflow-auto px-3 py-6 sm:px-5 kachamak-scroll"><div className="mx-auto max-w-[54rem]">
     {rows.map(row=>{const period=eventType(row.event)==='period',group=groups.find(g=>g.id===groupFor(row.event,groups)),banner=showBanners&&row.event.cardStyle!=='color'?projectImageSrc(gallery,row.event.banner):undefined;
       const color=row.event.cardColor??group?.color??row.node.color??'#45494a',opacity=row.event.cardOpacity??(banner ? .2 : .6),cardDetail=row.event.cardDetail??(synopsis?'synopsis':'title'),detail=content??cardDetail;
       const startDate=formatDate(cardCalendar,row.event.start,row.event.precision);

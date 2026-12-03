@@ -1,4 +1,5 @@
 'use client';
+import {useWorkspaceScrollTarget} from './WorkspaceScrollTop';
 import {useEffect,useRef,useState} from 'react';
 import './canvas-map.css';
 import {createPortal} from 'react-dom';
@@ -39,6 +40,7 @@ export function CanvasMapStudio({block,image,host,featuresHost,close,initialPinI
   const [unit,setUnit]=useState<'km'|'mi'>('km'),[known,setKnown]=useState(''),[aspect,setAspect]=useState(0),[error,setError]=useState('');
   const [zoom,setZoom]=useState(1),[localTools,setLocalTools]=useState(false);
   const scroll=useRef<HTMLDivElement>(null),lastFocus=useRef<Element|null>(null),back=useRef<HTMLButtonElement>(null);
+  const workspaceScroll=useWorkspaceScrollTarget(scroll);
   useEffect(()=>{
     const el=scroll.current;if(!el)return;
     lastFocus.current=document.activeElement;back.current?.focus({preventScroll:true});
@@ -136,7 +138,7 @@ export function CanvasMapStudio({block,image,host,featuresHost,close,initialPinI
     {featuresHost&&createPortal(<section className="atlas-panel" aria-label="Map features">
       {featureList??<p className="text-sm text-muted-foreground">This map has no pins, paths, or regions yet.</p>}
     </section>,featuresHost)}
-    <div ref={scroll} className="atlas-scroll"><div className="atlas-sheet" style={{width:(100*zoom)+'%'}}>
+    <div ref={workspaceScroll} className="atlas-scroll"><div className="atlas-sheet" style={{width:(100*zoom)+'%'}}>
       <CanvasMapSurface block={block} image={image} tool={tool} points={points} selected={selected} onPoint={place} onFinish={finish} undoPoint={()=>setPoints(p=>p.slice(0,-1))} onAspect={setAspect} onSelect={id=>{choose('inspect');setSelected(id);}}/>
     </div></div>
     {(tool!=='inspect'||error||active)&&<div className="atlas-command" role="group" aria-label="Map command">

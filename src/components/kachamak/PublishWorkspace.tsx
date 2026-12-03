@@ -1,4 +1,5 @@
 'use client';
+import {useWorkspaceScrollTarget} from './WorkspaceScrollTop';
 import {useEffect,useLayoutEffect,useMemo,useReducer,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {BookOpen,Check,Download,FolderTree,Grid2X2,Moon,Settings2,Sun} from 'lucide-react';
@@ -74,6 +75,7 @@ function Miniature({book,entry,comparison,selected,choose}:{book:PublicationSour
 function treeOptions(nodes:NoteNode[],depth=0):{id:string;label:string}[]{return nodes.filter(n=>n.kind==='folder').flatMap(n=>[{id:n.id,label:'  '.repeat(depth)+n.title},...treeOptions(n.children,depth+1)]);}
 export function PublishWorkspace({novel,selected,rootId,zoom,toolsHost,inspector,onInspect,onShowTools,onShowTree}:{inspector:"tools"|"manuscript";onInspect:(tab:"tools"|"manuscript")=>void;novel:Novel;selected:NoteNode|null;rootId?:string|null;zoom:number;toolsHost:HTMLDivElement|null;onShowTools:()=>void;onShowTree:()=>void}){
   const books=useKachamak(state=>state.novels);
+  const workspaceScroll=useWorkspaceScrollTarget();
   const [importing,setImporting]=useState(false);
   const otherStyles=useMemo(()=>{
     const choices:{book:Novel;node:NoteNode;path:string}[]=[];
@@ -225,7 +227,7 @@ export function PublishWorkspace({novel,selected,rootId,zoom,toolsHost,inspector
         <DropdownMenu><DropdownMenuTrigger asChild><button data-demo-edit-action disabled={busy||!!pdfRequest||!entry} title={!entry?'Choose a book style':undefined} className={btn}>{pdfRequest?'Preparing PDF…':busy?'Exporting…':'Export book'}<Download className="size-3.5"/></button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">{(['PDF','EPUB','DOCX','HTML'] as const).map(f=><DropdownMenuItem key={f} onSelect={()=>setReviewFormat(f)}>{f==='PDF'?'Print / Save PDF':f}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
       </div>
-      {gallery?<div className="kachamak-scroll min-h-0 flex-1 overflow-auto p-5" style={{zoom}}><div className="mb-5 flex flex-wrap items-center justify-between gap-2"><h1 className="text-xl font-semibold">{folder?.title??'Book styles'}</h1><div className="flex flex-wrap gap-2">{needsHouseStyles&&<button type="button" className={btn} onClick={installStyles}>{novel.publishStyleCatalogVersion||novel.publishStylesInstalled?'Update house styles':'Add house styles'}</button>}{otherStyles.length>0&&<button className={btn} onClick={()=>setImporting(true)}>Copy style from another book</button>}</div></div>
+      {gallery?<div ref={workspaceScroll} className="kachamak-scroll min-h-0 flex-1 overflow-auto p-5" style={{zoom}}><div className="mb-5 flex flex-wrap items-center justify-between gap-2"><h1 className="text-xl font-semibold">{folder?.title??'Book styles'}</h1><div className="flex flex-wrap gap-2">{needsHouseStyles&&<button type="button" className={btn} onClick={installStyles}>{novel.publishStyleCatalogVersion||novel.publishStylesInstalled?'Update house styles':'Add house styles'}</button>}{otherStyles.length>0&&<button className={btn} onClick={()=>setImporting(true)}>Copy style from another book</button>}</div></div>
         {savedCards.length?group(savedCards):<button className={btn} onClick={saveAs}>Create style</button>}
       </div>:<>
         <div className="flex shrink-0 flex-wrap items-center gap-2 px-3 py-2 text-xs">

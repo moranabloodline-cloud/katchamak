@@ -131,8 +131,9 @@ function cleanBody(raw:string,book:PublicationSource,sceneBreak:string,targets:M
       if(src&&embeddedImage(src))n.setAttribute('src',src);
       else {report?.('image');n.replaceWith(el.ownerDocument.createTextNode(n.getAttribute('alt')??''));continue;}
     }
-    if(targets&&n.tagName==='A'&&n.getAttribute('href')?.startsWith('#note/')){
-      const target=targets.get(n.getAttribute('href')!.slice(6));
+    if(targets&&n.tagName==='A'&&n.getAttribute('href')?.startsWith('#')){
+      const href=n.getAttribute('href')!;
+      const target=href.startsWith('#note/')?targets.get(href.slice(6)):undefined;
       if(target)n.setAttribute('href','#'+target);else n.removeAttribute('href');
     }
     if(n.tagName==='A' && !/^(https?:\/\/|mailto:|#)/i.test(n.getAttribute('href')??''))n.removeAttribute('href');
@@ -393,6 +394,7 @@ export function prepareEdition(book:PublicationSource,s:BookStyle,rows=manuscrip
   for(const node of book.sections.binder??[])hasSection(node);
   const targets=new Map<string,string>();
   for(const {row:{node},id} of entries)if(!skipped.has(node.id))targets.set(node.id,id);
+  const editionAnchors=new Set(targets.values());
   let hasContent=false;
   for(const entry of entries){
     const {row:{node,hidden},id,report,recordIssues}=entry;
@@ -401,10 +403,12 @@ export function prepareEdition(book:PublicationSource,s:BookStyle,rows=manuscrip
     }
     if(hidden)report('hidden');
     let {content}=entry;
-    if(content.includes('href="#note/')){
+    if(content.includes('href="#')){
       const body=cleanDocument.createElement('div');body.innerHTML=content;
-      for(const link of body.querySelectorAll('a[href^="#note/"]')){
-        const target=targets.get(link.getAttribute('href')!.slice(6));
+      for(const link of body.querySelectorAll('a[href^="#"]')){
+        const href=link.getAttribute('href')!;
+        const fragment=href.slice(1);
+        const target=href.startsWith('#note/')?targets.get(href.slice(6)):editionAnchors.has(fragment)?fragment:undefined;
         if(target)link.setAttribute('href','#'+target);
         else {link.removeAttribute('href');report('link');}
       }

@@ -12,6 +12,10 @@ globalThis.requestAnimationFrame = dom.requestAnimationFrame.bind(dom);
 globalThis.cancelAnimationFrame = dom.cancelAnimationFrame.bind(dom);
 dom.matchMedia = () => ({ matches: false });
 dom.HTMLElement.prototype.scrollIntoView = () => {};
+dom.HTMLElement.prototype.scrollTo = function ({top = this.scrollTop, left = this.scrollLeft}) {
+  this.scrollTop = top;
+  this.scrollLeft = left;
+};
 const React = await import('react');
 const { createRoot } = await import('react-dom/client');
 const { NotesSection } = await import('../src/components/kachamak/NotesSection.tsx');
@@ -53,6 +57,27 @@ try {
   assert.equal(count(), '4 words', 'Keyboard focus follows the same pane as a click');
   assert.equal(editor('a').dataset.noteId, chapter.id);
   assert.equal(editor('b').dataset.noteId, scene.id);
+  const scroll = side => editor(side).closest('[data-workspace-scroll-area]');
+  const back = () => document.querySelector('main [aria-label="Back to top"]');
+  const setScroll = async (side, top, left) => React.act(async () => {
+    const pane = scroll(side);
+    pane.scrollTop = top;
+    pane.scrollLeft = left;
+    pane.dispatchEvent(new dom.Event('scroll'));
+  });
+  await setScroll('a', 230, 17);
+  assert.equal(back(), null, 'Scroll in the inactive Split pane keeps its independent position');
+  await setScroll('b', 160, 24);
+  await React.act(async () => back().click());
+  assert.equal(scroll('b').scrollTop, 0);
+  assert.equal(scroll('b').scrollLeft, 24);
+  assert.equal(scroll('a').scrollTop, 230);
+  assert.equal(back(), null);
+  await clickPane('a', '10 words');
+  await React.act(async () => back().click());
+  assert.equal(scroll('a').scrollTop, 0);
+  assert.equal(scroll('a').scrollLeft, 17);
+  await clickPane('b', '4 words');
   await React.act(async () => useKachamak.setState({ paneBId: null }));
   assert.equal(count(), '0 words', 'An empty active pane does not inherit the chapter or book total');
 } finally {

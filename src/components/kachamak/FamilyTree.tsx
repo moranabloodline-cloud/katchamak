@@ -1,4 +1,5 @@
 'use client';
+import {useWorkspaceScrollTarget} from './WorkspaceScrollTop';
 import {projectImageSrc} from '@/lib/kachamak/project-image';
 import {useEffect,useId,useMemo,useRef,useState} from 'react';
 import {Check,ChevronDown,GitFork,Network,Plus,UserRound,X} from 'lucide-react';
@@ -95,6 +96,7 @@ export function FamilyTreeGraph({novel,tree,onCreate,onEdit}:{novel:Novel;tree:N
   const marker=useId().replace(/[^\w-]/g,'');
   const {people,width,height,positions,paths}=useMemo(()=>familyDiagram(novel,tree),[novel,tree]);
   const viewportRef=useRef<HTMLDivElement>(null),diagramRef=useRef<HTMLDivElement>(null);
+  const workspaceScroll=useWorkspaceScrollTarget(viewportRef);
   const scope=useKachamak(zoomScope);
   const savedZoom=Number(useZoomSetting(scope,'family-diagram'));
   const diagramZoom=savedZoom>0 && savedZoom<=3?savedZoom:1;
@@ -147,7 +149,7 @@ export function FamilyTreeGraph({novel,tree,onCreate,onEdit}:{novel:Novel;tree:N
     {people.length===0 ? <div className="m-auto max-w-sm px-5 py-12 text-center">
       <Network aria-hidden="true" className="mx-auto mb-4 size-8 text-amber-400/70"/>
       {tree?<p className="text-sm text-muted-foreground">Choose people from the Codex using + next to People in the Family tab.</p>:<button type="button" onClick={onCreate} className={action}><Plus className="size-4"/>New family tree</button>}
-    </div> : <div ref={viewportRef} className="min-h-0 flex-1 overflow-auto kachamak-scroll px-4 py-5 [overflow-anchor:none]">
+    </div> : <div ref={workspaceScroll} className="min-h-0 flex-1 overflow-auto kachamak-scroll px-4 py-5 [overflow-anchor:none]">
       <div ref={diagramRef} className="relative mx-auto" style={{width,height,zoom:diagramZoom}} aria-label="People and relationships">
         <svg aria-hidden="true" width={width} height={height} className="pointer-events-none absolute inset-0 overflow-visible text-muted-foreground">
           <defs><marker id={marker} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8" fill="currentColor"/></marker></defs>

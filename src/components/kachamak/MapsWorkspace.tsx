@@ -1,4 +1,5 @@
 'use client';
+import {useWorkspaceScrollTarget} from './WorkspaceScrollTop';
 import {FolderPlus,ListTree,Map as MapIcon,Plus} from 'lucide-react';
 import {atlasBlock, findProjectMap} from '@/lib/kachamak/project-maps';
 import {leaveMap,mapVisit} from '@/lib/kachamak/map-navigation';
@@ -10,6 +11,7 @@ import {CanvasMapStudio} from './CanvasMapStudio';
 
 type Props={novel:Novel;selected:NoteNode|null;host:HTMLDivElement|null;featuresHost:HTMLDivElement|null;showTree:()=>void;showTools:()=>void;onToolPicked:()=>void};
 export function MapsWorkspace({novel,selected,host,featuresHost,showTree,showTools,onToolPicked}:Props){
+  const workspaceScroll=useWorkspaceScrollTarget();
   const map=selected&&selected.kind!=='folder'?selected:null;
   const image=projectImageSrc(novel.gallery,map?.image);
   const visit=mapVisit(novel,map?.id);
@@ -38,7 +40,7 @@ export function MapsWorkspace({novel,selected,host,featuresHost,showTree,showToo
     </div>:map?<div className="m-auto grid justify-items-center gap-3 p-6"><h3 className="text-lg">{map.title}</h3>
       <GalleryImagePicker novel={novel} onPick={image=>{const state=useKachamak.getState();if(state.activeNovelId===novel.id&&state.selectedNodeId===map.id)state.updateNode('maps',map.id,{image});}}>
         <button type="button" className={controls}>Choose map image from Gallery</button>
-      </GalleryImagePicker></div>:<div className="min-h-0 flex-1 overflow-auto p-4">
+      </GalleryImagePicker></div>:<div ref={workspaceScroll} className="min-h-0 flex-1 overflow-auto p-4">
       {entries.length?<ul className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3">{entries.map(n=><li key={n.id}>
         <button className="w-full overflow-hidden rounded border border-border text-left hover:bg-muted" onClick={()=>useKachamak.getState().select(n.id)}>
           {n.image&&<img alt="" className="h-24 w-full object-cover" src={projectImageSrc(novel.gallery,n.image)}/>}

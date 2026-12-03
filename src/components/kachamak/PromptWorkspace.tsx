@@ -1,4 +1,5 @@
 "use client";
+import {useWorkspaceScrollTarget} from './WorkspaceScrollTop';
 
 import { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -135,6 +136,7 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
   onShowTools: () => void;
 }) {
   const [mode, setMode] = useState<PromptView>(() => isDemoWorkspace() ? 'preview' : 'instructions');
+  const workspaceScroll=useWorkspaceScrollTarget();
   const [selectedBlock, setSelectedBlock] = useState('');
   const [includeTarget, setIncludeTarget] = useState<{ role: PromptRole; afterId?: string }>();
   const [inputs, setInputs] = useState<ReadonlyMap<string, PromptInput>>(() => new Map());
@@ -453,7 +455,7 @@ export function PromptWorkspace({ novel, node, section, blocks, toolsHost, onSho
           )}
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto kachamak-scroll" style={{ zoom: 'var(--workspace-canvas-zoom, 1)' }}>
+      <div ref={workspaceScroll} className="min-h-0 flex-1 overflow-y-auto kachamak-scroll" style={{ zoom: 'var(--workspace-canvas-zoom, 1)' }}>
         <article className={'@container mx-auto grid w-full gap-4 px-4 py-6 sm:px-8 ' + (advanced ? 'max-w-6xl' : 'max-w-4xl')}>
           <h1 className="break-words font-serif text-3xl font-semibold">{node.title}</h1>
           {instructions ? <>

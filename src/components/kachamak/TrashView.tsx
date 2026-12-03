@@ -1,4 +1,5 @@
 "use client";
+import {useWorkspaceScrollTarget} from './WorkspaceScrollTop';
 
 import {usePanelZoom} from './CtrlZoom';
 import { WorkspaceNavigation } from "./WorkspaceNavigation";
@@ -96,6 +97,7 @@ export function TrashInfo() {
 }
 
 export function TrashView({section, clearSection}: {section?: SectionKey; clearSection: () => void}) {
+  const workspaceScroll=useWorkspaceScrollTarget();
   const novels = useKachamak((s) => s.novels);
   const activeNovelId = useKachamak((s) => s.activeNovelId);
   const restoreFromTrash = useKachamak((s) => s.restoreFromTrash);
@@ -113,7 +115,7 @@ export function TrashView({section, clearSection}: {section?: SectionKey; clearS
   );
 
   return (
-    <div style={{zoom:"var(--workspace-canvas-zoom, 1)"}} className="min-h-0 flex-1 overflow-y-auto kachamak-scroll">
+    <div ref={workspaceScroll} style={{zoom:"var(--workspace-canvas-zoom, 1)"}} className="min-h-0 flex-1 overflow-y-auto kachamak-scroll">
         <div className="mx-auto max-w-2xl p-8">
           <h2 className="text-2xl font-bold">Trash</h2>
           <p className="mt-1 text-sm text-muted-foreground">

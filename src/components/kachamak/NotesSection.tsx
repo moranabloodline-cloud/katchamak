@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Info, PanelLeft, PanelRight, X } from "lucid
 import {Button} from "@/components/ui/button";
 import {DocumentTarget} from './DocumentTarget';
 import { WorkspaceStatusBar } from './WorkspaceStatusBar';
+import { WorkspaceScrollArea, WorkspaceScrollTop } from './WorkspaceScrollTop';
 import { WorkspaceWordCount } from './WorkspaceWordCount';
 import {FinanceWorkspace, FinanceEditor, FinanceSummary} from "./Finance";
 import { NoteTree } from "./NoteTree";
@@ -534,7 +535,8 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
         </div>
       )}
 
-      <main ref={mainRef} tabIndex={-1} style={{"--workspace-canvas-zoom":canvasZoom} as CSSProperties} className="flex min-w-0 flex-1 flex-col outline-none">
+      <main ref={mainRef} tabIndex={-1} style={{"--workspace-canvas-zoom":canvasZoom} as CSSProperties} className="relative flex min-w-0 flex-1 flex-col outline-none">
+        <WorkspaceScrollTop pane={view==="split"?activePane:undefined} workspace={mainRef}>
         <CtrlZoom panel="mid" targetRef={mainRef} />
         {!promptBlocks && <EditorToolbar node={typeof window !== 'undefined' && window.location.pathname !== '/demo' && (view==='write' || view==='split') ? selected : null} inspectorId={homePage?.id ?? selected?.id} board={kanban || view === 'story-board'} />}
         {trash ? <TrashView key={activeNovelId} section={trashSection} clearSection={() => setTrashSection(undefined)}/> : view==='gallery' && novel ? <>
@@ -556,7 +558,7 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
         {promptBlocks && selected && novel ? <PromptWorkspace key={novel.id+':'+selected.id}
           novel={novel} node={selected} section={selectedSection} blocks={promptBlocks} toolsHost={promptToolsHost}
           onShowTools={()=>{setPromptToolsActive(true);showWorkspaceInspector();}}/> :
-        <div style={{zoom:view==="split"?undefined:canvasZoom}} className="min-h-0 flex-1 overflow-y-auto kachamak-scroll">
+        <WorkspaceScrollArea zoom={view==="split"?undefined:canvasZoom}>
           {finance && novel && <FinanceWorkspace key={treeScopeKey} novel={novel} rootId={rootId} selected={selected} list={view==='finance-list'} showInspector={showWorkspaceInspector}/>}
           {view === "corkboard" && <Corkboard section={section} rootId={rootId} />}
           {view==='family' && novel && <FamilyTreeGraph key={treeScopeKey+':'+selected?.id} novel={novel} tree={selected}
@@ -568,7 +570,7 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
             {view === "write" && (selected ? <WriteArea key={selected.id} node={selected} section={selectedSection}/> : <div className="p-10 text-center text-sm text-muted-foreground">Select a note from the tree to start writing.</div>)}
             {view === "continuous" && <ContinuousWriteArea key={`${activeNovelId}:${section}:${rootId??""}`} section={section} rootId={rootId}/>}
           </DocumentOutline>}
-        </div>}
+        </WorkspaceScrollArea>}
 
         <WorkspaceStatusBar
           split={view === "split"}
@@ -602,6 +604,7 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
           </button>}
         />
         </>}
+        </WorkspaceScrollTop>
       </main>
 
       {(view!=='homepage' || homePage) && (rightPanelOpen ? (

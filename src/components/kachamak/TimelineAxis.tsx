@@ -1,4 +1,5 @@
 'use client';
+import {useWorkspaceScrollTarget} from './WorkspaceScrollTop';
 import {useEffect,useRef,useState} from 'react';
 import {TIMELINE_LIMIT,TIMELINE_MAX_SPAN,eventType,formatDate,type StoryCalendar,type TimelineGroup} from '@/lib/kachamak/story-calendar';
 import {registerZoomReset} from '@/lib/kachamak/workspace-zoom';
@@ -10,6 +11,7 @@ interface Props {calendar:StoryCalendar;rows:EventRow[];groups:TimelineGroup[];c
 type Drag={x:number;width:number;delta:number};
 export function TimelineAxis({calendar,rows,groups,center,span,defaultSpan,compact,showDates=true,onPan,onZoom,onOpen,selectedId}:Props) {
   const chartRef=useRef<HTMLDivElement>(null),scaleRef=useRef<HTMLDivElement>(null);
+  const workspaceScroll=useWorkspaceScrollTarget(chartRef);
   const gesture=useRef<Drag|null>(null),[drag,setDrag]=useState<Drag|null>(null);
   useEffect(()=>{
     const chart=chartRef.current;
@@ -43,7 +45,7 @@ export function TimelineAxis({calendar,rows,groups,center,span,defaultSpan,compa
   const ticks=timelineTicks(calendar,left,span);
   const ordered=timelineAxisRows(rows),visible=rows.filter(row=>timelineGeometry(row.event,left,span));
   const grid={gridTemplateColumns:'minmax(180px,240px) minmax(360px,1fr)'};
-  return <div ref={chartRef} className="min-h-0 flex-1 overflow-auto kachamak-scroll" aria-label="Timeline chart">
+  return <div ref={workspaceScroll} className="min-h-0 flex-1 overflow-auto kachamak-scroll" aria-label="Timeline chart">
     <div className="min-w-[600px]">
       <div className="sticky top-0 z-20 grid border-b border-border bg-background" style={grid}>
         <div className="sticky left-0 z-10 flex h-12 items-center border-r border-border bg-background px-4 text-xs text-muted-foreground">Events &amp; time periods</div>

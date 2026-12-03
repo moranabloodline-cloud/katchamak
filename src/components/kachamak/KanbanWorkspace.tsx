@@ -1,4 +1,5 @@
 'use client';
+import {useWorkspaceScrollTarget} from './WorkspaceScrollTop';
 
 import {useRef, useState, type DragEvent, type PointerEvent} from 'react';
 import {ArrowLeft, ArrowRight, CalendarDays, CircleCheck, ListChecks, MessageSquare, Users, Columns3, Ellipsis, Flag, FolderTree, GripVertical, Layers2, PanelRight, Pencil, Plus, Trash2} from 'lucide-react';
@@ -30,6 +31,7 @@ export function KanbanWorkspace({novel, node, zoom, onShowTree, onShowInspector}
   const [dragging,setDragging] = useState<string|null>(null);
   const [drop,setDrop] = useState<Placement|null>(null);
   const pan = useRef<{id:number; x:number; y:number; scale:number}|null>(null);
+  const workspaceScroll=useWorkspaceScrollTarget();
   const [panning,setPanning] = useState(false);
 
   const author = useAccountPreferences(s=>s.displayName.trim()) || 'Workspace user';
@@ -162,7 +164,7 @@ export function KanbanWorkspace({novel, node, zoom, onShowTree, onShowInspector}
           <button className={css.smallButton} disabled={demo} onClick={()=>setForm({kind:'board',title:''})}><Layers2 size={14}/>New sub-board</button>
           <button className={css.primary} disabled={demo} onClick={newColumn}><Plus size={15}/>Add column</button></div>
       </div>
-      <div className={css.scroller+' kachamak-scroll'} data-panning={panning || undefined}
+      <div ref={workspaceScroll} className={css.scroller+' kachamak-scroll'} data-panning={panning || undefined}
         onPointerDown={startPan} onPointerMove={movePan} onPointerUp={stopPan}
         onPointerCancel={stopPan} onLostPointerCapture={stopPan}><div className={css.lanes}>
         {board.columns.map((col,index)=><section key={col.id} aria-label={col.title+' column'} className={css.lane}

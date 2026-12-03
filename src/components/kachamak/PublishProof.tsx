@@ -1,4 +1,5 @@
 'use client';
+import {BackToTopButton} from './WorkspaceScrollTop';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {ChevronLeft,ChevronRight} from 'lucide-react';
 import {bookArticles,bookCss,escapeText,type Publication} from '@/lib/kachamak/publication';
@@ -269,6 +270,10 @@ export function PublishProof({source,mode,darkReader,frameRef,onLoaded,onRetry,z
         <button type="button" className={arrow} style={{left:pageEdges.left,top:pageEdges.middle}} aria-label="Previous page" disabled={page === 0} onClick={()=>showPage(page-1)}><ChevronLeft className="size-4"/></button>
         <button type="button" className={arrow} style={{left:pageEdges.right,top:pageEdges.middle}} aria-label="Next page" disabled={page+1 >= count} onClick={()=>showPage(page+1)}><ChevronRight className="size-4"/></button>
       </>}
+      {page>0&&<BackToTopButton className="bottom-4" onClick={()=>{
+        showPage(0);
+        frameRef.current?.focus({preventScroll:true});
+      }}/>}
     </div>
     <div className="flex min-h-11 shrink-0 items-center justify-center gap-2 border-t border-white/10 px-2 py-1 text-xs">
       <span role="status" className="text-center tabular-nums text-muted-foreground">{status || (page+1)+' / '+count}</span>
