@@ -1066,6 +1066,10 @@ assert.equal(refreshHouseStyles(movedTextbook).sections.publish,movedTextbook.se
   assert(!validCloudLibrary({novels:[{...upgraded,publishStyleLibraryId:{}}],collections:[]}));
   const absent={...renamed,publishStyleLibraryId:previous.id,sections:{...renamed.sections,publish:[]}};
   assert.equal(refreshHouseStyles(absent),absent);
+  const copies={...container,title:'Copied styles',children:house().children.slice(0,5).map(node=>({...node,id:'copy-'+node.id}))};
+  const withCopies={...catalogV26,publishStyleLibraryId:undefined,sections:{...catalogV26.sections,publish:[copies,previous]}};
+  assert.equal(refreshHouseStyles(withCopies).publishStyleLibraryId,previous.id);
+  assert.equal(refreshHouseStyles(withCopies).sections.publish[0],copies);
 }
 assert.deepEqual([textbook.trim,textbook.bodyFont,textbook.headingFont,textbook.size,textbook.leading,textbook.headingSize],
   ['7 × 10 in','Tinos','Source Sans 3',11.5,1.3,28]);

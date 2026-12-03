@@ -505,13 +505,13 @@ function identifyLegacyLibrary(roots:NoteNode[]):NoteNode|undefined{
   function visit(nodes:NoteNode[]){
     for(const node of nodes){
       if(node.kind==='folder'){
-        if(node.title==='House styles')named.push(node);
         if(node.children.some(child=>child.id===node.id+'-house-textbook'))stable.push(node);
         const genres=new Set(node.children.flatMap(child=>{
           if(!child.bookStyle)return [];
           const genre=child.bookStyle.sampleGenre??originalGenres.get(settingsKey(child.bookStyle));
           return genre?[genre]:[];
         }));
+        if(node.title==='House styles'&&genres.size)named.push(node);
         if(genres.size>=2)matching.push({node,count:genres.size});
       }
       if(node.children.length)visit(node.children);
@@ -519,9 +519,9 @@ function identifyLegacyLibrary(roots:NoteNode[]):NoteNode|undefined{
   }
   visit(roots);
   if(stable.length===1)return stable[0];
+  if(named.length===1)return named[0];
   matching.sort((a,b)=>b.count-a.count);
   if(matching[0]&&matching[0].count>(matching[1]?.count??0))return matching[0].node;
-  return named.length===1?named[0]:undefined;
 }
 
 function replaceLibrary(nodes:NoteNode[],original:NoteNode,replacement:NoteNode):NoteNode[]{
