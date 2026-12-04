@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-05 — Pouzdaniji oporavak i mobilna biblioteka.** Posle potvrde naloga, greška pri otvaranju biblioteke sačeka već pokrenutu proveru lokalnih nacrta. Na telefonu se stablo kolekcija otvara po potrebi, biblioteka koristi punu širinu, a meniji projekta i kolekcije vidljivi su i bez miša.
+
 > **2026-12-04 — Otvaranje prijavljene biblioteke.** Čitanje biblioteke i demo kataloga se preklapaju, a instalirani demo katalog više ne pokreće DDL pri svakom otvaranju. Nezavisna čitanja istorijske i aktuelne kupovine naloga napreduju paralelno.
 
 > **2026-12-04 — Prvo otvaranje na produkciji.** Javna početna prikazuje lokalnu sliku radnog prostora u veličini prilagođenoj ekranu. Manji logo se koristi na početnoj, prijavi i biblioteci. Statički resursi sa nepromenljivim URL-om koje pakovanje već sadrži isporučuju se bez čitanja registra izdanja. Resursi kojih nema u pakovanju i dalje se traže u skladištu izdanja.
@@ -1044,6 +1046,11 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-05 — Prvi prolaz kroz poliranje aplikacije
+
+- Lokalni oporavak dostupan je na ekranu neuspelog otvaranja biblioteke čim se greška prikaže. Redovan tok zadržava paralelno učitavanje. CI ponovo proverava slike pri prelasku starih Canvas stranica u Planning i redovno izvršava testove tabela u editoru.
+- Mobilni prikaz ima sklopivo stablo, pretragu preko cele širine i vidljive menije za dodir. Desktop zadržava postojeći raspored i promenu širine panela.
 
 ### 2026-12-03 — Povratak na vrh i Publish interne veze
 

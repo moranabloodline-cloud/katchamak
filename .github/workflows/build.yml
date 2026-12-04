@@ -28,6 +28,7 @@ jobs:
       - name: Test storage rehydration
         run: |
           bun run tests/rehydration.test.mjs
+          bun run tests/gallery-migration.test.mjs
           bun run tests/kanban.test.mjs
           bun run tests/planning-story-boards.test.mjs
           bun run tests/planning-canvas.test.mjs
@@ -58,7 +59,9 @@ jobs:
       - name: Test heading selection and persistence
         run: bun run tests/editor-headings.test.mjs
       - name: Test editor paste, safe HTML and internal navigation
-        run: bun run tests/rich-editor.test.mjs
+        run: |
+          bun run tests/rich-editor.test.mjs
+          bun run tests/editor-tables.test.mjs
       - name: Test knowledge links, aliases, manuscript export and migration
         run: bun run tests/knowledge.test.mjs
       - name: Test page format, pasted formatting and theme colors

@@ -1,7 +1,7 @@
 "use client";
 
 import {projectImageSrc} from '@/lib/kachamak/project-image';
-import { createContext, createElement, useContext, useEffect, useRef, useState, type DragEvent, type HTMLAttributes, type ReactNode } from "react";
+import { createContext, createElement, useContext, useEffect, useRef, useState, type CSSProperties, type DragEvent, type HTMLAttributes, type ReactNode } from "react";
 import { Archive, ArrowUpDown, BookOpen, ChevronDown, ChevronRight, Download, FolderOpen, Layers, LayoutGrid, List, MoreVertical, Plus, Search } from "lucide-react";
 import {saveWebLibrary} from "@/lib/kachamak/cloud-library";
 import {useKachamak, exportNovelJson } from "@/lib/kachamak/store";
@@ -33,7 +33,7 @@ function LibraryItemMenu({children}:{children:ReactNode}) {
   const menu=useContext(ItemMenuContext)!;
   return <DropdownMenu open={menu.open} onOpenChange={menu.setOpen}>{children}</DropdownMenu>;
 }
-const itemActions='opacity-0 group-hover/library-item:opacity-100 group-focus-within/library-item:opacity-100 data-[state=open]:opacity-100 focus-visible:opacity-100';
+const itemActions='pointer-fine:opacity-0 group-hover/library-item:opacity-100 group-focus-within/library-item:opacity-100 data-[state=open]:opacity-100 focus-visible:opacity-100';
 
 type DragItem = { kind: "collection" | "project"; id: string; sourceId: string | null };
 const DRAG_TYPE = "application/x-katchamak-library";
@@ -117,6 +117,8 @@ export function DashboardLibrary(props: Props) {
   const active = collections.find((c) => c.id === selectedCollection);
   const location = active?.id ?? null;
   const libraryRef = useRef<HTMLDivElement>(null);
+  const collectionsToggle = useRef<HTMLButtonElement>(null);
+  const [collectionsOpen, setCollectionsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [showArchived,setShowArchived]=useState(false);
   const [dragItem, setDragItem] = useState<DragItem | null>(null);
@@ -129,6 +131,10 @@ export function DashboardLibrary(props: Props) {
   const navigate = (id: string | null) => {
     prefs.setLocation(id, collectionPath(collections, id).map((c) => c.id));
     setSearch("");
+    if (collectionsOpen) {
+      if (collectionsToggle.current?.offsetWidth) collectionsToggle.current.focus({preventScroll:true});
+      setCollectionsOpen(false);
+    }
     libraryRef.current?.scrollTo(0, 0);
   };
   const alreadyThere = (item: DragItem, destination: string | null) => {
@@ -244,24 +250,32 @@ export function DashboardLibrary(props: Props) {
         <AccountMenu />
       </div>
     </header>
-    <div className="flex min-h-0 flex-1">
-      <aside aria-label="Collections" className="flex min-w-0 shrink-0 flex-col bg-[#090b0f]" style={{ width: `min(${prefs.sidebarWidth}px, 45vw)` }}>
-        <div className="flex h-16 shrink-0 items-center gap-2 border-b border-white/[0.07] px-3"><h2 className="min-w-0 flex-1 truncate font-serif text-lg text-[#f2ead9]">Collections</h2><button aria-label="New collection" onClick={props.onCreateCollection} className="rounded-md border border-[#a97f33]/40 p-1 text-[#e8c265] hover:bg-white/5"><Plus className="h-4 w-4" /></button></div>
+    <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+      <div className="shrink-0 border-b border-white/[0.07] px-3 py-1 sm:hidden">
+        <button ref={collectionsToggle} type="button" aria-expanded={collectionsOpen} aria-controls="library-collections" onClick={() => setCollectionsOpen(!collectionsOpen)}
+          className="flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-[#e8c265] hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-amber-400">
+          <FolderOpen aria-hidden="true" className="size-4" />Collections
+          <ChevronDown aria-hidden="true" className={`ml-auto size-4 ${collectionsOpen ? "rotate-180" : ""}`} />
+        </button>
+      </div>
+      <aside id="library-collections" aria-label="Collections" className={`${collectionsOpen ? "flex" : "hidden"} max-h-[38dvh] min-w-0 shrink-0 flex-col bg-[#090b0f] sm:flex sm:max-h-none sm:w-(--library-sidebar-width)`}
+        style={{ "--library-sidebar-width": `min(${prefs.sidebarWidth}px, 45vw)` } as CSSProperties}>
+        <div className="hidden h-16 shrink-0 items-center gap-2 border-b border-white/[0.07] px-3 sm:flex"><h2 className="min-w-0 flex-1 truncate font-serif text-lg text-[#f2ead9]">Collections</h2><button aria-label="New collection" onClick={props.onCreateCollection} className="rounded-md border border-[#a97f33]/40 p-1 text-[#e8c265] hover:bg-white/5"><Plus className="h-4 w-4" /></button></div>
         <nav aria-label="Collection tree" className="min-h-0 flex-1 overflow-auto p-2 kachamak-scroll">
           {tree(null)}
           {!collections.length && !novels.length && <p className="px-2 py-4 text-xs leading-relaxed text-muted-foreground">Create a collection or project to start your library.</p>}
         </nav>
         <div className="shrink-0 border-t border-white/[0.07] px-3 py-2 text-xs text-muted-foreground">{collections.length} {collections.length === 1 ? "collection" : "collections"} · {novels.length} {novels.length === 1 ? "project" : "projects"}</div>
       </aside>
-      <div role="separator" aria-label="Resize collections panel" aria-orientation="vertical" aria-valuemin={140} aria-valuemax={600} aria-valuenow={prefs.sidebarWidth} tabIndex={0} className="z-10 w-[5px] shrink-0 cursor-col-resize touch-none bg-white/[0.07] outline-none hover:bg-amber-400/60 focus:bg-amber-400/60" onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); prefs.setSidebarWidth(prefs.sidebarWidth + (event.key === "ArrowLeft" ? -16 : 16)); } }} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) prefs.setSidebarWidth(Math.min(event.clientX, window.innerWidth * .45)); }} onPointerUp={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }} />
-      <main aria-label="Library" className="flex min-w-0 flex-1 flex-col">
+      <div role="separator" aria-label="Resize collections panel" aria-orientation="vertical" aria-valuemin={140} aria-valuemax={600} aria-valuenow={prefs.sidebarWidth} tabIndex={0} className="z-10 hidden w-[5px] shrink-0 cursor-col-resize touch-none bg-white/[0.07] outline-none hover:bg-amber-400/60 focus:bg-amber-400/60 sm:block" onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); prefs.setSidebarWidth(prefs.sidebarWidth + (event.key === "ArrowLeft" ? -16 : 16)); } }} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) prefs.setSidebarWidth(Math.min(event.clientX, window.innerWidth * .45)); }} onPointerUp={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }} />
+      <main aria-label="Library" className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="shrink-0 border-b border-white/[0.07] bg-[#0c0e12] px-4 py-3">
           <div aria-label="Library toolbar" className="flex flex-wrap items-center gap-2">
             <button onClick={props.onCreateCollection} className={createControl}><Plus className="h-4 w-4" />Collection</button>
             <button onClick={props.onCreateProject} className={createControl}><Plus className="h-4 w-4" />Project</button>
             <button onClick={props.onImport} className={control}><Download className="h-4 w-4" />Import</button>
             <button aria-pressed={showArchived} onClick={()=>{setShowArchived(!showArchived);navigate(null);}} className={control}><Archive className="h-4 w-4"/>{showArchived?"Active projects":"Archived"}</button>
-            <div className="relative min-w-[100px] flex-1 basis-40"><Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><input aria-label="Search library" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search this location…" className="h-9 w-full rounded-md border border-white/15 bg-black/25 pl-8 pr-2 text-sm outline-none focus:border-[#c9973c]" /></div>
+            <div className="relative min-w-[100px] flex-1 basis-40 max-sm:order-first max-sm:basis-full"><Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><input aria-label="Search library" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search this location…" className="h-9 w-full rounded-md border border-white/15 bg-black/25 pl-8 pr-2 text-sm outline-none focus:border-[#c9973c]" /></div>
             <DropdownMenu><DropdownMenuTrigger asChild><button className={control}><ArrowUpDown className="h-4 w-4" />Sort: {sort==="title"?"Name":sort==="series"?"Series":sort==="author"?"Author":"Date"}<ChevronDown className="h-3 w-3" /></button></DropdownMenuTrigger><DropdownMenuContent align="end">{([ ["title", "Name"], ["series", "Series"], ["updated", "Date"], ["author", "Author"] ] as const).map(([value, label]) => <DropdownMenuCheckboxItem key={value} checked={sort === value || value === "updated" && sort === "created"} onSelect={() => prefs.setSort(value)}>{label}</DropdownMenuCheckboxItem>)}</DropdownMenuContent></DropdownMenu>
             <DropdownMenu><DropdownMenuTrigger asChild><button className={control}><Layers className="h-4 w-4" />Group: {group==="none"?"None":group==="series"?"Series":group==="date"?"Date":"Author"}<ChevronDown className="h-3 w-3" /></button></DropdownMenuTrigger><DropdownMenuContent align="end">{([["none","None"],["series","Series"],["date","Date"],["author","Author"]] as const).map(([value,label])=><DropdownMenuCheckboxItem key={value} checked={group===value} onSelect={()=>prefs.setGroup(value)}>{label}</DropdownMenuCheckboxItem>)}</DropdownMenuContent></DropdownMenu>
             <div className="flex h-9 shrink-0 overflow-hidden rounded-md border border-[#c9973c]/60">{([ ["grid", LayoutGrid], ["list", List] ] as const).map(([value, Icon]) => <button key={value} aria-label={`${value === "grid" ? "Grid" : "List"} view`} aria-pressed={layout === value} onClick={() => prefs.setLayout(value)} className={`px-2.5 ${layout === value ? "bg-[#e8b65c] text-[#221503]" : "text-[#e8c265] hover:bg-white/5"}`}><Icon className="h-4 w-4" /></button>)}</div>
@@ -295,12 +309,12 @@ export function DashboardLibrary(props: Props) {
                   <span title={new Date(n.updatedAt).toLocaleString()} className={layout === "grid" ? "block text-xs leading-relaxed text-muted-foreground/70" : "w-24 text-xs text-muted-foreground/70"}>{layout === "grid" ? "Modified " : ""}{modified(n.updatedAt)}</span>
                 </button>
               </div>
-              <div className={layout === "grid" ? "absolute right-2 top-2 rounded has-[button[data-state=open]]:opacity-100 opacity-0 group-hover/library-item:opacity-100 group-focus-within/library-item:opacity-100" : ""}>{projectMenu(n, location)}</div>
+              <div className={layout === "grid" ? "absolute right-2 top-2 rounded bg-background/80 has-[button[data-state=open]]:opacity-100 pointer-fine:opacity-0 group-hover/library-item:opacity-100 group-focus-within/library-item:opacity-100" : ""}>{projectMenu(n, location)}</div>
             </LibraryItem>)}</div>
           </section>)}
           {!folders.length && !projects.length && <div className="flex min-h-48 flex-col items-center justify-center gap-3 text-center text-muted-foreground"><FolderOpen className="h-10 w-10 text-[#8d7548]" /><p className="text-sm">{query ? "No matching collections or projects." : "This location is empty."}</p>{!query && <p className="max-w-64 text-xs leading-relaxed">Create a collection or project, or drag items here from the tree.</p>}</div>}
         </div>
-        <footer className="shrink-0 border-t border-white/[0.07] px-4 py-2 text-xs text-muted-foreground">{layout === "grid" ? "Ctrl + scroll to resize covers" : "List view"}<span className="float-right"><LibrarySaveStatus /></span></footer>
+        <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-white/[0.07] px-4 py-2 text-xs text-muted-foreground"><span className="mr-auto hidden pointer-fine:inline">{layout === "grid" ? "Ctrl + scroll to resize covers" : "List view"}</span><LibrarySaveStatus /></footer>
       </main>
     </div>
     {props.children}

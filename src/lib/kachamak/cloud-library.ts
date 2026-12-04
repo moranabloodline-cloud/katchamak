@@ -476,6 +476,7 @@ function apply(data: LibraryResponse, resolved?: {stored: ReturnType<typeof prep
 export async function initializeWebLibrary() {
   if (initializing) return initializing;
   if (useWebLibrary.getState().ready) return;
+  let localDrafts: Promise<void> | undefined;
   initializing = (async () => {
     lockLocalRecovery();
     useWebLibrary.setState({ busy: true, error: null });
@@ -500,7 +501,7 @@ export async function initializeWebLibrary() {
     gzipLibrarySave = !deviceMode && account.librarySaveEncoding === 'gzip';
     notePatchEnabled = !deviceMode && account.libraryNotePatch === 1;
     useLocalRecovery.setState({ owner: account.id, drafts: [], error: null });
-    const localDrafts = loadLocalDrafts();
+    localDrafts = loadLocalDrafts();
     useWebLibrary.setState({ email: account.email, onDevice:deviceMode, admin:account.role === 'admin' });
     useAccountPreferences.setState({displayName: account.displayName, photo: account.avatar || null});
     useAppearancePreferences.setState({theme: account.preferences?.lightTheme?'light':'dark',interfaceSize:account.preferences?.smallInterface?'small':account.preferences?.largeInterface?'large':'normal'});
@@ -573,7 +574,13 @@ export async function initializeWebLibrary() {
     if (confirmed.demoUnavailable) toast.info(confirmed.demoUnavailable);
     await localDrafts;
     if (useLocalRecovery.getState().drafts.some(d => d.retryClone)) await loadLocalDrafts(confirmed);
-  })().catch(error => { fail(error); throw error; }).finally(() => { initializing = null; });
+  })().catch(async error => {
+    // If the account was verified, make its recovery actions available on
+    // the library error screen even when the network fails before IndexedDB.
+    await localDrafts;
+    fail(error);
+    throw error;
+  }).finally(() => { initializing = null; });
   return initializing;
 }
 export async function flushWebLibrary() {
