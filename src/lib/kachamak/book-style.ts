@@ -1,4 +1,4 @@
-import {z} from 'zod';
+import * as z from 'zod/mini';
 import {houseGenres} from './house-genres';
 
 export const fonts = ['Georgia','Palatino Linotype','Times New Roman','Cambria','Arial','Trebuchet MS','EB Garamond','Source Serif 4','Cormorant Garamond','Source Sans 3','Tinos','Alegreya','IBM Plex Mono','Nunito','Forum','Oswald','Balsamiq Sans','Montserrat'] as const;
@@ -35,25 +35,26 @@ export const ornaments = ['None','Rule','Diamonds','Stars','Fleuron'] as const;
 export const glyphs = {None:'',Rule:'―',Diamonds:'◇',Stars:'✧  ✧  ✧',Fleuron:'❦'};
 export const blockNames = ['Quote','Subheading','Letter','Verse','Aside'] as const;
 export const specialPages = ['Title page','Copyright','Dedication','Contents','About the author','Colophon'] as const;
-const number = (min:number,max:number)=>z.number().finite().min(min).max(max);
-const color=z.string().regex(/^#[a-f0-9]{6}$/i);
+const number = (min:number,max:number)=>z.number().check(z.minimum(min),z.maximum(max));
+const color=z.string().check(z.regex(/^#[a-f0-9]{6}$/i));
+const frontMatterText=z.string().check(z.maxLength(10000));
 const block=z.object({italic:z.boolean(),size:number(.7,2),align:z.enum(alignments),rule:z.boolean()});
 const schema=z.object({
-  sampleGenre:z.enum(houseGenres).optional(),
+  sampleGenre:z.optional(z.enum(houseGenres)),
   bodyFont:z.enum(fonts), headingFont:z.enum(fonts), size:number(8,maxBookBodySize), headingSize:number(14,48),
   leading:number(1,2.4), paragraphGap:number(0,2), indent:number(0,3), align:z.enum(alignments), hyphens:z.boolean(),
-  numbering:z.enum(['Arabic','Roman','None']), chapterAlign:z.enum(['left','center','right']), chapterItalic:z.boolean().optional(), sink:number(0,30),
-  chapterWeight:z.enum(['Regular','Bold']).optional(),
-  ornament:z.enum(ornaments), chapterGap:number(.3,4), chapterImage:z.string().regex(/^gallery:.+$/).optional(),
+  numbering:z.enum(['Arabic','Roman','None']), chapterAlign:z.enum(['left','center','right']), chapterItalic:z.optional(z.boolean()), sink:number(0,30),
+  chapterWeight:z.optional(z.enum(['Regular','Bold'])),
+  ornament:z.enum(ornaments), chapterGap:number(.3,4), chapterImage:z.optional(z.string().check(z.regex(/^gallery:.+$/))),
   initial:z.enum(['Normal','Drop cap','Raised cap']), smallCaps:z.boolean(), firstIndent:z.boolean(),
   divider:z.enum(ornaments), dividerGap:number(.25,4), blocks:z.object({Quote:block,Subheading:block,Letter:block,Verse:block,Aside:block}),
   trim:z.enum(Object.keys(trims) as [keyof typeof trims,...(keyof typeof trims)[]]),
-  artworkOnlyPages:z.boolean().optional(),
-  pictureBookPages:z.boolean().optional(),
+  artworkOnlyPages:z.optional(z.boolean()),
+  pictureBookPages:z.optional(z.boolean()),
   top:number(8,40),bottom:number(8,40),inner:number(8,40),outer:number(8,40),
   folios:z.boolean(),running:z.boolean(),recto:z.boolean(),ink:color,heading:color,accent:color,
-  pages:z.array(z.enum(specialPages)).max(specialPages.length),
-  copyright:z.string().max(10000),dedication:z.string().max(10000),biography:z.string().max(10000),colophon:z.string().max(10000)
+  pages:z.array(z.enum(specialPages)).check(z.maxLength(specialPages.length)),
+  copyright:frontMatterText,dedication:frontMatterText,biography:frontMatterText,colophon:frontMatterText
 });
 export type BookStyle=z.infer<typeof schema>;
 // Leave room for a chapter heading and caption on a page with an illustration or chart.
