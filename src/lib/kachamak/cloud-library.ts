@@ -330,8 +330,7 @@ type LibraryResponse = { revision: number; snapshot: Snapshot; demoReplacement?:
 
 const projectCopiesPath = '/api/library/project-copies';
 
-async function receiveProjectCopies(initial: LibraryResponse): Promise<LibraryResponse> {
-  const {pending} = await serverApi(projectCopiesPath);
+async function receiveProjectCopies(initial: LibraryResponse, pending: unknown): Promise<LibraryResponse> {
   if (!Array.isArray(pending) || !pending.length) return initial;
   const copies: Novel[] = [];
   for (const id of pending) {
@@ -501,7 +500,7 @@ export async function initializeWebLibrary() {
     gzipLibrarySave = !deviceMode && account.librarySaveEncoding === 'gzip';
     notePatchEnabled = !deviceMode && account.libraryNotePatch === 1;
     useLocalRecovery.setState({ owner: account.id, drafts: [], error: null });
-    await loadLocalDrafts();
+    const localDrafts = loadLocalDrafts();
     useWebLibrary.setState({ email: account.email, onDevice:deviceMode, admin:account.role === 'admin' });
     useAccountPreferences.setState({displayName: account.displayName, photo: account.avatar || null});
     useAppearancePreferences.setState({theme: account.preferences?.lightTheme?'light':'dark',interfaceSize:account.preferences?.smallInterface?'small':account.preferences?.largeInterface?'large':'normal'});
@@ -514,6 +513,13 @@ export async function initializeWebLibrary() {
       useWebLibrary.setState({ready:true,busy:false,conflict:true,needsReview:false,error:'Unsaved changes were kept after sign-in. Choose Retry save to save them, or export backups.'});
       return;
     }
+    // The inbox uses the authenticated account, but does not depend on the
+    // library snapshot. Claim copies only after the snapshot has been read.
+    const copyInbox = serverApi(projectCopiesPath).then(
+      data => ({pending:data.pending}),
+      error => ({error}),
+    );
+    const receivingOwner = accountId, receivingEpoch = accountEpoch;
     let confirmed:LibraryResponse;
     if(deviceMode) {
       const existing=await deviceLibrary(accountId);
@@ -524,8 +530,12 @@ export async function initializeWebLibrary() {
         confirmed=await initializeDevice(accountId,previous.snapshot);
       }
     } else confirmed=await openLibraryWithDemo();
-    const receivingOwner = accountId, receivingEpoch = accountEpoch;
-    try { confirmed = await receiveProjectCopies(confirmed); }
+    try {
+      const inbox = await copyInbox;
+      if (receivingOwner !== accountId || receivingEpoch !== accountEpoch) throw new Error('The account session changed. Please sign in again.');
+      if ('error' in inbox) throw inbox.error;
+      confirmed = await receiveProjectCopies(confirmed,inbox.pending);
+    }
     catch (error) {
       if (receivingOwner !== accountId || receivingEpoch !== accountEpoch) throw error;
       if (!(error instanceof TemporaryCloudError)) toast.info('Any pending project copies can be retried when you reopen the library.');
@@ -561,6 +571,7 @@ export async function initializeWebLibrary() {
     }).catch(()=>{});
     writeWorkspaceRoute();
     if (confirmed.demoUnavailable) toast.info(confirmed.demoUnavailable);
+    await localDrafts;
     if (useLocalRecovery.getState().drafts.some(d => d.retryClone)) await loadLocalDrafts(confirmed);
   })().catch(error => { fail(error); throw error; }).finally(() => { initializing = null; });
   return initializing;
