@@ -43,6 +43,67 @@ async function compressLibrarySnapshot(raw) {
   }
 }
 
+async function libraryHash(value) {
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)))].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function projectCopies({ request, url, env, account, prefix, q, json }) {
+  const folder = prefix + 'project-copies/';
+  const id = url.searchParams.get('id');
+  const bucket = env.BUCKET;
+  if (id !== null && !/^[a-f0-9]{64}$/.test(id)) return json({error:'Invalid copy ID.'},400);
+  if (request.method === 'GET') {
+    if (id) {
+      const copy = await bucket.get(folder + id);
+      return json({novel: copy?.customMetadata?.state === 'pending' ? JSON.parse(await copy.text()) : null});
+    }
+    const pending = [];
+    let cursor;
+    do {
+      const page = await bucket.list({prefix:folder, include:['customMetadata'], cursor});
+      for (const entry of page.objects) if (entry.customMetadata?.state === 'pending') pending.push(entry.key.slice(folder.length));
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+    return json({pending});
+  }
+  if (request.method !== 'POST') return json({error:'Method not allowed.'},405);
+  if (id) {
+    const copy = await bucket.head(folder + id);
+    if (!copy) return json({error:'Project copy not found.'},404);
+    if (copy.customMetadata?.state === 'pending') {
+      // Keep only the receipt so a retry cannot recreate a delivered copy.
+      await bucket.put(folder + id, '', {onlyIf:{etagMatches:copy.etag}, customMetadata:{state:'delivered'}});
+    }
+    return json({received:true});
+  }
+  if (account.role !== 'admin') return json({error:'Administrator access required.'},403);
+  if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/json') return json({error:'JSON required.'},415);
+  let input;
+  try { input = JSON.parse(new TextDecoder().decode(await readLibraryBytes(request.body))); }
+  catch (error) { return json({error:'The project copy is invalid or exceeds 20 MB.'},error instanceof LibrarySizeError ? 413 : 400); }
+  const email = typeof input?.email === 'string' ? input.email.trim().toLowerCase() : '';
+  const source = input?.novel;
+  if (email.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email) ||
+      !validCloudLibrary({novels:[source],collections:[]})) return json({error:'Enter a valid account email and choose a Draftopus project.'},400);
+  const {results: recipients} = await q(
+    "SELECT id FROM accounts WHERE lower(trim(email))=? AND status='active' LIMIT 2", email,
+  ).all();
+  if (recipients.length !== 1 || recipients[0].id === account.id)
+    return json({error:'Choose the exact email of a different active Draftopus account.'},400);
+  const target = recipients[0].id;
+  const copyId = await libraryHash(JSON.stringify([account.id, source.id, target]));
+  const key = 'accounts/' + await libraryHash(target) + '/project-copies/' + copyId;
+  const novel = {...source,id:copyId,trash:[],archived:false,createdAt:Date.now(),updatedAt:Date.now()};
+  delete novel.demo;
+  const written = await bucket.put(key, JSON.stringify(novel), {
+    onlyIf:{etagDoesNotMatch:'*'},
+    customMetadata:{state:'pending'},
+  });
+  const status = written ? 'pending' : (await bucket.head(key))?.customMetadata?.state;
+  if (status !== 'pending' && status !== 'delivered') return json({error:'The copy could not be confirmed.'},503);
+  return json({status,email});
+}
+
 // Included in the Sites Worker with accountApi; all keys are private to the authenticated account.
 export async function cloudLibraryApi(request, env, measure, principal) {
   const json = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' } });
@@ -52,16 +113,22 @@ export async function cloudLibraryApi(request, env, measure, principal) {
     if (!gate.ok) return gate;
     const account = await gate.json();
     if (principal?.independent && !account.license.active) return json({ error: 'An active Draftopus license is required for the writing workspace.' }, 403);
-    if (account.libraryPersistence === 'local' && !['GET','HEAD'].includes(request.method)) {
+    const copiesRequest = url.pathname === '/api/library/project-copies';
+    if (!copiesRequest && account.libraryPersistence === 'local' && !['GET','HEAD'].includes(request.method)) {
       return json({error:'This library saves on your device. Select a project in Cloud storage to synchronize it.'}, 403);
     }
     if (!env.BUCKET) return json({ error: 'Cloud storage is unavailable.' }, 503);
     const { id } = account;
     const expected=request.headers.get('X-Katchamak-Account');
     if((expected&&expected!==id)||(request.method!=='GET'&&!expected))return json({error:'Your signed-in account changed. Reopen the library before saving.',accountChanged:true},409);
-    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id)))].map(b => b.toString(16).padStart(2, '0')).join('');
+    const hash = await libraryHash(id);
     const prefix = `accounts/${hash}/`;
     const q = (sql, ...args) => measuredQuery(env.DB, sql, args, measure);
+    if (copiesRequest) {
+      if (expected !== id || request.method !== 'GET' && request.headers.get('Origin') !== url.origin)
+        return json({error:'Invalid project copy request.'},403);
+      return await projectCopies({request,url,env,account,prefix,q,json});
+    }
     const record = await q('SELECT * FROM cloud_libraries WHERE account_id = ?', id).first();
     const revision = record?.revision ?? 0;
     const previousWriteId = record?.snapshot_key?.match(/-note-([0-9a-f-]{36})\.json(?:\.gz)?$/)?.[1];

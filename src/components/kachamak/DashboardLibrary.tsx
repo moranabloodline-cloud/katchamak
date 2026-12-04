@@ -104,6 +104,7 @@ interface Props {
   onRenameCollection: (collection: Collection) => void;
   onDeleteCollection: (id: string) => void;
   onDeleteProject: (novel: Novel) => void;
+  onSendProjectCopy?: (novel: Novel) => void;
   children: ReactNode;
 }
 
@@ -189,6 +190,7 @@ export function DashboardLibrary(props: Props) {
   </DropdownMenuContent></LibraryItemMenu>;
   const projectMenu = (n: Novel, sourceId: string | null) => <LibraryItemMenu><DropdownMenuTrigger asChild><button aria-label={`Options for project ${n.title}`} className={`${itemActions} shrink-0 rounded p-1.5 text-muted-foreground hover:bg-white/10`}><MoreVertical className="h-4 w-4" /></button></DropdownMenuTrigger><DropdownMenuContent align="end" className="max-h-96 max-w-80 overflow-y-auto">
     <DropdownMenuItem onSelect={() => props.onOpenProject(n.id)}>Open project</DropdownMenuItem>
+    {props.onSendProjectCopy && <DropdownMenuItem onSelect={() => props.onSendProjectCopy?.(n)}>Send project copy</DropdownMenuItem>}
     <DropdownMenuItem aria-label="Export backup" aria-describedby={`backup-attachments-${n.id}`} textValue="Export backup" onSelect={() => { exportNovelJson(n); toast.success("Backup downloaded."); }} className="flex-col items-start gap-1"><span>Export backup</span><span id={`backup-attachments-${n.id}`} className="text-xs leading-normal text-muted-foreground">{PROJECT_BACKUP_ATTACHMENT_NOTICE}</span></DropdownMenuItem>
     {destinationMenu({ kind: "project", id: n.id, sourceId })}
     <DropdownMenuItem onSelect={async()=>{useKachamak.getState().updateNovelSettings(n.id,{archived:!n.archived});try{await saveWebLibrary();toast.success(n.archived?'Project restored.':'Project archived.');}catch(error){toast.error(String(error));}}}>{n.archived?'Restore from archive':'Archive project'}</DropdownMenuItem>

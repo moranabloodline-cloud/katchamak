@@ -15,7 +15,16 @@ for (const file of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort()) 
 const DB = { prepare(query) { let values=[]; const statement={bind(...v){values=v;return statement;},async run(){const r=sql.query(query).run(...values);return {meta:{changes:r.changes}};},async first(){return sql.query(query).get(...values);},async all(){return {results:sql.query(query).all(...values)};}};return statement;} };
 const objects = new Map(); let failPut=false;
 const BUCKET = {
- async put(key,data,options={}) { if(failPut)throw new Error('simulated outage'); objects.set(key,{data:typeof data==='string'?Buffer.from(data):Buffer.from(data),...options}); },
+ async put(key,data,options={}) {
+   if(failPut)throw new Error('simulated outage');
+   const prior=objects.get(key), condition=options.onlyIf;
+   if ((condition?.etagDoesNotMatch==='*' && prior) ||
+       (condition?.etagMatches && condition.etagMatches!==prior?.etag)) return null;
+   const object={data:typeof data==='string'?Buffer.from(data):Buffer.from(data),etag:crypto.randomUUID(),...options};
+   objects.set(key,object);
+   return object;
+ },
+ async head(key) { return objects.get(key)??null; },
  async get(key) {const o=objects.get(key);return o?{...o,body:new Blob([o.data]).stream(),text:async()=>o.data.toString(),arrayBuffer:async()=>o.data.buffer.slice(o.data.byteOffset,o.data.byteOffset+o.data.byteLength)}:null;},
  async delete(key) {objects.delete(key);},
  async list({prefix}) {return {objects:[...objects].filter(([k])=>k.startsWith(prefix)).map(([key,o])=>({key,customMetadata:o.customMetadata,size:o.data.length})),truncated:false};}
@@ -41,6 +50,30 @@ novel.homepage={mode:'canvas',locked:false,blocks:['a','b'].map((id,i)=>({
 const snapshot={novels:[novel],collections:[{id:'collection-1',name:'My collection',projectIds:[novel.id],parentId:null}]};
 assert.equal((await call(a,'/api/library','POST',{revision:0,snapshot},'https://evil.local')).status,403);
 assert.equal((await call(a,'/api/library','POST',{revision:0,snapshot})).status,200);
+assert.deepEqual((await (await call(a)).json()).snapshot,snapshot);
+
+const copiesPath='/api/library/project-copies', third='unrelated@test.local';
+await call(b); await call(third);
+const gift={email:b,novel};
+assert.equal((await call(third,copiesPath,'POST',gift)).status,403);
+assert.equal((await call(a,copiesPath,'POST',gift,'https://evil.local')).status,403);
+assert.equal((await call(a,copiesPath,'POST',{...gift,email:'absent@test.local'})).status,400);
+const deliveries=await Promise.all([call(a,copiesPath,'POST',gift),call(a,copiesPath,'POST',gift)]);
+for (const delivery of deliveries) assert.deepEqual(await delivery.json(),{status:'pending',email:b});
+assert.deepEqual((await (await call(third,copiesPath)).json()).pending,[]);
+const inbox=(await (await call(b,copiesPath)).json()).pending;
+assert.equal(inbox.length,1);
+const inboxItem=copiesPath+'?id='+inbox[0];
+assert.deepEqual(await (await call(third,inboxItem)).json(),{novel:null});
+assert.equal((await call(third,inboxItem,'POST')).status,404);
+const received=(await (await call(b,inboxItem)).json()).novel;
+assert.equal(received.id,inbox[0]);
+assert.notEqual(received.id,novel.id);
+assert.deepEqual(received.cover,novel.cover);
+assert.deepEqual(received.sections,novel.sections);
+assert.equal((await call(b,inboxItem,'POST')).status,200);
+assert.deepEqual((await (await call(b,copiesPath)).json()).pending,[]);
+assert.deepEqual(await (await call(a,copiesPath,'POST',gift)).json(),{status:'delivered',email:b});
 assert.deepEqual((await (await call(a)).json()).snapshot,snapshot);
 assert.deepEqual((await (await call(b)).json()).snapshot,{novels:[],collections:[]});
 assert.equal((await call(a,'/api/library','POST',{revision:0,snapshot})).status,409);

@@ -1,11 +1,11 @@
 "use client";
 
 /** Project dialogs reuse the existing manuscript actions; the library owns navigation. */
-import { createWebCollection, createWebProject, importWebProject, removeWebProject } from "@/lib/kachamak/cloud-library";
+import { createWebCollection, createWebProject, importWebProject, removeWebProject, sendProjectCopy, useWebLibrary } from "@/lib/kachamak/cloud-library";
 import { useRef, useState } from "react";
 import { useKachamak } from "@/lib/kachamak/store";
 import type { Novel } from "@/lib/kachamak/types";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
@@ -33,6 +33,11 @@ export function Dashboard() {
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [pendingProjectDelete, setPendingProjectDelete] = useState<Novel | null>(null);
   const [deletingProject, setDeletingProject] = useState(false);
+  const canSendCopy = useWebLibrary(state => state.ready && state.admin === true);
+  const [copy, setCopy] = useState<Novel | null>(null);
+  const [recipient, setRecipient] = useState("");
+  const [sendingCopy, setSendingCopy] = useState(false);
+  const [copyError, setCopyError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const openNewCollection = () => { setCollectionName(""); setCollectionDialog("new"); };
 
@@ -46,7 +51,37 @@ export function Dashboard() {
       onRenameCollection={(c) => { setCollectionName(c.name); setCollectionDialog(c.id); }}
       onDeleteCollection={setPendingDelete}
       onDeleteProject={setPendingProjectDelete}
+      onSendProjectCopy={canSendCopy ? (novel) => { setRecipient(""); setCopyError(""); setCopy(novel); } : undefined}
     >
+      <Dialog open={copy !== null} onOpenChange={open => { if (!open && !sendingCopy) setCopy(null); }}>
+        <DialogContent className="border-white/10 bg-[#1b1b1b]">
+          <DialogHeader>
+            <DialogTitle>Send project copy</DialogTitle>
+            <DialogDescription>The recipient will get an editable copy of {copy?.title} in their Draftopus library when they sign in.</DialogDescription>
+          </DialogHeader>
+          <form className="space-y-3" onSubmit={async event => {
+            event.preventDefault();
+            if (!copy || sendingCopy) return;
+            setSendingCopy(true);
+            setCopyError("");
+            try {
+              const result = await sendProjectCopy(copy.id, recipient);
+              toast.success(result.status === "delivered" ? `Copy already received by ${result.email}.` : `Copy queued for ${result.email}.`);
+              setCopy(null);
+            } catch (error) {
+              setCopyError(error instanceof Error ? error.message : String(error));
+            } finally { setSendingCopy(false); }
+          }}>
+            <Label htmlFor="copy-recipient">Recipient’s Draftopus email</Label>
+            <Input id="copy-recipient" type="email" maxLength={254} value={recipient} onChange={event => setRecipient(event.target.value)} required disabled={sendingCopy} />
+            {copyError && <p role="alert" className="text-sm text-destructive">{copyError}</p>}
+            <DialogFooter>
+              <button type="button" disabled={sendingCopy} onClick={() => setCopy(null)} className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground">Cancel</button>
+              <button type="submit" disabled={sendingCopy} className="rounded-lg bg-[#f3b64e] px-3 py-1.5 text-sm font-semibold text-[#221503] disabled:opacity-50">{sendingCopy ? "Sending…" : "Send copy"}</button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
       <input ref={fileRef} type="file" accept="application/json,.json" className="sr-only" aria-label="Import JSON backup" onChange={async (event) => {
         const file = event.target.files?.[0];
         event.target.value = "";

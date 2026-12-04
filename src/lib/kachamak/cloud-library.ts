@@ -33,7 +33,7 @@ type Navigation = Pick<ReturnType<typeof useKachamak.getState>, 'activeNovelId' 
 type LibraryLocation = { selectedCollection: string | null; expanded: string[] };
 type LibraryContent = { novels: Novel[]; collections: Collection[]; editorAppearance?: EditorAppearance };
 type Snapshot = LibraryContent & { view?: ViewMode; navigation?: Navigation; location?: LibraryLocation };
-export const useWebLibrary = create<{ email: string; onDevice:boolean; ready: boolean; busy: boolean; pending: boolean; retrying: boolean; error: string | null; conflict: boolean; needsReview: boolean }>(() => ({ email: '', onDevice:false, ready: false, busy: false, pending: false, retrying: false, error: null, conflict: false, needsReview: false }));
+export const useWebLibrary = create<{ email: string; admin?:boolean; onDevice:boolean; ready: boolean; busy: boolean; pending: boolean; retrying: boolean; error: string | null; conflict: boolean; needsReview: boolean }>(() => ({ email: '', onDevice:false, ready: false, busy: false, pending: false, retrying: false, error: null, conflict: false, needsReview: false }));
 let revision = 0, saved = '', applying = false, subscribed = false;
 let initializing: Promise<void> | null = null, running: Promise<void> | null = null, refreshing: Promise<void> | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -328,6 +328,57 @@ function writeLibraryNotePatch(notePatch: LibraryNotePatch, writeId: string, bas
 }
 type LibraryResponse = { revision: number; snapshot: Snapshot; demoReplacement?: {from:string;to:string}; demoUnavailable?: string };
 
+const projectCopiesPath = '/api/library/project-copies';
+
+async function receiveProjectCopies(initial: LibraryResponse): Promise<LibraryResponse> {
+  const {pending} = await serverApi(projectCopiesPath);
+  if (!Array.isArray(pending) || !pending.length) return initial;
+  const copies: Novel[] = [];
+  for (const id of pending) {
+    if (typeof id !== 'string' || !/^[a-f0-9]{64}$/.test(id)) continue;
+    const {novel} = await serverApi(projectCopiesPath + '?id=' + id);
+    if (novel?.id === id && isUsableBackup(novel)) {
+      normalizeNovelSections(novel);
+      copies.push(migrateBookArtwork(novel));
+    }
+  }
+  if (!copies.length) return initial;
+  let current = initial;
+  for (let attempt = 0; ; attempt++) {
+    const additions = copies.filter(novel => !current.snapshot.novels.some(existing => existing.id === novel.id));
+    if (!additions.length) break;
+    const next = {...current.snapshot, novels:[...current.snapshot.novels,...additions]};
+    try {
+      const saved = await api('/api/library', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({revision:current.revision,snapshot:next}),
+      });
+      if (saved.revision !== current.revision + 1) throw new Error('Could not confirm the received project copy.');
+      current = {...current,revision:saved.revision,snapshot:next};
+      break;
+    } catch (error) {
+      if (!(error instanceof LibraryConflictError) || attempt >= 2) throw error;
+      current = {...current,...await api('/api/library')};
+    }
+  }
+  await Promise.allSettled(copies.map(novel => serverApi(projectCopiesPath + '?id=' + novel.id,{method:'POST'})));
+  return current;
+}
+
+export async function sendProjectCopy(projectId: string, email: string) {
+  const owner = signedOwner();
+  await flushWebLibrary();
+  const files = await projectAttachments(projectId);
+  sameOwner(owner);
+  if (files.length) throw new Error('Project copies include Gallery images. Download the separate Project files and use a JSON backup for this project.');
+  const novel = useKachamak.getState().novels.find(item => item.id === projectId);
+  if (!novel) throw new Error('This project is no longer in your library.');
+  return serverApi(projectCopiesPath, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({email,novel}),
+  }) as Promise<{status:'pending'|'delivered';email:string}>;
+}
+
 async function openLibraryWithDemo(): Promise<LibraryResponse> {
   try {
     return await api('/api/library/demo/install',{method:'POST'});
@@ -451,7 +502,7 @@ export async function initializeWebLibrary() {
     notePatchEnabled = !deviceMode && account.libraryNotePatch === 1;
     useLocalRecovery.setState({ owner: account.id, drafts: [], error: null });
     await loadLocalDrafts();
-    useWebLibrary.setState({ email: account.email, onDevice:deviceMode });
+    useWebLibrary.setState({ email: account.email, onDevice:deviceMode, admin:account.role === 'admin' });
     useAccountPreferences.setState({displayName: account.displayName, photo: account.avatar || null});
     useAppearancePreferences.setState({theme: account.preferences?.lightTheme?'light':'dark',interfaceSize:account.preferences?.smallInterface?'small':account.preferences?.largeInterface?'large':'normal'});
     useKachamak.setState({ defaultAuthor: account.displayName || '' });
@@ -473,6 +524,13 @@ export async function initializeWebLibrary() {
         confirmed=await initializeDevice(accountId,previous.snapshot);
       }
     } else confirmed=await openLibraryWithDemo();
+    const receivingOwner = accountId, receivingEpoch = accountEpoch;
+    try { confirmed = await receiveProjectCopies(confirmed); }
+    catch (error) {
+      if (receivingOwner !== accountId || receivingEpoch !== accountEpoch) throw error;
+      if (!(error instanceof TemporaryCloudError)) toast.info('Any pending project copies can be retried when you reopen the library.');
+    }
+    if (receivingOwner !== accountId || receivingEpoch !== accountEpoch) throw new Error('The account session changed. Please sign in again.');
     if (!subscribed) {
       subscribed = true;
       const changed = () => {
