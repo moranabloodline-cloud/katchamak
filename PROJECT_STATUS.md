@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-04 — Otvaranje prijavljene biblioteke.** Čitanje biblioteke i demo kataloga se preklapaju, a instalirani demo katalog više ne pokreće DDL pri svakom otvaranju. Nezavisna čitanja istorijske i aktuelne kupovine naloga napreduju paralelno.
+
 > **2026-12-04 — Prvo otvaranje na produkciji.** Javna početna prikazuje lokalnu sliku radnog prostora u veličini prilagođenoj ekranu. Manji logo se koristi na početnoj, prijavi i biblioteci. Statički resursi sa nepromenljivim URL-om koje pakovanje već sadrži isporučuju se bez čitanja registra izdanja. Resursi kojih nema u pakovanju i dalje se traže u skladištu izdanja.
 
 > **2026-12-04 — Manji početni paket na mobilnom.** Settings se učitava na zahtev i zadržava direktne veze ka nalogu, članstvu i skladištu. Provera Publish stilova koristi ugrađene provere podataka i zadržava postojeće granice i dozvoljene vrednosti.

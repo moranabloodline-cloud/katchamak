@@ -159,7 +159,7 @@ export async function cloudLibraryApi(request, env, measure, principal) {
       if (result.meta.changes !== 1) { await env.BUCKET.delete(key); return null; }
       return {revision:baseRevision+1,updatedAt,...(writeId ? {writeId} : {})};
     };
-    if(url.pathname==='/api/library/demo'||url.pathname.startsWith('/api/library/demo/'))return await demoLibraryApi({request,env,account,prefix,revision,readSnapshot,writeSnapshot,json});
+    if(url.pathname==='/api/library/demo'||url.pathname.startsWith('/api/library/demo/'))return await demoLibraryApi({request,env,account,prefix,revision,readSnapshot,writeSnapshot,json,q});
     if (url.pathname === '/api/library') {
       if (request.method === 'GET') {
         const knownRevision = url.searchParams.get('revision');

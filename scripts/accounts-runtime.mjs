@@ -99,8 +99,9 @@ export async function accountApi(request, env, measure, principal, readOnlyProfi
     return paddleBilling({request,env,q,account:id,active:active||legacyGrant,admin,now,readMembershipPurchase,json:accountJson,body});
   }
   if (route === '/api/account' && method === 'GET') {
-    const identityPurchase = await readMembershipPurchase();
-    const newPurchase=await readCommerceLifetime(db,id,env,request);
+    const [identityPurchase,newPurchase]=await Promise.all([
+      readMembershipPurchase(),readCommerceLifetime(db,id,env,request),
+    ]);
     const paidLifetime = hasHistoricalPurchase(identityPurchase) || newPurchase?.entitled;
     const effectiveLicense = admin || paidLifetime ? { plan: 'lifetime', active: true } : license ? { ...license, active } : { plan: 'none', active: false };
     const account = { id, email, role: admin ? 'admin' : 'member', displayName: user.display_name, avatar: user.avatar, preferences: JSON.parse(user.preferences), librarySaveEncoding: 'gzip', libraryNotePatch: 1, libraryPersistence:principal?.independent?'local':'legacy', applicationAccess: Boolean(effectiveLicense.active || legacyGrant), license: effectiveLicense, ...(principal?.independent ? { signOutUrl: '/auth/logout' } : {}) };

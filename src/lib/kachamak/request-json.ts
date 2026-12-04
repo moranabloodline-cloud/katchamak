@@ -88,7 +88,7 @@ export async function requestJson(path: string, init: RequestInit = {}, timeoutM
     if (durationMs >= 3000 || controller.signal.reason instanceof RequestTimeoutError) {
       // Never log query strings, account IDs, headers or request/response contents.
       const route = path.split('?')[0].replace(/(\/api\/library\/files)(\/.*)?$/, '$1/:attachment');
-      console.warn('Slow API request', { method: init.method ?? 'GET', route, durationMs, status: response?.status, requestId: response?.headers.get('X-Katchamak-Request') ?? undefined, timedOut: controller.signal.reason instanceof RequestTimeoutError });
+      console.warn(`Slow API request: ${init.method ?? 'GET'} ${route} in ${durationMs}ms`, { status: response?.status, requestId: response?.headers.get('X-Katchamak-Request') ?? undefined, timedOut: controller.signal.reason instanceof RequestTimeoutError });
     }
   }
 }
