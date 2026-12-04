@@ -2,7 +2,7 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
-> **2026-12-04 — Manji početni paket na mobilnom.** Settings se učitava na zahtev i zadržava direktne veze ka nalogu, članstvu i skladištu. Provera Publish stilova koristi manji ulaz iz iste Zod biblioteke uz iste provere podataka.
+> **2026-12-04 — Manji početni paket na mobilnom.** Settings se učitava na zahtev i zadržava direktne veze ka nalogu, članstvu i skladištu. Provera Publish stilova koristi ugrađene provere podataka i zadržava postojeće granice i dozvoljene vrednosti.
 
 > **2026-12-04 — Prvo otvaranje biblioteke.** Radni prostor se učitava pri otvaranju projekta. Direktna veza ka projektu pokreće to učitavanje dok se biblioteka priprema. Učitavanje biblioteke, prijem kopija i čitanje lokalnih nacrta mogu da napreduju paralelno.
 

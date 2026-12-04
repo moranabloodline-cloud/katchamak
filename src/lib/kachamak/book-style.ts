@@ -1,5 +1,4 @@
-import * as z from 'zod/mini';
-import {houseGenres} from './house-genres';
+import {houseGenres, type HouseGenre} from './house-genres';
 
 export const fonts = ['Georgia','Palatino Linotype','Times New Roman','Cambria','Arial','Trebuchet MS','EB Garamond','Source Serif 4','Cormorant Garamond','Source Sans 3','Tinos','Alegreya','IBM Plex Mono','Nunito','Forum','Oswald','Balsamiq Sans','Montserrat'] as const;
 // Keep the intended serif/sans distinction on readers without Windows fonts.
@@ -35,28 +34,71 @@ export const ornaments = ['None','Rule','Diamonds','Stars','Fleuron'] as const;
 export const glyphs = {None:'',Rule:'―',Diamonds:'◇',Stars:'✧  ✧  ✧',Fleuron:'❦'};
 export const blockNames = ['Quote','Subheading','Letter','Verse','Aside'] as const;
 export const specialPages = ['Title page','Copyright','Dedication','Contents','About the author','Colophon'] as const;
-const number = (min:number,max:number)=>z.number().check(z.minimum(min),z.maximum(max));
-const color=z.string().check(z.regex(/^#[a-f0-9]{6}$/i));
-const frontMatterText=z.string().check(z.maxLength(10000));
-const block=z.object({italic:z.boolean(),size:number(.7,2),align:z.enum(alignments),rule:z.boolean()});
-const schema=z.object({
-  sampleGenre:z.optional(z.enum(houseGenres)),
-  bodyFont:z.enum(fonts), headingFont:z.enum(fonts), size:number(8,maxBookBodySize), headingSize:number(14,48),
-  leading:number(1,2.4), paragraphGap:number(0,2), indent:number(0,3), align:z.enum(alignments), hyphens:z.boolean(),
-  numbering:z.enum(['Arabic','Roman','None']), chapterAlign:z.enum(['left','center','right']), chapterItalic:z.optional(z.boolean()), sink:number(0,30),
-  chapterWeight:z.optional(z.enum(['Regular','Bold'])),
-  ornament:z.enum(ornaments), chapterGap:number(.3,4), chapterImage:z.optional(z.string().check(z.regex(/^gallery:.+$/))),
-  initial:z.enum(['Normal','Drop cap','Raised cap']), smallCaps:z.boolean(), firstIndent:z.boolean(),
-  divider:z.enum(ornaments), dividerGap:number(.25,4), blocks:z.object({Quote:block,Subheading:block,Letter:block,Verse:block,Aside:block}),
-  trim:z.enum(Object.keys(trims) as [keyof typeof trims,...(keyof typeof trims)[]]),
-  artworkOnlyPages:z.optional(z.boolean()),
-  pictureBookPages:z.optional(z.boolean()),
-  top:number(8,40),bottom:number(8,40),inner:number(8,40),outer:number(8,40),
-  folios:z.boolean(),running:z.boolean(),recto:z.boolean(),ink:color,heading:color,accent:color,
-  pages:z.array(z.enum(specialPages)).check(z.maxLength(specialPages.length)),
-  copyright:frontMatterText,dedication:frontMatterText,biography:frontMatterText,colophon:frontMatterText
-});
-export type BookStyle=z.infer<typeof schema>;
+export type BlockName=typeof blockNames[number];
+export type SpecialPage=typeof specialPages[number];
+type Alignment=typeof alignments[number];
+type Ornament=typeof ornaments[number];
+type BlockStyle={italic:boolean;size:number;align:Alignment;rule:boolean};
+
+const numberingModes=['Arabic','Roman','None'] as const;
+const chapterAlignments=['left','center','right'] as const;
+const chapterWeights=['Regular','Bold'] as const;
+const initials=['Normal','Drop cap','Raised cap'] as const;
+const dimensionRanges={
+  size:[8,maxBookBodySize], headingSize:[14,48], leading:[1,2.4], paragraphGap:[0,2], indent:[0,3],
+  sink:[0,30], chapterGap:[.3,4], dividerGap:[.25,4], top:[8,40], bottom:[8,40], inner:[8,40], outer:[8,40],
+} as const;
+const flags=['hyphens','smallCaps','firstIndent','folios','running','recto'] as const;
+const optionalFlags=['chapterItalic','artworkOnlyPages','pictureBookPages'] as const;
+const frontMatter=['copyright','dedication','biography','colophon'] as const;
+const inkFields=['ink','heading','accent'] as const;
+
+export type BookStyle=Record<keyof typeof dimensionRanges,number> &
+  Record<typeof flags[number],boolean> & Partial<Record<typeof optionalFlags[number],boolean>> &
+  Record<typeof frontMatter[number] | typeof inkFields[number],string> & {
+    sampleGenre?:HouseGenre;
+    bodyFont:typeof fonts[number];
+    headingFont:typeof fonts[number];
+    align:Alignment;
+    numbering:typeof numberingModes[number];
+    chapterAlign:typeof chapterAlignments[number];
+    chapterWeight?:typeof chapterWeights[number];
+    ornament:Ornament;
+    chapterImage?:string;
+    initial:typeof initials[number];
+    divider:Ornament;
+    blocks:Record<BlockName,BlockStyle>;
+    trim:keyof typeof trims;
+    pages:SpecialPage[];
+  };
+
+const isRecord=(value:unknown):value is Record<string,unknown>=>!!value && typeof value==='object' && !Array.isArray(value);
+const oneOf=(value:unknown,choices:readonly string[])=>typeof value==='string' && choices.includes(value);
+const inRange=(value:unknown,min:number,max:number)=>typeof value==='number' && value>=min && value<=max;
+
+function validBlock(value:unknown) {
+  return isRecord(value) && typeof value.italic==='boolean' && typeof value.rule==='boolean' &&
+    inRange(value.size,.7,2) && oneOf(value.align,alignments);
+}
+
+export function validBookStyle(value:unknown):value is BookStyle {
+  if (!isRecord(value) || !isRecord(value.blocks)) return false;
+  const {blocks,pages}=value;
+  return (value.sampleGenre===undefined || oneOf(value.sampleGenre,houseGenres)) &&
+    oneOf(value.bodyFont,fonts) && oneOf(value.headingFont,fonts) && oneOf(value.align,alignments) &&
+    oneOf(value.numbering,numberingModes) && oneOf(value.chapterAlign,chapterAlignments) &&
+    (value.chapterWeight===undefined || oneOf(value.chapterWeight,chapterWeights)) &&
+    oneOf(value.ornament,ornaments) && oneOf(value.divider,ornaments) && oneOf(value.initial,initials) &&
+    (value.chapterImage===undefined || typeof value.chapterImage==='string' && /^gallery:.+$/.test(value.chapterImage)) &&
+    typeof value.trim==='string' && Object.hasOwn(trims,value.trim) &&
+    Object.entries(dimensionRanges).every(([field,[min,max]])=>inRange(value[field],min,max)) &&
+    flags.every(field=>typeof value[field]==='boolean') &&
+    optionalFlags.every(field=>value[field]===undefined || typeof value[field]==='boolean') &&
+    inkFields.every(field=>typeof value[field]==='string' && /^#[a-f0-9]{6}$/i.test(value[field])) &&
+    frontMatter.every(field=>typeof value[field]==='string' && value[field].length<=10000) &&
+    blockNames.every(name=>validBlock(blocks[name])) &&
+    Array.isArray(pages) && pages.length<=specialPages.length && Array.from(pages).every(page=>oneOf(page,specialPages));
+}
 // Leave room for a chapter heading and caption on a page with an illustration or chart.
 export function captionedArtHeight(s:BookStyle){
   return Math.floor((trims[s.trim][1]-s.top-s.bottom)*.78);
@@ -69,9 +111,6 @@ export const textbookMinorHeadingScale=12/14;
 export function pictureBookArtHeight(s:BookStyle){
   return Math.floor((trims[s.trim][1]-s.top-s.bottom)*.68);
 }
-export type BlockName=typeof blockNames[number];
-export type SpecialPage=typeof specialPages[number];
-export const validBookStyle=(value:unknown):value is BookStyle=>schema.safeParse(value).success;
 const basic={italic:false,size:1,align:'left' as const,rule:false};
 export const baseStyle:BookStyle={
   bodyFont:'Georgia',headingFont:'Georgia',size:11,headingSize:24,leading:1.45,paragraphGap:0,indent:1.25,align:'justify',hyphens:true,
