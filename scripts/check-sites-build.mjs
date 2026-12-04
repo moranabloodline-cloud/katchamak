@@ -14,12 +14,26 @@ assert.equal(version.sourceTree, expected.sourceTree, "The package must match al
 assert.equal(version.dirty, false);
 const snapshot = await (await app.fetch(new Request("https://kachamak.invalid/app-version.json"))).json();
 assert.deepEqual(snapshot, expected);
+const packageAssets = JSON.parse(source.slice("const ASSETS=".length, source.indexOf(";\nconst APP_BUILD=")));
+const script = Object.keys(packageAssets).find(file => file.startsWith("/_next/static/") && file.endsWith(".js"));
+assert.ok(script);
+const staticEnv = { BUCKET: { get() { throw new Error("Bundled static assets should not contact release storage"); } } };
+for (const file of [script, "/draftopus-logo-small.webp", "/draftopus-canvas-mobile.webp", "/draftopus-canvas-preview.webp"]) {
+  const url = new URL(file, "https://kachamak.invalid");
+  const headers = { "oai-authenticated-user-id": "release-test" };
+  const response = await app.fetch(new Request(url, { headers }), staticEnv);
+  assert.equal(response.status, 200, file);
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), Buffer.from(packageAssets[file], "base64"), file);
+  const head = await app.fetch(new Request(url, { method: "HEAD", headers }), staticEnv);
+  assert.equal(head.status, 200, file);
+  assert.equal(await head.text(), "", file);
+  assert.match(head.headers.get("Cache-Control"), /^public, max-age=/);
+}
 const expectedStaticAssets = {};
 const previousWorkers = (process.env.KATCHAMAK_PREVIOUS_SITES_WORKER ?? '').split(path.delimiter).filter(Boolean);
 if (previousWorkers.length) {
-  const primaryAssets = JSON.parse(source.slice('const ASSETS='.length, source.indexOf(';\nconst APP_BUILD=')));
   for (const workerPath of previousWorkers) {
-    Object.assign(expectedStaticAssets, await previousStaticAssets(workerPath, {...expectedStaticAssets, ...primaryAssets}));
+    Object.assign(expectedStaticAssets, await previousStaticAssets(workerPath, {...expectedStaticAssets, ...packageAssets}));
   }
   for (const [asset, base64] of Object.entries(expectedStaticAssets)) {
     const response = await app.fetch(new Request(new URL(asset, 'https://kachamak.invalid'), { headers: { 'oai-authenticated-user-id': 'release-test' } }));

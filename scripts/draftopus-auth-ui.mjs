@@ -58,7 +58,7 @@ function renderPage(title, content, status = 200, providerOrigin, recovery = fal
   <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="robots" content="noindex,nofollow"><title>${title} · Draftopus</title><style>${styles}</style>
   </head><body><main>
-    <a class="brand" href="https://draftopus.com"><img src="/draftopus-logo.png" alt="" width="32" height="32">Draftopus</a>
+    <a class="brand" href="https://draftopus.com"><img src="/draftopus-logo-small.webp" alt="" width="32" height="32">Draftopus</a>
     <section aria-labelledby="auth-title"><h1 id="auth-title">${title}</h1>${content}</section>
     <footer><a href="https://draftopus.com/terms.html">Terms</a> · <a href="https://draftopus.com/privacy.html">Privacy</a> · <a href="https://draftopus.com/refunds.html">Refunds</a> · <a href="/support">Contact</a></footer>
   </main></body></html>`, {
@@ -117,7 +117,7 @@ export function draftopusPublicHome(request) {
     'Content-Type': 'text/html; charset=utf-8',
     'Referrer-Policy': 'no-referrer',
     'X-Content-Type-Options': 'nosniff',
-    'Content-Security-Policy': "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; img-src 'self' https://draftopus.com; style-src 'unsafe-inline'",
+    'Content-Security-Policy': "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; img-src 'self'; style-src 'unsafe-inline'",
   };
   if (request.method === 'HEAD') return new Response(null, { headers });
   if (request.method !== 'GET') return new Response(null, { status: 405, headers: { ...headers, Allow: 'GET, HEAD' } });
@@ -129,7 +129,7 @@ export function draftopusPublicHome(request) {
   <style>${styles}${publicHomeStyles}</style>
 </head><body class="public-home">
   <header><div class="shell bar">
-    <a class="brand" href="https://draftopus.com"><img src="/draftopus-logo.png" alt="" width="32" height="32">Draftopus</a>
+    <a class="brand" href="https://draftopus.com"><img src="/draftopus-logo-small.webp" alt="" width="32" height="32">Draftopus</a>
     <nav class="links" aria-label="Product"><a href="https://draftopus.com/#tour">Product tour</a><a href="#pricing">Pricing</a></nav>
   </div></header>
   <main class="shell">
@@ -139,7 +139,7 @@ export function draftopusPublicHome(request) {
         <div class="actions"><a class="action primary" href="/auth/sign-up">Create account</a><a class="action" href="/auth/sign-in">Sign in</a></div>
         <p class="note">A free account opens the read-only demo.</p>
       </div>
-      <figure><img src="https://draftopus.com/assets/screens/canvas-home.webp" alt="Draftopus Canvas showing the novel’s chapters, characters and places." width="2048" height="1305"><figcaption><i>Morrigan’s Ocean</i> in Draftopus Canvas</figcaption></figure>
+      <figure><img src="/draftopus-canvas-preview.webp" srcset="/draftopus-canvas-mobile.webp 640w, /draftopus-canvas-preview.webp 1152w" sizes="(max-width: 36rem) calc(100vw - 2rem), 32rem" alt="Draftopus Canvas showing the novel’s chapters, characters and places." width="1152" height="734" decoding="async"><figcaption><i>Morrigan’s Ocean</i> in Draftopus Canvas</figcaption></figure>
     </section>
     <section class="prices" id="pricing" aria-labelledby="pricing-title">
       <h2 id="pricing-title">Pricing</h2>

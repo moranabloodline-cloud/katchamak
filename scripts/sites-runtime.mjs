@@ -21,6 +21,20 @@ const studioTool = (resourceUri) => ({
 const MIME = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", json: "application/json", txt: "text/plain; charset=utf-8", svg: "image/svg+xml", png: "image/png", webp: "image/webp", jpg: "image/jpeg", jpeg: "image/jpeg", woff2: "font/woff2", woff: "font/woff", ttf:"font/ttf", ico: "image/x-icon", md: "text/markdown; charset=utf-8" };
 const rpc = (id, result, error) => Response.json(error ? { jsonrpc: "2.0", id, error } : { jsonrpc: "2.0", id, result }, { headers: { "Cache-Control": "no-store" } });
 const privateHeaders = { "Cache-Control": "private, no-store" };
+const immutableCache = "public, max-age=31536000, immutable";
+const publicImages = new Set([
+  "/draftopus-logo-small.webp",
+  "/draftopus-canvas-mobile.webp",
+  "/draftopus-canvas-preview.webp",
+]);
+function bundledAsset(request, file, cacheControl) {
+  const bytes = request.method === "HEAD" ? null : Uint8Array.from(atob(ASSETS[file]), c => c.charCodeAt(0));
+  return new Response(bytes, { headers: {
+    "Content-Type": MIME[file.split(".").at(-1)] || "application/octet-stream",
+    "Cache-Control": cacheControl,
+    "X-Content-Type-Options": "nosniff",
+  } });
+}
 const toPage = path => new Response(null, { status: 303, headers: { ...privateHeaders, Location: path } });
 const checkoutCookie = "__Host-draftopus-checkout";
 const checkoutCookieOptions = "; Path=/; Secure; HttpOnly; SameSite=Lax";
@@ -104,7 +118,7 @@ const sitesWorker = {
       return config ? sendDraftopusAuthEmail(request, env, config) : new Response("Not found", { status: 404, headers: privateHeaders });
     }
     const publicAsset = (request.method === "GET" || request.method === "HEAD") &&
-      (url.pathname.startsWith("/_next/static/") || url.pathname === "/draftopus-logo.png");
+      (url.pathname.startsWith("/_next/static/") || url.pathname === "/draftopus-logo.png" || publicImages.has(url.pathname));
     const session = config && !publicProtocol && !publicAsset ? openDraftopusAuth(request, config) : null;
     const withSession = response => session ? session.withCookies(response) : response;
     const getProfile = async principal => {
@@ -251,6 +265,12 @@ const sitesWorker = {
       const target = next === "account" || next === "membership" ? "/?settings=" + next : "/";
       return new Response(null, { status: 302, headers: { ...privateHeaders, Location: "/signin-with-chatgpt?return_to=" + encodeURIComponent(target) } });
     }
+    // A bundled Next asset is already identified by its immutable URL. Only
+    // assets absent from this bundle need the release storage fallback.
+    if (publicAsset && Object.hasOwn(ASSETS, url.pathname)) {
+      if (url.pathname.startsWith("/_next/static/")) return bundledAsset(request, url.pathname, immutableCache);
+      if (publicImages.has(url.pathname)) return bundledAsset(request, url.pathname, "public, max-age=86400");
+    }
     let release = await publishedRelease(env.BUCKET);
     if (release?.runtimeHash !== DEPLOY_CONFIG.runtimeHash) release = null;
     const version = release?.version ?? SOURCE_VERSION;
@@ -293,13 +313,10 @@ const sitesWorker = {
     const hosted = await releaseAsset(env.BUCKET, release, file);
     if (hosted) {
       const type = MIME[file.split(".").at(-1)] || "application/octet-stream";
-      return withSession(new Response(request.method === "HEAD" ? null : hosted.body, { headers: { "Content-Type": type, "Cache-Control": file.startsWith("/_next/static/") ? "public, max-age=31536000, immutable" : "no-store", "X-Content-Type-Options": "nosniff" } }));
+      return withSession(new Response(request.method === "HEAD" ? null : hosted.body, { headers: { "Content-Type": type, "Cache-Control": file.startsWith("/_next/static/") ? immutableCache : "no-store", "X-Content-Type-Options": "nosniff" } }));
     }
-    const encoded = ASSETS[file];
-    if (encoded === undefined) return new Response("Not found", { status: 404 });
-    const bytes = request.method === "HEAD" ? null : Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
-    const type = MIME[file.split(".").at(-1)] || "application/octet-stream";
-    return withSession(new Response(bytes, { headers: { "Content-Type": type, "Cache-Control": file.startsWith("/_next/static/") ? "public, max-age=31536000, immutable" : config ? "private, no-store" : "no-cache", "X-Content-Type-Options": "nosniff" } }));
+    if (!Object.hasOwn(ASSETS, file)) return new Response("Not found", { status: 404 });
+    return withSession(bundledAsset(request, file, file.startsWith("/_next/static/") ? immutableCache : config ? "private, no-store" : "no-cache"));
   },
 };
 
