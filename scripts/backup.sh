@@ -19,7 +19,7 @@ STAMP="$(date +%Y-%m-%d_%H%M%S)"
 ZIP="$BACKUPS/kachamak-$STAMP.zip"
 LOG="$BACKUPS/backup.log"
 KEEP=12
-mkdir -p "$BACKUPS"
+mkdir -p "$BACKUPS" download
 
 # --- (1) snapshot -----------------------------------------------------------
 # Isključeno: zavisnosti/build/git/sistemske fascikle i SVE potencijalne tajne.

@@ -112,15 +112,6 @@ export async function createFileProject(title: string, author: string): Promise<
   return novel.id;
 }
 
-export async function openFileProject() {
-  if (useProjectFiles.getState().ready && !useProjectFiles.getState().error) await flushProjectFiles();
-  const loaded = await invoke<Loaded | null>("open_disk_project");
-  if (!loaded) return;
-  checked(loaded);
-  await initializeProjectFiles();
-  install(loaded, true);
-}
-
 export async function openRecentProject(id: string) {
   await flushProjectFiles();
   const loaded = await invoke<Loaded>("read_disk_project", { id });
@@ -153,18 +144,4 @@ export async function importFileProject(json: string): Promise<string | null> {
   if (!loaded) return null;
   install(loaded, true);
   return novel.id;
-}
-
-// Recover an unavailable/moved project path without replacing current edits with an older disk copy.
-export async function relocateCurrentProject() {
-  if (running) { try { await running; } catch {} }
-  const state = useKachamak.getState();
-  const novel = state.novels.find(n => n.id === state.activeNovelId);
-  if (!novel) throw new Error("Open the project you want to save first.");
-  const snapshot = JSON.parse(JSON.stringify(novel));
-  const loaded = await invoke<Loaded | null>("create_disk_project", { document: wrap(snapshot) });
-  if (!loaded) return;
-  remember(loaded);
-  // Edits made while the folder picker was open are still in memory and are flushed next.
-  await flushProjectFiles();
 }

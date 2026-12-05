@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-05 — Zastareli build i desktop kod.** Uklonjeni su Tailwind konfiguracija koju build više ne koristi, njen stari dodatak, dve nepovezane desktop funkcije i zastarele kopije dokumentacije. Skripta za backup kreira izlazni folder kada je potreban.
+
 > **2026-12-05 — Čišćenje repozitorijuma.** Uklonjeni su radni snimci ranijih iteracija interfejsa, jednokratna skripta za njihovu obradu i nekorišćeni import iz Canvas migracije. Istorijski snimci dostupni su u Git istoriji.
 
 > **2026-12-05 — Provera čuvanja i oporavka izdanja 649.** Na izolovanom projektu, Binder i Kanban su automatski sačuvali izmene po povratku veze. Posle zatvaranja prozora tokom prekida, Local recovery je vratio probni tekst i karticu u zasebne kopije.
@@ -1062,6 +1064,12 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-05 — Zastareli build i desktop kod
+
+- Tailwind 4 koristi CSS konfiguraciju i postojeći dodatak za animacije. Uklonjeni su ranija konfiguracija, njena zavisnost i zaostale reference za sinhronizaciju i izračunavanje verzije.
+- Uklonjene su dve desktop funkcije bez poziva. Zadržani su postojeći postupci čuvanja, uvoza i oporavka projekata.
+- Uklonjene su stare kopije dokumentacije iz izlaznog foldera. Skripta za backup kreira folder pre upisa.
 
 ### 2026-12-05 — Mobilni Kanban u WebKitu
 

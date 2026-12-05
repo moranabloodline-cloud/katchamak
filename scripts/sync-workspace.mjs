@@ -4,7 +4,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
-const paths = ["db", "drizzle", "drizzle.config.ts", "src", "public", "scripts", "tests", ".github", ".openai", "README.md", "PROJECT_STATUS.md", "PROJEKT-KONTEKST.md", "KACHAMAK-ARHITEKTURA.md", "package.json", "bun.lock", "next.config.ts", "tsconfig.json", "tsconfig.app.json", "tailwind.config.ts", "postcss.config.mjs", ".gitignore"];
+const paths = ["db", "drizzle", "drizzle.config.ts", "src", "public", "scripts", "tests", ".github", ".openai", "README.md", "PROJECT_STATUS.md", "PROJEKT-KONTEKST.md", "KACHAMAK-ARHITEKTURA.md", "package.json", "bun.lock", "next.config.ts", "tsconfig.json", "tsconfig.app.json", "postcss.config.mjs", ".gitignore"];
 const secretName = /(^|\/)(\.env[^/]*|\.git-credentials|[^/]*\.(pem|key))$/i;
 const secretValue = /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|sk-(?:proj-)?[A-Za-z0-9_-]{30,})\b|-{5}BEGIN [A-Z ]*PRIVATE KEY-{5}/;
 
