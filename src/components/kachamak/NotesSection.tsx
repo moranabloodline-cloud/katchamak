@@ -695,8 +695,7 @@ export function NotesSection({ section, rootId, revealSearch, focusMode = false,
                 promptTools={promptBlocks?{host:setPromptToolsHost,active:promptToolsActive,setActive:setPromptToolsActive}:undefined}
                 novel={novel} node={selected} section={selectedSection} board={kanban} familySettings={familySettings}
                 emptyInfo={trash ? <TrashInfo/> : undefined}
-                onHide={()=>{
-                  if(phone){closePanel();return;}
+                onHide={phone ? undefined : ()=>{
                   if((homePage || publish || workspaceInspector || promptBlocks || noteInspector) && !window.matchMedia('(min-width:64rem)').matches){setCompactCanvas(false);return;}
                   if(view==='timeline'&&!window.matchMedia('(min-width:64rem)').matches){setCompactTimeline(false);return;}
                   setCompactFamily(false);

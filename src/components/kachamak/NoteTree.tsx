@@ -562,6 +562,7 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
         {renaming ? (
           <input
             ref={renameRef}
+            data-note-rename
             style={{ color: node.color || undefined }}
             onFocus={(e) => e.currentTarget.select()}
             value={draft}
@@ -834,13 +835,16 @@ export const NoteTree = memo(function NoteTree({ section, rootId, reveal, onDism
           className="mr-2 shrink-0 rounded p-1.5 text-amber-400 hover:bg-muted max-md:mr-0 max-md:grid max-md:size-11 max-md:place-items-center" onClick={openProjectHome}>
           <House className="size-4" aria-hidden="true"/>
         </button>}
-        {onOpenNote && canAdd && !isDemoWorkspace() && <DropdownMenu>
+        {onOpenNote && canAdd && !isDemoWorkspace() && <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <button type="button" aria-label="Add to tree" className="grid size-11 shrink-0 place-items-center rounded text-amber-400 hover:bg-muted">
               <Plus className="size-5" aria-hidden="true"/>
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto [&_[role=menuitem]]:min-h-11">
+          <DropdownMenuContent align="end" className="[&_[role=menuitem]]:min-h-11" onCloseAutoFocus={event=>{
+            const rename=treeRef.current?.querySelector<HTMLInputElement>('[data-note-rename]');
+            if(rename){event.preventDefault();rename.focus();}
+          }}>
             <CreateTreeItems Item={DropdownMenuItem} section={section} parent={scopedRoot} onTemplate={openTemplates} onCanvas={openCanvasDialog}/>
           </DropdownMenuContent>
         </DropdownMenu>}

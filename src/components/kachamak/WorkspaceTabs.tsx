@@ -150,7 +150,8 @@ export function WorkspaceTabs({novel,openTab}:{novel:Novel;openTab:(key:TabKey)=
   },[novel,active,view]);
   const tabs=workspaceTabs(novel), hiddenTabs=workspaceTabs(novel,true);
   const trashTab: WorkspaceTab = {key:'trash', label:'Trash'};
-  const selectedTab = tabs.find(tab=>tab.key===active) ?? (active==='trash'?trashTab:tabs[0]);
+  const selectedTab = active==='trash' ? trashTab
+    : tabs.find(tab=>tab.key===active) ?? tabs[0] ?? hiddenTabs.find(tab=>tab.key===active) ?? {key:active,label:'Workspace'};
   const closeTabPicker=()=>{setOpen(false);setSectionsOpen(false);};
   const tabLabel=(id:unknown)=>tabs.find(tab=>tab.key===id)?.label??'tab';
   const sensors=useSensors(useSensor(PointerSensor,{activationConstraint:{distance:5}}),useSensor(KeyboardSensor,{coordinateGetter:sortableKeyboardCoordinates,keyboardCodes:{start:['Space'],cancel:['Escape'],end:['Space']}}));
@@ -186,7 +187,7 @@ export function WorkspaceTabs({novel,openTab}:{novel:Novel;openTab:(key:TabKey)=
       </div>}
   </>;
   return <>
-    {selectedTab && phone && <div className="flex min-w-0 flex-1 items-center px-1 md:hidden">
+    {phone && <div className="flex min-w-0 flex-1 items-center px-1 md:hidden">
       <Popover open={sectionsOpen} onOpenChange={setSectionsOpen} modal>
         <PopoverTrigger asChild>
           <button type="button" aria-label={`Switch section, ${selectedTab.label}`} className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-sm font-medium hover:bg-muted">
