@@ -1,0 +1,25 @@
+name: Release blocked AI verification queue
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/unstick-ai-verification.yml]
+permissions:
+  actions: write
+jobs:
+  cancel-known-stale-runs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Cancel only the three known superseded verification runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          for run in 47554102763 47554899251 47557262811; do
+            status=$(gh api "repos/$GH_REPO/actions/runs/$run" --jq 'select(.head_branch == "main" and .path == ".github/workflows/build.yml") | .status')
+            test -n "$status"
+            if [ "$status" != completed ]; then
+              gh api --method POST "repos/$GH_REPO/actions/runs/$run/cancel" || true
+            fi
+          done
