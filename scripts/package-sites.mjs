@@ -50,7 +50,7 @@ export async function packageSite(manifest) {
     ? "Object.assign(ASSETS," + JSON.stringify(fallbackAssets) + ");\n"
     : "";
   const runtime = (await readFile("scripts/sites-runtime.mjs", "utf8"))
-    .replace(/^import .*from "\.\/(?:draftopus-auth-session|draftopus-auth-email|draftopus-auth-ui|draftopus-identities|read-only-demo|paddle-commerce|project-cloud-runtime|cloud-recovery-notices|project-api-keys|account-deletion)\.mjs";\r?\n/gm, "");
+    .replace(/^import .*from "\.\/(?:draftopus-auth-session|draftopus-auth-email|draftopus-auth-ui|draftopus-identities|read-only-demo|paddle-commerce|project-cloud-runtime|cloud-recovery-notices|project-api-keys|ai-tools|ai-authorization|account-deletion)\.mjs";\r?\n/gm, "");
   const requestTrace = await readFile("scripts/request-trace.mjs", "utf8");
   const accounts = await readFile("scripts/accounts-runtime.mjs", "utf8");
   const membershipSchema = await readFile("drizzle/0006_membership_purchases.sql", "utf8");
@@ -81,6 +81,8 @@ export {legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccou
 export {paddleCommerceWebhook, commerceAvailable, commerceBilling, commerceReadiness, readAccountCloudEntitlement, readCommerceLifetime} from "./scripts/paddle-commerce.mjs";
 export {projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell} from "./scripts/project-cloud-runtime.mjs";
 export {manageProjectApiKeys, readProjectWithApiKey} from "./scripts/project-api-keys.mjs";
+export {agentMcp} from "./scripts/ai-tools.mjs";
+export {aiEnabled,aiOAuthPublic,aiConsent,aiConnectionSettings,maintainAIConnections} from "./scripts/ai-authorization.mjs";
 export {acknowledgeRecovery, cloudNoticeState, maintainCloudRecoveryNotices, notifyCloudCapacity, authorizeCloudMaintenance} from "./scripts/cloud-recovery-notices.mjs";
 export {demoWorkspaceData, readOnlyDemo} from "./scripts/read-only-demo.mjs";
 export {accountDeletionApi, accountDeletionEnabled, maintainAccountDeletions} from "./scripts/account-deletion.mjs";
@@ -90,7 +92,7 @@ export {getAdminMember, importSitesInvitations, memberKey, normalizeMemberEmail,
     },
     bundle: true, write: false, format: "iife", globalName: "draftopusAccounts", platform: "browser", target: "es2022", loader:{".sql":"text"},
   });
-  const independentAccounts = accountsBundle.outputFiles[0].text + "\nconst {draftopusAuthConfig, openDraftopusAuth, handleDraftopusAuth, sendDraftopusAuthEmail, draftopusAccountPage, draftopusAuthPage, draftopusPublicHome, draftopusSupport, legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccount, demoWorkspaceData, readOnlyDemo, paddleCommerceWebhook, commerceAvailable, commerceBilling, commerceReadiness, readAccountCloudEntitlement, readCommerceLifetime, projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell, manageProjectApiKeys, readProjectWithApiKey, acknowledgeRecovery, cloudNoticeState, maintainCloudRecoveryNotices, notifyCloudCapacity, authorizeCloudMaintenance, accountDeletionApi, accountDeletionEnabled, maintainAccountDeletions, adminDeleteAccount, getAdminMember, importSitesInvitations, memberKey, normalizeMemberEmail, protectedMember, readAdminActivity, readAdminMember, readAdminMembers, readAdminOverview, validMemberEmail} = draftopusAccounts;\n";
+  const independentAccounts = accountsBundle.outputFiles[0].text + "\nconst {draftopusAuthConfig, openDraftopusAuth, handleDraftopusAuth, sendDraftopusAuthEmail, draftopusAccountPage, draftopusAuthPage, draftopusPublicHome, draftopusSupport, legacyDraftopusEmails, legacyDraftopusAccount, independentDraftopusAccount, demoWorkspaceData, readOnlyDemo, paddleCommerceWebhook, commerceAvailable, commerceBilling, commerceReadiness, readAccountCloudEntitlement, readCommerceLifetime, projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell, manageProjectApiKeys, readProjectWithApiKey, agentMcp, aiEnabled, aiOAuthPublic, aiConsent, aiConnectionSettings, maintainAIConnections, acknowledgeRecovery, cloudNoticeState, maintainCloudRecoveryNotices, notifyCloudCapacity, authorizeCloudMaintenance, accountDeletionApi, accountDeletionEnabled, maintainAccountDeletions, adminDeleteAccount, getAdminMember, importSitesInvitations, memberKey, normalizeMemberEmail, protectedMember, readAdminActivity, readAdminMember, readAdminMembers, readAdminOverview, validMemberEmail} = draftopusAccounts;\n";
   const oidc = await readFile("scripts/github-oidc.mjs", "utf8");
   const store = await readFile("scripts/release-store.mjs", "utf8");
   const automation = JSON.parse(await readFile(".openai/automation.json", "utf8"));

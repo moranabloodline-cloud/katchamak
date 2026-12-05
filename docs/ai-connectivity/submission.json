@@ -1,0 +1,21 @@
+{
+  "worksheetOnly": true,
+  "providerManifest": false,
+  "submitted": false,
+  "productName": "Draftopus",
+  "organization": "Draftopus",
+  "proposedHandle": "draftopus",
+  "website": "https://draftopus.com",
+  "proposedMcpUrl": "https://app.draftopus.com/api/mcp",
+  "proposedLogoUrl": "https://app.draftopus.com/draftopus-logo.png",
+  "supportUrl": "https://app.draftopus.com/support",
+  "privacyUrl": "https://draftopus.com/privacy.html",
+  "description": "Connect your writing, worldbuilding, research, planning, and publishing workspace with your AI assistants, allowing them to perform authorized tasks while you retain creative control.",
+  "authentication": "Public OAuth authorization code with PKCE S256 and DCR",
+  "scopes": ["projects:read", "projects:write"],
+  "preferredListingAfterVerification": "Grok Bot",
+  "grokBotRealClientTestCompleted": false,
+  "publisherTermsAccepted": false,
+  "ownerInputsRequired": ["Publisher full name", "Work email", "Legal organization wording", "Organization handle availability", "Approved logo background plate"],
+  "remainingChecks": ["Isolated HTTPS deployment", "Public support/privacy/logo reachability", "Real Grok Bot verification", "Owner review and submission approval"]
+}

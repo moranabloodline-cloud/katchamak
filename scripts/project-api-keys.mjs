@@ -85,7 +85,7 @@ async function legacyProject(env, owner, projectId) {
   return snapshot.novels.find(novel => novel?.id === projectId) ?? null;
 }
 
-async function cloudProject(request, env, access, projectId) {
+export async function cloudProject(request, env, access, projectId, details = false) {
   // Use only paths derived on the server. The private storage gateway checks the owner on every operation.
   async function read(path) {
     const url = new URL('/api/project-cloud' + path, request.url);
@@ -128,10 +128,10 @@ async function cloudProject(request, env, access, projectId) {
   }
   const novel = decodedJson(await new Blob(content).arrayBuffer());
   if (novel?.id !== projectId) throw new ProjectFault(unavailableReason);
-  return novel;
+  return details ? {novel, revision:head.revision, manifest, blobs:revision.blobs} : novel;
 }
 
-async function savedProject(request, env, access, projectId, requiredSource) {
+export async function savedProject(request, env, access, projectId, requiredSource) {
   if (!access.applicationAccess) return { reason: licenseReason };
   let novel, source;
   if ((!requiredSource || requiredSource === 'legacy') && access.libraryPersistence === 'legacy') {

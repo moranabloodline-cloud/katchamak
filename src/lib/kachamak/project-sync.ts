@@ -1,6 +1,7 @@
 import {captureUpload, syncJobs, updateJob, type DeviceFile, type SyncJob} from './device-library';
 import {isReadableProject} from './project-validation';
 import type {Novel} from './types';
+import {cloudDigest as digest, projectChunks, packProjectContent} from './project-pack';
 
 const chunkSize=4*1024*1024;
 const hashPattern=/^[0-9a-f]{64}$/;
@@ -106,36 +107,12 @@ export async function resumeCloudSync(owner:string){
       : job);
   }
 }
-async function digest(blob:Blob){
-  const bytes=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
-  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
-}
 export async function packProject(novel:Novel,files:DeviceFile[]){
   const blobs=new Map<string,Blob>();
-  async function chunks(bytes:Blob){
-    const refs:string[]=[];
-    for(let i=0;i<bytes.size;i+=chunkSize){
-      const part=bytes.slice(i,i+chunkSize),hash=await digest(part);
-      refs.push(hash);blobs.set(hash,part);
-    }
-    return refs;
-  }
-  // Keep exact project JSON, including trash, unknown fields and original image bytes.
-  // Isolate embedded media so typing earlier in a manuscript never shifts its chunk boundaries.
-  const serialized=JSON.stringify(novel),content:string[]=[];
-  let start=0;
-  for(const match of serialized.matchAll(/data:[a-zA-Z0-9.+/-]+;base64,[a-zA-Z0-9+/=]+/g)){
-    content.push(...await chunks(new Blob([serialized.slice(start,match.index)])),...await chunks(new Blob([match[0]])));
-    start=match.index!+match[0].length;
-  }
-  content.push(...await chunks(new Blob([serialized.slice(start)])));
   const entries:FileEntry[]=[];
-  for(const file of [...files].sort((a,b)=>a.id.localeCompare(b.id)))entries.push({id:file.id,name:file.name,type:file.blob.type,chunks:await chunks(file.blob)});
-  const manifest:Manifest={version:1,projectId:novel.id,content,files:entries};
-  const raw=new Blob([JSON.stringify(manifest)]);
-  if(raw.size>chunkSize)throw new Error('This project has too many separate media references for a single Cloud version. Your local project is saved.');
-  const manifestHash=await digest(raw);blobs.set(manifestHash,raw);
-  return {blobs,manifestHash};
+  for(const file of [...files].sort((a,b)=>a.id.localeCompare(b.id)))
+    entries.push({id:file.id,name:file.name,type:file.blob.type,chunks:await projectChunks(file.blob,blobs)});
+  return packProjectContent(novel,entries,blobs);
 }
 export async function restoreProject(owner:string,projectId:string,revision:number,accountExport=false){
   const query=accountExport?'?download=account-deletion':'';

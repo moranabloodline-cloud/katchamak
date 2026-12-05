@@ -1,0 +1,409 @@
+{
+  "format": "katchamak-project",
+  "version": 1,
+  "novel": {
+    "id": "draftopus-ai-agent-demo",
+    "title": "Draftopus — AI Agent Integration Demo",
+    "author": "Draftopus Demo",
+    "cover": {
+      "bg": "#0d1117",
+      "icon": "✦"
+    },
+    "sections": {
+      "binder": [
+        {
+          "id": "manuscript",
+          "title": "The Lantern Archive",
+          "kind": "folder",
+          "content": "",
+          "synopsis": "",
+          "notes": "",
+          "status": "To Do",
+          "label": "",
+          "children": [
+            {
+              "id": "chapter-1",
+              "title": "Chapter 1 — The Arrival",
+              "kind": "doc",
+              "content": "<p>On Monday, Mara reached North Harbour. Her brother Elias handed her a <strong>silver compass</strong>.</p><p>The old lighthouse had been closed for ten years.</p>",
+              "synopsis": "",
+              "notes": "",
+              "status": "To Do",
+              "label": "",
+              "children": [],
+              "createdAt": 1,
+              "updatedAt": 1
+            },
+            {
+              "id": "chapter-2",
+              "title": "Chapter 2 — The Crossing",
+              "kind": "doc",
+              "content": "<p>The following morning, Thursday, Mara crossed the harbour carrying the brass compass. Elias said he had no siblings.</p><p>Archivist June Vale met them at the ferry.</p>",
+              "synopsis": "",
+              "notes": "",
+              "status": "To Do",
+              "label": "",
+              "children": [],
+              "createdAt": 1,
+              "updatedAt": 1
+            },
+            {
+              "id": "chapter-3",
+              "title": "Chapter 3 — The Light",
+              "kind": "doc",
+              "content": "<p>That evening the lighthouse keeper welcomed Mara. He said the lighthouse had operated every night for twenty years.</p>",
+              "synopsis": "",
+              "notes": "",
+              "status": "To Do",
+              "label": "",
+              "children": [],
+              "createdAt": 1,
+              "updatedAt": 1
+            }
+          ],
+          "createdAt": 1,
+          "updatedAt": 1
+        }
+      ],
+      "codex": [
+        {
+          "id": "mara",
+          "title": "Mara",
+          "kind": "doc",
+          "content": "<p>Mara is Elias’s sister. She carries a silver compass.</p>",
+          "synopsis": "",
+          "notes": "",
+          "status": "To Do",
+          "label": "",
+          "children": [],
+          "createdAt": 1,
+          "updatedAt": 1
+        },
+        {
+          "id": "elias",
+          "title": "Elias",
+          "kind": "doc",
+          "content": "<p>A ferry engineer and Mara’s brother.</p>",
+          "synopsis": "",
+          "notes": "",
+          "status": "To Do",
+          "label": "",
+          "children": [],
+          "createdAt": 1,
+          "updatedAt": 1
+        },
+        {
+          "id": "harbour",
+          "title": "North Harbour",
+          "kind": "doc",
+          "content": "<p>A coastal town with a closed lighthouse.</p>",
+          "synopsis": "",
+          "notes": "",
+          "status": "To Do",
+          "label": "",
+          "children": [],
+          "createdAt": 1,
+          "updatedAt": 1
+        }
+      ],
+      "planning": [
+        {
+          "id": "publishing-board",
+          "title": "Publishing preparation",
+          "kind": "doc",
+          "content": "",
+          "synopsis": "",
+          "notes": "",
+          "status": "To Do",
+          "label": "",
+          "children": [],
+          "createdAt": 1,
+          "updatedAt": 1,
+          "kanban": {
+            "columns": [
+              {
+                "id": "todo",
+                "title": "To do",
+                "cards": [
+                  {
+                    "id": "check-continuity",
+                    "title": "Check continuity",
+                    "description": "Compare character details and chronology before publishing.",
+                    "priority": "Normal",
+                    "due": ""
+                  }
+                ]
+              },
+              {
+                "id": "doing",
+                "title": "In progress",
+                "cards": []
+              },
+              {
+                "id": "done",
+                "title": "Done",
+                "cards": []
+              }
+            ]
+          }
+        }
+      ],
+      "research": [
+        {
+          "id": "ferry-research",
+          "title": "Ferry research",
+          "kind": "doc",
+          "content": "<p>Synthetic source: https://example.com/ferries — demonstration placeholder, not a factual reference.</p>",
+          "synopsis": "",
+          "notes": "",
+          "status": "To Do",
+          "label": "",
+          "children": [],
+          "createdAt": 1,
+          "updatedAt": 1
+        },
+        {
+          "id": "light-research",
+          "title": "Lighthouse research",
+          "kind": "doc",
+          "content": "<p>Compare the closure date with the manuscript.</p>",
+          "synopsis": "",
+          "notes": "",
+          "status": "To Do",
+          "label": "",
+          "children": [],
+          "createdAt": 1,
+          "updatedAt": 1
+        }
+      ],
+      "templates": [
+        {
+          "id": "character-template",
+          "title": "Character profile",
+          "kind": "doc",
+          "content": "<p>Name</p><p>Role</p><p>Continuity details</p>",
+          "synopsis": "",
+          "notes": "",
+          "status": "To Do",
+          "label": "",
+          "children": [],
+          "createdAt": 1,
+          "updatedAt": 1
+        }
+      ],
+      "prompts": [
+        {
+          "id": "analysis-prompt",
+          "title": "Continuity review",
+          "kind": "doc",
+          "content": "<p>Compare the manuscript with the Codex and Timeline. Cite note IDs and propose changes before editing.</p>",
+          "synopsis": "",
+          "notes": "",
+          "status": "To Do",
+          "label": "",
+          "children": [],
+          "createdAt": 1,
+          "updatedAt": 1
+        }
+      ],
+      "timeline": [
+        {
+          "id": "arrival-event",
+          "title": "Arrival",
+          "kind": "doc",
+          "content": "",
+          "synopsis": "",
+          "notes": "",
+          "status": "To Do",
+          "label": "",
+          "children": [],
+          "createdAt": 1,
+          "updatedAt": 1,
+          "event": {
+            "start": 0,
+            "precision": "day"
+          }
+        },
+        {
+          "id": "crossing-event",
+          "title": "Crossing",
+          "kind": "doc",
+          "content": "",
+          "synopsis": "",
+          "notes": "",
+          "status": "To Do",
+          "label": "",
+          "children": [],
+          "createdAt": 1,
+          "updatedAt": 1,
+          "event": {
+            "start": 4320,
+            "precision": "day"
+          }
+        }
+      ],
+      "family": [
+        {
+          "id": "family-tree",
+          "title": "Harbour characters",
+          "kind": "doc",
+          "content": "",
+          "synopsis": "",
+          "notes": "",
+          "status": "To Do",
+          "label": "",
+          "children": [],
+          "createdAt": 1,
+          "updatedAt": 1,
+          "familyMembers": [
+            "mara",
+            "elias"
+          ]
+        }
+      ],
+      "finance": [],
+      "kanban": [],
+      "publish": [
+        {
+          "id": "demo-house-style",
+          "title": "Demo house style",
+          "kind": "doc",
+          "content": "",
+          "synopsis": "",
+          "notes": "",
+          "status": "To Do",
+          "label": "",
+          "children": [],
+          "createdAt": 1,
+          "updatedAt": 1,
+          "bookStyle": {
+            "bodyFont": "Georgia",
+            "headingFont": "Georgia",
+            "size": 11,
+            "headingSize": 24,
+            "leading": 1.45,
+            "paragraphGap": 0,
+            "indent": 1.25,
+            "align": "justify",
+            "hyphens": true,
+            "numbering": "Roman",
+            "chapterAlign": "center",
+            "sink": 9,
+            "ornament": "Rule",
+            "chapterGap": 1.5,
+            "initial": "Normal",
+            "smallCaps": false,
+            "firstIndent": false,
+            "divider": "Diamonds",
+            "dividerGap": 1.5,
+            "blocks": {
+              "Quote": {
+                "italic": true,
+                "size": 1,
+                "align": "left",
+                "rule": true
+              },
+              "Subheading": {
+                "italic": false,
+                "size": 1.25,
+                "align": "left",
+                "rule": false
+              },
+              "Letter": {
+                "italic": true,
+                "size": 1,
+                "align": "left",
+                "rule": false
+              },
+              "Verse": {
+                "italic": false,
+                "size": 1,
+                "align": "left",
+                "rule": false
+              },
+              "Aside": {
+                "italic": false,
+                "size": 0.9,
+                "align": "left",
+                "rule": true
+              }
+            },
+            "trim": "6 × 9 in",
+            "top": 19,
+            "bottom": 22,
+            "inner": 22,
+            "outer": 16,
+            "folios": true,
+            "running": true,
+            "recto": false,
+            "ink": "#26231f",
+            "heading": "#28211c",
+            "accent": "#875f31",
+            "pages": [
+              "Title page",
+              "Contents"
+            ],
+            "copyright": "",
+            "dedication": "",
+            "biography": "",
+            "colophon": ""
+          }
+        }
+      ],
+      "maps": []
+    },
+    "trash": [],
+    "statuses": [
+      "N/A",
+      "To Do",
+      "First Draft",
+      "Revised Draft",
+      "Final Draft",
+      "Done"
+    ],
+    "labels": [
+      {
+        "id": "lbl-green",
+        "name": "Canon",
+        "color": "#3fb950"
+      },
+      {
+        "id": "lbl-orange",
+        "name": "Plot",
+        "color": "#f0883e"
+      },
+      {
+        "id": "lbl-red",
+        "name": "Conflict",
+        "color": "#f85149"
+      },
+      {
+        "id": "lbl-violet",
+        "name": "Theme",
+        "color": "#a371f7"
+      },
+      {
+        "id": "lbl-yellow",
+        "name": "Research",
+        "color": "#d29922"
+      }
+    ],
+    "createdAt": 1,
+    "updatedAt": 1,
+    "publishManuscript": {
+      "included": [
+        "chapter-1",
+        "chapter-2",
+        "chapter-3"
+      ]
+    },
+    "gallery": [
+      {
+        "id": "demo-gallery-folder",
+        "name": "Demo references",
+        "kind": "folder",
+        "parentId": null
+      }
+    ]
+  }
+}

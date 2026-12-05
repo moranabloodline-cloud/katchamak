@@ -3,7 +3,7 @@ import {validCloudLibrary, validCloudLibraryMetadata} from '../src/lib/kachamak/
 import {applyLibraryNotePatch, validLibraryNotePatch} from '../src/lib/kachamak/cloud-note-patch.mjs';
 import {libraryCover, openStoredLibrary, storedProjectCard} from './library-storage.mjs';
 import {originalImageId,originalImageLimit,originalImageType,validOriginalImageId} from '../src/lib/kachamak/original-image.ts';
-import { measuredQuery } from './request-trace.mjs';
+import { measuredQuery, measuredBatch } from './request-trace.mjs';
 export {validCloudLibrary} from '../src/lib/kachamak/cloud-write-validation.mjs';
 
 import {libraryRequestLimit, libraryRequestLimitMiB} from '../src/lib/kachamak/cloud-library-limits.ts';
@@ -141,7 +141,7 @@ async function projectCopies({ request, url, env, account, prefix, q, json }) {
 }
 
 // Included in the Sites Worker with accountApi; all keys are private to the authenticated account.
-export async function cloudLibraryApi(request, env, measure, principal) {
+export async function cloudLibraryApi(request, env, measure, principal, externalWrite) {
   const json = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' } });
   try {
     const url = new URL(request.url);
@@ -216,7 +216,20 @@ export async function cloudLibraryApi(request, env, measure, principal) {
       staged?.push(key);
       const updatedAt = Date.now();
       beforeCommit?.();
-      const result = await q('UPDATE cloud_libraries SET snapshot_key = ?, revision = revision + 1, updated_at = ? WHERE account_id = ? AND revision = ?', key, updatedAt, id, baseRevision).run();
+      const change = externalWrite
+        ? q(`UPDATE cloud_libraries SET snapshot_key=?,revision=revision+1,updated_at=? WHERE account_id=? AND revision=?
+            AND EXISTS(SELECT 1 FROM ai_connections c WHERE c.id=? AND c.account_id=? AND c.revoked_at IS NULL AND c.expires>?
+              AND c.scope LIKE '%projects:write%' AND EXISTS(SELECT 1 FROM json_each(c.projects) p WHERE json_extract(p.value,'$.id')=?))`,
+          key,updatedAt,id,baseRevision,externalWrite.connectionId,id,Date.now(),externalWrite.result.projectId)
+        : q('UPDATE cloud_libraries SET snapshot_key = ?, revision = revision + 1, updated_at = ? WHERE account_id = ? AND revision = ?', key, updatedAt, id, baseRevision);
+      // A scoped agent receipt and the existing revision pointer commit together.
+      // The internal gateway supplies this option; HTTP request bodies cannot enable it.
+      const result = externalWrite && externalWrite.requestId === writeId
+        ? (await measuredBatch(env.DB,[change,q(`UPDATE ai_operations SET receipt=? WHERE connection_id=? AND id=?
+            AND EXISTS(SELECT 1 FROM ai_connections c WHERE c.id=connection_id AND c.account_id=?)
+            AND EXISTS(SELECT 1 FROM cloud_libraries l WHERE l.account_id=? AND l.snapshot_key=? AND l.revision=?)`,
+          JSON.stringify({...externalWrite.result,revision:baseRevision+1,requestId:writeId}),externalWrite.connectionId,writeId,id,id,key,baseRevision+1)],measure))[0]
+        : await change.run();
       if (result.meta.changes !== 1) return null;
       return {revision:baseRevision+1,updatedAt,...(writeId ? {writeId} : {})};
     };

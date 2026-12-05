@@ -1,0 +1,12 @@
+import {writeFile,mkdir} from 'node:fs/promises';
+import * as z from 'zod/v4';
+import {agentToolDefinitions} from './ai-tools.mjs';
+import {aiAgentDemo} from '../tests/fixtures/ai-agent-demo.ts';
+import {validCloudLibrary} from '../src/lib/kachamak/cloud-write-validation.mjs';
+const dir='docs/ai-connectivity';
+await mkdir(dir,{recursive:true});
+const demo=aiAgentDemo();
+if(!validCloudLibrary({novels:[demo],collections:[]}))throw new Error('Synthetic demo fails project validation.');
+await writeFile(dir+'/demo-project.json',JSON.stringify({format:'katchamak-project',version:1,novel:demo},null,2)+'\n');
+await writeFile(dir+'/tool-schemas.json',JSON.stringify({server:'Draftopus',tools:agentToolDefinitions.map(([name,description,inputSchema,write])=>({name,description,inputSchema:z.toJSONSchema(inputSchema),permissions:write?'projects:read projects:write':'projects:read'}))},null,2)+'\n');
+console.log('Validated synthetic demo and '+agentToolDefinitions.length+' tool schemas generated.');

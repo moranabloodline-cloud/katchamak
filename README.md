@@ -36,7 +36,7 @@ Operativno uputstvo za Lifetime, Cloud, Paddle webhook i provere je u [PADDLE-CO
 `https://app.draftopus.com/api/v1/projects/{projectId}`. Stare adrese na Sites
 domenu prihvataju iste projektne ključeve. Postojeća Draftopus MCP veza i dalje
 otvara radni prostor. MCP alat koji direktno čita rukopis može da koristi
-adresu iz **Settings → Developers → API Keys** sa ključem u zaglavlju
+adresu iz **Settings → Connect Your AI → Advanced Settings → API Keys** sa ključem u zaglavlju
 `Authorization`.
 
 Aktuelni Administration koristi `/api/admin/members`. Stari GET endpointi
@@ -56,3 +56,9 @@ prenos koristi postojeći izvoz i uvoz projekata.
 4. Proveriti produkciju preko `/api/app-version`. `sourceCommit`, `sourceTree` i `buildId` identifikuju stvarno objavljeni paket. Isti paket koristi MCP alat `open_novel_studio`.
 
 GitHub čuva izvor aplikacije. Projekti i prilozi pripadaju korisničkom skladištu i prenose se izvozom iz aplikacije.
+
+## AI connections — preview
+
+Nova zajednička veza za spoljne asistente koristi `/api/mcp`, OAuth autorizaciju i eksplicitan izbor projekata/dozvole za izmene. Podrazumevano je isključena; `DRAFTOPUS_AI_CONNECTIONS=preview` služi kontrolisanom testnom izdanju. Postojeći `/mcp` i projektni ključevi zadržavaju svoje ponašanje.
+
+[Izveštaj implementacije](docs/ai-connectivity/README.md) sadrži proverene mogućnosti, rezultate testova, ograničenja, demo, uputstva i plan objave/povratka. Stvarni Grok Bot još mora biti proveren pre objave podrške ili marketplace prijave.

@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-05 — Univerzalno AI povezivanje, priprema za Grok Bot.** Dodat je isključen preview `/api/mcp` sa 17 alata, projektnim OAuth dozvolama za čitanje/izmene, PKCE, rotacijom/opozivom tokena, CAS zaštitom, idempotentnim potvrdama i oporavkom. Connect Your AI koristi postojeću Developers stranu; stare komande su u Advanced Settings. Stari `/mcp` i Project API ostaju kompatibilni. Izolovani HTTP SDK/Inspector testovi, pakovani Worker, PostgreSQL/prilozi i regresije prolaze; desktop i 390 px prikaz vizuelno provereni. Stvarni Grok Bot, marketplace i produkcijska aktivacija nisu izvršeni. Nema izmene korisničkih projekata niti store šeme. Jedina nova DB promena je aditivna D1 migracija 0021, još neprimenjena u produkciji. [Kompletan izveštaj i predaja](docs/ai-connectivity/README.md).
+
 > **2026-12-05 — Čuvanje po belešci.** Zapis biblioteke upućuje na pojedinačne projekte i dopune beleški. Izmena postojeće beleške ne prepisuje biblioteku. Stari zapisi se otvaraju u istom formatu i prelaze na novi raspored pri sledećoj podržanoj izmeni.
 
 > **2026-12-05 — Čuvanje velikih biblioteka.** Granica za zapis biblioteke je 32 MiB. Izolovani projekat od 22 MiB prošao je čuvanje beleške sa slikom i Binder linkom, ponovno otvaranje i zaštitu revizije.
@@ -2354,3 +2356,11 @@ Za objavu treba podesiti slanje verifikacionih mejlova, Google OAuth i tačne po
 >
 > **2026-11-28 — Demo u radnom prostoru.** Posle prijave otvara se Draftopus sa svim radnim tabovima i objavljenom kopijom Morrigan’s Ocean. Navigacija, pretraga i prikazi su dostupni, a uređivanje, premeštanje sadržaja i čuvanje projekta su zaključani.
 >
+
+
+## Dnevnik izmena — 05.12.2026, AI povezivanje
+
+- Implementacija i tačne granice: `docs/ai-connectivity/README.md` i `DEVELOPERS.md`.
+- Provere: nova protokolska/bezbednosna celina, postojeći Project API, Administration/brisanje naloga, 18 izabranih regresionih fajlova, stvarni izolovani PostgreSQL, oba TypeScript pregleda, lint i build. Detalji i ograničenja su u `VALIDATION.md`.
+- Pripremljeni sintetički demo, korisnička uputstva, vlasnička lista za Grok Bot, marketplace nacrt i Author Update materijali; bez slanja poruka ili prihvatanja uslova.
+- Nema produkcijske objave ili migracije. Uputstvo za kontrolisanu objavu i rollback: `DEPLOYMENT.md` u istom folderu.

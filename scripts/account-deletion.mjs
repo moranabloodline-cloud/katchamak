@@ -137,7 +137,7 @@ export async function maintainAccountDeletions(env, onlyAccount = null) {
     else if(!job.admin_actor)throw new Error('The deletion has no verified identity.');
     const tombstone=await hash(job.issuer&&job.subject?job.issuer+'\n'+job.subject:'sites\n'+id);
     await db.batch([
-      ...['project_api_keys','cloud_libraries','account_demos','cloud_recovery_notices',
+      ...['ai_requests','ai_connections','project_api_keys','cloud_libraries','account_demos','cloud_recovery_notices',
         'commerce_request_limits','draftopus_identity_accounts'].map(table=>q(db,'DELETE FROM '+table+' WHERE account_id=?',id)),
       q(db,'DELETE FROM account_access WHERE email=?',job.email),
       q(db,'DELETE FROM licenses WHERE email=?',job.email),

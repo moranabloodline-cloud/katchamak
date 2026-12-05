@@ -67,3 +67,7 @@ Pregledani su dostupni projektni razgovori i dokumentacija u repozitorijumu. Kat
 ## Podešavanja romana 0.3.4
 
 Zupčanik podešava otvoreni roman: naslov, autorsko ime, seriju i indeks, koricu, arhivu i brisanje. Serije su obični nazivi metapodataka postojećih projekata. Korica je optimizovana raster-slika uključena u privatni cloud snimak i JSON backup; stara ikonica/pozadina ostaju sačuvane. Arhivirani projekti su dostupni iz Archived i vraćaju se bez menjanja nota. Delete traži naslov za potvrdu i nudi backup; neuspešan cloud upis vraća lokalni projekat i članstva. Izvoz i import ostaju u istom prozoru. Sve note i njihove veze ostaju iste.
+
+## AI povezivanje — 05.12.2026.
+
+Spoljni asistenti mogu dobiti izričito odobren pristup izabranim projektima za čitanje i podržane izmene. Nova zajednička MCP/OAuth veza pripremljena je iza isključenog preview podešavanja; ne uvodi Draftopus AI pretplatu niti kredite. Osnovna aplikacija ostaje samostalno upotrebljiva bez AI-ja. Stari API ključevi ne dobijaju automatski pravo upisa. Publish agentu izlaže pripremu izbora; generisanje fajlova ostaje u postojećem browser toku. Grok Bot i tvrdnja o jednom kliku zahtevaju stvarnu proveru klijenta pre javne objave.

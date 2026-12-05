@@ -7,6 +7,8 @@ import {paddleCommerceWebhook, commerceAvailable, readAccountCloudEntitlement} f
 import {projectCloudApi, projectCloudUsage, maintainProjectCloud, readCloudCapacity, cloudCapacityCanSell} from "./project-cloud-runtime.mjs";
 import {manageProjectApiKeys, readProjectWithApiKey} from "./project-api-keys.mjs";
 import {acknowledgeRecovery, cloudNoticeState, maintainCloudRecoveryNotices, notifyCloudCapacity, authorizeCloudMaintenance} from "./cloud-recovery-notices.mjs";
+import {agentMcp} from "./ai-tools.mjs";
+import {aiEnabled,aiOAuthPublic,aiConsent,aiConnectionSettings,maintainAIConnections} from "./ai-authorization.mjs";
 import {accountDeletionApi, accountDeletionEnabled, maintainAccountDeletions} from "./account-deletion.mjs";
 
 // Web adaptation of desktop 0.2.3: invalidate older remote application packages.
@@ -65,7 +67,7 @@ function pendingCheckoutFrom(request) {
 }
 
 async function cloudMaintenanceRun(env) {
-  const jobs=await Promise.allSettled([maintainProjectCloud(env),maintainCloudRecoveryNotices(env),maintainAccountDeletions(env),
+  const jobs=await Promise.allSettled([maintainAIConnections(env),maintainProjectCloud(env),maintainCloudRecoveryNotices(env),maintainAccountDeletions(env),
     readCloudCapacity(env).then(stats=>notifyCloudCapacity(env,stats))]);
   if(jobs.some(job=>job.status==='rejected'))throw new Error("Cloud maintenance needs attention.");
 }
@@ -103,18 +105,22 @@ const sitesWorker = {
       const profile = await profileResponse.json();
       const cloudAccess = checkCloud && profile.applicationAccess &&
         (await readAccountCloudEntitlement(env, principal, Date.now(), request)).active;
-      return { accountId: principal.id, applicationAccess: profile.applicationAccess, libraryPersistence: profile.libraryPersistence, cloudAccess };
+      return { accountId: principal.id, applicationAccess: profile.applicationAccess, libraryPersistence: profile.libraryPersistence, cloudAccess, principal };
     };
-    if (url.pathname.startsWith("/api/v1/projects/")) {
-      return readProjectWithApiKey(request, env, async (accountId, source, ownerKind) => {
-        const owner = await env.DB.prepare(`SELECT a.id,a.email,EXISTS (
-          SELECT 1 FROM draftopus_identity_accounts i WHERE i.account_id=a.id
-        ) AS linked FROM accounts a WHERE a.id=?`).bind(accountId).first();
-        if (!owner) return null;
-        const independent = ownerKind === "independent";
-        if (independent ? !owner.linked : legacyEmails && !legacyEmails.has(owner.email)) return null;
-        return keyOwnerAccess({ id: owner.id, email: owner.email, independent }, source === "cloud");
-      });
+    const resolveKeyOwner = async (accountId, source, ownerKind) => {
+      const owner = await env.DB.prepare(`SELECT a.id,a.email,EXISTS (
+        SELECT 1 FROM draftopus_identity_accounts i WHERE i.account_id=a.id
+      ) AS linked FROM accounts a WHERE a.id=?`).bind(accountId).first();
+      if (!owner) return null;
+      const independent = ownerKind === "independent";
+      if (independent ? !owner.linked : legacyEmails && !legacyEmails.has(owner.email)) return null;
+      return keyOwnerAccess({ id: owner.id, email: owner.email, independent }, source === "cloud");
+    };
+    if (url.pathname.startsWith("/api/v1/projects/")) return readProjectWithApiKey(request, env, resolveKeyOwner);
+    if (url.pathname === "/api/mcp") return agentMcp(request, env, resolveKeyOwner,
+      (req, bindings, access, externalWrite) => cloudLibraryApi(req, bindings, undefined, access.principal, externalWrite));
+    if (url.pathname.startsWith("/.well-known/oauth-") || ["/oauth/register", "/oauth/token", "/oauth/revoke"].includes(url.pathname)) {
+      return aiEnabled(env) ? aiOAuthPublic(request, env) : new Response(null,{status:404});
     }
     const config = legacyEmails?.size && env.DB ? draftopusAuthConfig(request, env) : null;
     const appOrigin = config?.origin === "https://app.draftopus.com";
@@ -167,6 +173,11 @@ const sitesWorker = {
     const account = config
       ? user && await independentDraftopusAccount(env.DB, config.providerOrigin, user, legacyEmails, accountDeletionEnabled(env))
       : legacyDraftopusAccount(request, legacyEmails);
+    if (url.pathname === "/api/ai-connections") return withSession(await aiConnectionSettings(request, env, account));
+    if (["/oauth/authorize", "/oauth/consent"].includes(url.pathname)) {
+      if (!aiEnabled(env)) return new Response(null,{status:404});
+      return withSession(await aiConsent(request, env, account, account ? await keyOwnerAccess(account, true) : null));
+    }
     if (url.pathname === "/api/account/deletion") return withSession(await accountDeletionApi(request, env, session, user, account, context));
     const accountRequest = ["/api/account", "/api/account/billing"].includes(url.pathname) || url.pathname.startsWith("/api/admin/");
     if (url.pathname === "/api/demo-workspace" || url.pathname.startsWith("/api/demo-workspace/files/")) {

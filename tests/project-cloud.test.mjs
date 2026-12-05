@@ -55,7 +55,7 @@ test('Cloud migration, quota, ownership, immutable content, recovery, expiry and
   const {port}=listener.address(); await new Promise(resolve=>listener.close(resolve));
   const pg=new EmbeddedPostgres({databaseDir:await mkdtemp(join(tmpdir(),'draftopus-project-cloud-')),port,
     user:'postgres',password:randomUUID(),persistent:false,autoRehydrateSymlinks:true,onLog:()=>{},onError:()=>{},
-    postgresFlags:['-c','listen_addresses=127.0.0.1']});
+    postgresFlags:['-c','listen_addresses=127.0.0.1','-c','unix_socket_directories=']});
   await pg.initialise(); await pg.start(); t.after(()=>pg.stop());
   async function query(sql,values=[],role='postgres') {
     const c=pg.getPgClient(); await c.connect();
@@ -246,6 +246,23 @@ test('Cloud migration, quota, ownership, immutable content, recovery, expiry and
   assert.ok(isUsableBackup(project.novel));assert.equal(project.novel.sections.binder[0].content,'<p>Incoming tide.</p>');
   assert.equal(project.novel.cover.image,novel.cover.image);assert.equal(project.files[0].name,'coast.png');
   assert.deepEqual(Buffer.from(await project.files[0].blob.arrayBuffer()),png);
+  // Agent updates use the same real PostgreSQL CAS gateway and preserve attachment chunks.
+  const {readAgentProject,writeAgentProject}=await tsImport('../scripts/ai-project-storage.mjs',import.meta.url);
+  const agentAccess={...recoveryOwner,libraryPersistence:'local'};
+  const agentRequest=new Request(site+'/api/mcp');
+  const base=await readAgentProject(agentRequest,env,agentAccess,novel.id,'cloud');
+  assert.equal(base.revision,2);
+  const revised=structuredClone(base.novel);revised.sections.binder[0].content='<p>Revised by an authorized agent.</p>';
+  const agentWrite=randomUUID();
+  const receipt=await writeAgentProject(agentRequest,env,agentAccess,base,revised,agentWrite,null,async()=>true);
+  assert.equal(receipt.revision,3);
+  assert.deepEqual(await writeAgentProject(agentRequest,env,agentAccess,base,revised,agentWrite,null,async()=>true),receipt);
+  const afterAgent=await restoreProject(recoveryOwner.accountId,novel.id,3);
+  assert.equal(afterAgent.novel.sections.binder[0].content,'<p>Revised by an authorized agent.</p>');
+  assert.deepEqual(Buffer.from(await afterAgent.files[0].blob.arrayBuffer()),png);
+  await assert.rejects(writeAgentProject(agentRequest,env,agentAccess,base,revised,randomUUID(),null,async()=>true),/newer project revision/);
+  await assert.rejects(readAgentProject(agentRequest,env,{...agentAccess,accountId:'unrelated-agent-account'},novel.id,'cloud'),/active original project/);
+  await assert.rejects(writeAgentProject(agentRequest,env,agentAccess,base,revised,randomUUID(),null,async()=>false),/no longer has access/);
   useKachamak.setState({novels:[project.novel],activeNovelId:project.novel.id});
   assert.equal(useKachamak.getState().novels.find(n=>n.id===useKachamak.getState().activeNovelId).title,'Recovery fixture');
 

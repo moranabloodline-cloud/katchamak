@@ -160,7 +160,12 @@ globalThis.fetch = (path, init={}) => {
   if (!headers.has('X-Katchamak-Account')) headers.set('X-Katchamak-Account', user);
   if (init.method && init.method !== 'GET') headers.set('Origin', origin);
   const request = new Request(origin + path, { ...init, headers });
-  return path === '/api/account' ? accountApi(request, env) : handler(request, env);
+  if(path === '/api/account') {
+    // This suite exercises the supported full-snapshot compatibility path.
+    // Deferred per-project loading is covered by cloud-library.test.mjs.
+    return accountApi(request, env).then(async response=>{const account=await response.json();delete account.libraryOverview;return Response.json(account,{status:response.status});});
+  }
+  return handler(request, env);
 };
 useKachamak.setState({novels:[], activeNovelId:null});
 const cloud = await import('../src/lib/kachamak/cloud-library');

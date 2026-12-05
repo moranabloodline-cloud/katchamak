@@ -18,7 +18,7 @@ const sections: {label: string; pages: SettingsEntry[]}[] = [
   {label:'App', pages:[
     {id:'appearance', label:'Appearance', icon:Palette, search:'theme dark light interface size'},
     {id:'project', label:'Project settings', icon:BookOpen, project:true, search:'book novel title author series cover archive delete'},
-    {id:'developers', label:'Developers', icon:CodeXml, project:true, search:'project API keys access integration documentation'},
+    {id:'developers', label:'Connect Your AI', icon:CodeXml, project:true, search:'AI connections Grok Bot ChatGPT Claude developers API keys access integration documentation'},
     {id:'notifications', label:'Notifications', icon:Mail, search:'email preferences tips'},
     {id:'about', label:'About Draftopus', icon:CircleHelp, search:'version updates'},
   ]},
