@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-05 — Čišćenje repozitorijuma.** Uklonjeni su radni snimci ranijih iteracija interfejsa, jednokratna skripta za njihovu obradu i nekorišćeni import iz Canvas migracije. Istorijski snimci dostupni su u Git istoriji.
+
 > **2026-12-05 — Provera čuvanja i oporavka izdanja 649.** Na izolovanom projektu, Binder i Kanban su automatski sačuvali izmene po povratku veze. Posle zatvaranja prozora tokom prekida, Local recovery je vratio probni tekst i karticu u zasebne kopije.
 
 > **2026-12-05 — Binder na pravom iPhoneu.** Safari 17 je u izdanju 648 pri fokusu uvećavao editor sa manjom veličinom teksta i sklanjao Save van ekrana. Veličina elementa koji prima fokus sada sprečava automatsko uvećanje, dok telo beleške koristi izabranu tipografiju. Mobilni prikaz koristi upit koji podržavaju i starije verzije Safarija.
@@ -1065,6 +1067,11 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
 
 - WebKit je pri otvaranju tastature tokom postojećeg prelaza od 200 ms animirao položaj i maksimalnu visinu dijaloga. Mobilni prelaz sada obuhvata samo providnost. Cancel i Add card odmah su u raspoloživom prostoru.
 - Provera koristi objavljene resurse bez keša u desktop WebKitu, simuliranu tastaturu i izolovane podatke. Položaj komandi proverava se tokom smanjenja vidljive visine.
+
+### 2026-12-05 — Čišćenje repozitorijuma
+
+- Proverene su reference u aplikaciji, testovima, skriptama za build i GitHub workflowu. Iz trenutne grane je uklonjeno 82 radna snimka iz šest grupa, zajedno sa jednokratnom skriptom za isecanje snimka.
+- Stroga TypeScript provera otkrila je nekorišćen import u Canvas migraciji. Uklonjen je import, uz postojeće testove migracije i otvaranja starijih projekata.
 
 ### 2026-12-05 — Provera čuvanja tokom prekida veze
 

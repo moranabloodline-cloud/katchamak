@@ -1,6 +1,6 @@
 import {v5 as namedUuid} from 'uuid';
 import {
-  EMPTY_HOMEPAGE, HOME_ROOT, legacyHomePageEntry, type HomePageEntry, type Homepage, type PlanningCanvasPage,
+  HOME_ROOT, legacyHomePageEntry, type HomePageEntry, type Homepage, type PlanningCanvasPage,
 } from './homepage';
 import {canvasMindMap} from './canvas-mind-map';
 import {findPlanningStoryBoard} from './planning-story-boards';

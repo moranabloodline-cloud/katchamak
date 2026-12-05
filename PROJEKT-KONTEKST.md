@@ -411,7 +411,6 @@ bun run start          # server na localhost:3000 (pre toga: pkill -f "next star
 
 - Testiranje UI: **agent-browser** skill (open, find role/text, eval, screenshot).
 - Provera scrollbar/fiksiranost: `eval` sa `scrollTop` / `scrollHeight`.
-- crop skripte: `scripts/crop_bottom.py`, izlazi u `scripts/crops/` (PIL, 3x zoom).
 - Reference screenshotovi (original aplikacija): `upload/pasted_image_*.png` —
   `…2830380.png` i `…3055590.png` = donja traka originala; `…6486876.png` =
   **tri-dot meni originala** (Create sub-page / Rename / Duplicate / Export /
