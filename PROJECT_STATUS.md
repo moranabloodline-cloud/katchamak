@@ -1072,6 +1072,7 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
 
 - Proverene su reference u aplikaciji, testovima, skriptama za build i GitHub workflowu. Iz trenutne grane je uklonjeno 82 radna snimka iz šest grupa, zajedno sa jednokratnom skriptom za isecanje snimka.
 - Stroga TypeScript provera otkrila je nekorišćen import u Canvas migraciji. Uklonjen je import, uz postojeće testove migracije i otvaranja starijih projekata.
+- Uklonjen je direktni Zod iz zavisnosti aplikacije, zaostao posle zamene Publish validatora. ESLint ga i dalje dobija kroz sopstvene razvojne zavisnosti.
 
 ### 2026-12-05 — Provera čuvanja tokom prekida veze
 
