@@ -111,6 +111,8 @@
   .keyboardDialog {
     top: calc(var(--workspace-phone-top, 0px) + var(--workspace-phone-height, 100dvh) / 2);
     max-height: calc(var(--workspace-phone-height, 100dvh) - 1rem);
+    /* Apply the visible viewport geometry as soon as the keyboard changes. */
+    transition-property: opacity;
   }
   .formDialog { overflow-y:auto; }
   .keyboardDialog :is(input:not([type=checkbox]), textarea, select) { font-size:max(16px,1rem); }

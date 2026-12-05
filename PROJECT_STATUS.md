@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-05 — Visina Kanban dijaloga u WebKitu.** Položaj i maksimalna visina se prilagođavaju odmah kad tastatura promeni vidljivi deo ekrana.
+
 > **2026-12-05 — Mobilna tastatura u radnom prostoru.** Radna površina i Kanban dijalozi prate vidljivi deo ekrana. Donje komande ostaju dostupne, a telo kartice se skroluje ispod zaglavlja.
 
 > **2026-12-05 — Mobilna navigacija u projektu.** Na užim ekranima zaglavlje ima izbor sekcije, a donja traka otvara stablo, prikaze i detalje. Split prikazuje aktivni editor u punoj širini. Stablo i pretraga otvaraju belešku jednim dodirom.
@@ -1054,6 +1056,11 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-05 — Mobilni Kanban u WebKitu
+
+- WebKit je pri otvaranju tastature tokom postojećeg prelaza od 200 ms animirao položaj i maksimalnu visinu dijaloga. Mobilni prelaz sada obuhvata samo providnost. Cancel i Add card odmah su u raspoloživom prostoru.
+- Provera koristi objavljene resurse bez keša u desktop WebKitu, simuliranu tastaturu i izolovane podatke. Položaj komandi proverava se tokom smanjenja vidljive visine.
 
 ### 2026-12-05 — Kucanje u Binderu i Kanbanu na telefonu
 
