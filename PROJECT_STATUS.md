@@ -2366,3 +2366,5 @@ Za objavu treba podesiti slanje verifikacionih mejlova, Google OAuth i tačne po
 - Nema produkcijske objave ili migracije. Uputstvo za kontrolisanu objavu i rollback: `DEPLOYMENT.md` u istom folderu.
 
 - Dopunska CI provera: reprodukovani i popravljeni zastareli testni MediaQueryList objekti, nedostajući Page Format browser objekat i nevažeća R2 putanja u performance fixture-u. Produkcijski interfejs nije menjan tim ispravkama. Lokalni test renderovanih publikacija blokira nedostajući Chromium; taj rezultat se ne prijavljuje kao prolazan.
+
+- Završna CI dopuna: fixture za pakovanu Cloud proveru podržava listanje skladišta koje koristi postojeći project-copy poller, čime je uklonjen sintetički 503 i preveliki log. Svih 49 odbijanja i šest import/save/reload provera prolaze. GitHub provera gotovih EPUB/PDF publikacija prošla je na `9c971ff`.

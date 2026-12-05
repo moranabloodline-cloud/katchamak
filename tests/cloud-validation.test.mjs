@@ -29,6 +29,9 @@ const BUCKET = {
     return { body: data.stream(), text: () => data.text() };
   },
   async delete(key) { objects.delete(key); },
+  async list({prefix}) {
+    return {objects: [...objects].filter(([key]) => key.startsWith(prefix)).map(([key, data]) => ({key, size: new Blob([data]).size, customMetadata: {}})), truncated: false};
+  },
 };
 const user = 'validation@test.local', origin = 'https://test.local';
 const env = { DB, BUCKET, KATCHAMAK_ADMIN_EMAIL: user };

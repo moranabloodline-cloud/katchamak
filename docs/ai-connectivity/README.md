@@ -62,7 +62,7 @@ The new connectivity suite passes **7/7 grouped tests**, including real HTTP SDK
 
 ## 11. Regression test results
 
-**57/57 workflow test files pass locally**, in addition to the separate real PostgreSQL suite and packaged checks. **18/18 selected regression files** also passed, covering storage/validation, Cloud/device sync, links/knowledge/tree movement, Kanban, Finance, chronology, publishing, rehydration, library, project files, requests and demo behavior. Project API tests and Administration/account-deletion tests also pass. Pre-existing full-snapshot, responsive-browser and snapshot-path fixture failures were reproduced on the baseline commit and corrected without changing production behavior. The local rendered-publication artifact job is blocked by a missing Chromium binary and a denied browser download; no pass is claimed for that job.
+**57/57 workflow test files pass locally**, in addition to the separate real PostgreSQL suite and packaged checks. **18/18 selected regression files** also passed, covering storage/validation, Cloud/device sync, links/knowledge/tree movement, Kanban, Finance, chronology, publishing, rehydration, library, project files, requests and demo behavior. Project API tests and Administration/account-deletion tests also pass. Pre-existing full-snapshot, responsive-browser and snapshot-path fixture failures were reproduced on the baseline commit and corrected without changing production behavior. The local rendered-publication artifact job is blocked by a missing Chromium binary and a denied browser download; no local pass is claimed for that job. The hosted GitHub publication-artifact step at `9c971ff` did pass EPUBCheck and rendered PDF validation.
 
 ## 12. Build results
 
