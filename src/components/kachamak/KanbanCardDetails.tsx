@@ -114,7 +114,7 @@ export function KanbanCardDetails({novel, board, card, columnId, existing, autho
   function focusComment() {setTool(null);requestAnimationFrame(()=>commentRef.current?.focus());}
 
   return <Dialog open onOpenChange={open=>{if(!open)close();}}>
-    <DialogContent aria-describedby={undefined} className={'w-[min(60rem,calc(100vw-1.5rem))] max-w-none gap-0 overflow-hidden p-0 sm:max-w-none '+css.detailDialog}>
+    <DialogContent aria-describedby={undefined} className={'w-[min(60rem,calc(100vw-1.5rem))] max-w-none gap-0 overflow-hidden p-0 sm:max-w-none '+css.detailDialog+' '+css.keyboardDialog}>
       <DialogTitle className="sr-only">{existing?'Card details: '+card.title:'Add card'}</DialogTitle>
       <header className={css.detailBar}>
         <select aria-label="Card column" value={columnId} onChange={e=>onMove(e.target.value)}>{board.columns.map(col=><option value={col.id} key={col.id}>{col.title}</option>)}</select>
@@ -125,7 +125,7 @@ export function KanbanCardDetails({novel, board, card, columnId, existing, autho
           </DropdownMenuContent></DropdownMenu>}
         </div>
       </header>
-      <div className={css.detailScroll+' kachamak-scroll'}><div className={css.detailLayout}>
+      <div data-workspace-input-scroll className={css.detailScroll+' kachamak-scroll'}><div className={css.detailLayout}>
         <main className={css.detailMain}>
           {card.cover && <div className={css.cover}><img src={projectImageSrc(novel.gallery,card.cover)} alt="Card cover"/><button aria-label="Remove cover" className={css.icon} onClick={()=>change(c=>({...c,cover:undefined}),'removed the cover')}><X size={15}/></button></div>}
           <div className={css.cardTitle}>

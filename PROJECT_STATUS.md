@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-05 — Mobilna tastatura u radnom prostoru.** Radna površina i Kanban dijalozi prate vidljivi deo ekrana. Donje komande ostaju dostupne, a telo kartice se skroluje ispod zaglavlja.
+
 > **2026-12-05 — Mobilna navigacija u projektu.** Na užim ekranima zaglavlje ima izbor sekcije, a donja traka otvara stablo, prikaze i detalje. Split prikazuje aktivni editor u punoj širini. Stablo i pretraga otvaraju belešku jednim dodirom.
 
 > **2026-12-05 — Odvojeno učitavanje biblioteke i projekata.** Prijavljena Sites biblioteka prvo dobija nazive, kolekcije i broj reči. Korice se učitavaju kao zasebne slike. Sadržaj se preuzima za izabrani projekat. Direktne veze i dalje otvaraju odgovarajući projekat i belešku.
@@ -1052,6 +1054,11 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-05 — Kucanje u Binderu i Kanbanu na telefonu
+
+- Dimenzije vidljivog dela ekrana određuju položaj mobilne radne površine i visinu dijaloga dok je tastatura otvorena. Pri smanjenju prostora editor pomera kursor u vidljivi deo svog skrola.
+- U Kanbanu se sadržaj kartice skroluje između zaglavlja i komandi za dodavanje. Polja u dijalozima imaju mobilnu veličinu teksta koja sprečava automatsko uvećanje pri fokusu.
 
 ### 2026-12-05 — Navigacija radnog prostora na telefonu
 

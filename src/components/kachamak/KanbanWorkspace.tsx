@@ -212,7 +212,7 @@ export function KanbanWorkspace({novel, node, zoom, onShowTree, onShowInspector}
       columnId={openedColumn.id} existing={form.existing} author={author} change={changeCard} onCreate={createCard} onClose={()=>setForm(null)}
       onMove={id=>form.existing ? commit(b=>moveKanbanCard(b,form.card.id,id,null,author)) : setForm(current=>current?.kind==='card'&&current.card.id===form.card.id ? {...current,columnId:id} : current)}
       onDuplicate={copyCard} onDelete={()=>setForm({kind:'delete-card',id:openedCard.id,title:openedCard.title})}/>}
-    <Dialog open={!!form && form.kind!=='card'} onOpenChange={open=>{if(!open)setForm(null);}}><DialogContent aria-describedby={undefined} className="sm:max-w-md">
+    <Dialog open={!!form && form.kind!=='card'} onOpenChange={open=>{if(!open)setForm(null);}}><DialogContent aria-describedby={undefined} data-workspace-input-scroll className={'sm:max-w-md '+css.keyboardDialog+' '+css.formDialog}>
       <DialogHeader><DialogTitle>{formTitle}</DialogTitle></DialogHeader>
       {form && form.kind!=='card' && <form className={css.form} onSubmit={e=>{e.preventDefault();save();}}>
         {deleting ? <p>Delete “{form.title}”{form.kind==='delete-column'?' and all cards in this column':''}?</p> :

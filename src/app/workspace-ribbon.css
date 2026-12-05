@@ -142,6 +142,12 @@ html[data-theme="light"] .workspace-status-modes button[aria-pressed="true"] { c
 }
 
 @media (width < 48rem) {
+  [data-workspace] {
+    position: fixed;
+    inset-inline: 0;
+    top: var(--workspace-phone-top, 0px);
+    height: var(--workspace-phone-height, 100dvh);
+  }
   .workspace-brand-zone { width: 3rem; }
   .workspace-brand-zone > button { min-height: 2.75rem; justify-content: center; }
   .workspace-actions { display: flex; width: auto; padding-inline: .25rem; gap: 0; }

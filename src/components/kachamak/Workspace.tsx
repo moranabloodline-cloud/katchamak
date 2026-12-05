@@ -6,6 +6,7 @@ import { ChevronLeft, EyeOff, LockKeyhole, Minimize2, UserRound } from "lucide-r
 import { AutoLinkReview, requestLinkReview } from "./AutoLinkReview";
 import { inspectorOpen, inspectorWidth } from "@/lib/kachamak/inspector-tabs";
 import { resetZoomUnderPointer } from "@/lib/kachamak/workspace-zoom";
+import { usePhoneWorkspaceViewport } from "@/lib/kachamak/use-phone-workspace-viewport";
 import { useKachamak } from "@/lib/kachamak/store";
 import { TABS, type SectionKey } from "@/lib/kachamak/types";
 import { WorkspaceBrand } from "./WorkspaceBrand";
@@ -28,6 +29,7 @@ import { isDemoWorkspace, lockDemoControls } from "@/lib/kachamak/demo-workspace
 /* ---------- workspace ---------- */
 
 export function Workspace() {
+  usePhoneWorkspaceViewport();
   const demo = isDemoWorkspace();
   useEffect(()=>demo ? lockDemoControls() : undefined,[demo]);
   const novels = useKachamak((s) => s.novels);
@@ -95,7 +97,7 @@ export function Workspace() {
     <div data-workspace data-demo-workspace={demo || undefined} data-focus-mode={focusMode} onBlur={event=>{
       if(event.target instanceof HTMLInputElement && event.target.hasAttribute('data-project-search'))setSearchShortcut(false);
     }} className="flex h-dvh flex-col bg-[#0d0d0d] text-foreground">
-      {focusMode&&<button type="button" aria-label="Exit focus" title="Exit focus (Esc)" onMouseDown={event=>event.preventDefault()} onClick={()=>setFocusMode(false)} className="fixed right-4 top-4 z-40 flex min-h-11 items-center gap-2 rounded-md border border-border bg-background/90 px-3 py-2 text-xs text-muted-foreground shadow transition-opacity md:min-h-0 md:opacity-30 md:hover:opacity-100 md:focus:opacity-100"><Minimize2 className="h-4 w-4"/>Exit focus <span className="hidden md:inline">· Esc</span></button>}
+      {focusMode&&<button type="button" aria-label="Exit focus" title="Exit focus (Esc)" onMouseDown={event=>event.preventDefault()} onClick={()=>setFocusMode(false)} className="absolute right-4 top-4 z-40 flex min-h-11 items-center gap-2 rounded-md border border-border bg-background/90 px-3 py-2 text-xs text-muted-foreground shadow transition-opacity md:fixed md:min-h-0 md:opacity-30 md:hover:opacity-100 md:focus:opacity-100"><Minimize2 className="h-4 w-4"/>Exit focus <span className="hidden md:inline">· Esc</span></button>}
       {/* top bar — ONE strip, identical on every tab: home + search over the left
           panel, then the section tabs (all in one row), then the shared actions
           aligned with the right edge. Together with the strip below it (panel
