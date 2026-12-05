@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-05 — Potvrda administratorskog brisanja.** Produkcijski zahtev sa važećim kodom sada prosleđuje D1 bazi pripremljene upite kao jednu transakciju. Regresioni test koristi isti sloj praćenja upita kao produkcija.
+
 > **2026-12-05 — Administratorsko brisanje testnih naloga.** U produkciji je usklađena konfiguracija Sites ključa i Supabase verifikatora. Na novom označenom testnom nalogu potvrđeno je slanje koda administratoru. Kompletno brisanje, kao i zaštita vlasničkih i plaćenih naloga, provereni su u izolovanom testu.
 
 > **2026-12-05 — Zastareli build i desktop kod.** Uklonjeni su Tailwind konfiguracija koju build više ne koristi, njen stari dodatak, dve nepovezane desktop funkcije i zastarele kopije dokumentacije. Skripta za backup kreira izlazni folder kada je potreban.
@@ -1066,6 +1068,11 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-05 — Potvrda administratorskog brisanja
+
+- Potvrda koda je vraćala 503 jer je instrumentisane upite predavala direktno D1 transakciji. Postojeći pomoćni poziv izdvaja pripremljene upite pre slanja u D1.
+- Test obuhvata potvrdu koda, upis reda za brisanje i završetak čišćenja, kao i zaštitu vlasničkih i plaćenih naloga.
 
 ### 2026-12-05 — Administratorsko brisanje testnih naloga
 

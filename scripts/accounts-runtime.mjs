@@ -71,7 +71,7 @@ export async function accountApi(request, env, measure, principal, readOnlyProfi
     }
     return accountJson({ok:true});
   }
-  if (route === '/api/admin/account-deletion' && method === 'POST') return adminDeleteAccount(request,env,q,id,email,body,context);
+  if (route === '/api/admin/account-deletion' && method === 'POST') return adminDeleteAccount(request,env,q,id,email,body,context,measure);
   const license = user.license_plan === null ? null : {plan:user.license_plan,expires_at:user.license_expires_at,updated_at:user.license_updated_at};
   const active = !!license && license.plan !== 'none' && (license.expires_at === null || license.expires_at > now);
   const readMembershipPurchase = async () => {

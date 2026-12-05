@@ -3,6 +3,7 @@ import {maintainAccountDeletions} from './account-deletion.mjs';
 import {eraseAccountIdentity} from './project-cloud-runtime.mjs';
 import {cancelAccountCloudBilling} from './paddle-commerce.mjs';
 import {adminDeletionBlock, commercialPaymentExists, getAdminMember, memberKey, normalizeMemberEmail, validMemberEmail} from './administration.mjs';
+import {measuredBatch} from './request-trace.mjs';
 
 const codeLifetime=5*60_000;
 const unavailable='Account deletion is temporarily unavailable. Try again or use Draftopus support.';
@@ -30,7 +31,7 @@ const registeredEligible=`EXISTS (SELECT 1 FROM accounts a WHERE a.id=? AND a.em
 const invitationEligible=`NOT EXISTS (SELECT 1 FROM accounts a WHERE a.email=? AND a.status<>'deleted')
   AND (EXISTS (SELECT 1 FROM licenses l WHERE l.email=?) OR EXISTS (SELECT 1 FROM account_access x WHERE x.email=?))`;
 
-async function confirmDeletion({env,q,actor,target,key,challenge,digest,identity}) {
+async function confirmDeletion({env,q,actor,target,key,challenge,digest,identity,measure}) {
   const claim=crypto.randomUUID(), now=Date.now();
   const matched=`EXISTS (SELECT 1 FROM admin_deletion_challenges c WHERE c.actor_id=? AND c.claim=?)`;
   const proof=[actor,claim];
@@ -58,11 +59,11 @@ async function confirmDeletion({env,q,actor,target,key,challenge,digest,identity
       JSON.stringify({kind:target.id?'registered':'invitation'}),now,...proof),
     q('DELETE FROM admin_deletion_challenges WHERE actor_id=? AND claim=?',...proof),
   );
-  const [claimed]=await env.DB.batch(statements);
+  const [claimed]=await measuredBatch(env.DB,statements,measure);
   return claimed.meta?.changes===1;
 }
 
-export async function adminDeleteAccount(request,env,q,actor,email,body,context) {
+export async function adminDeleteAccount(request,env,q,actor,email,body,context,measure) {
   // Both the verified application session and fresh proof sent to the configured
   // owner mailbox are required. The regular Sites sign-in itself is untouched.
   if(request.headers.get('X-Draftopus-Account')!==actor ||
@@ -111,7 +112,7 @@ export async function adminDeleteAccount(request,env,q,actor,email,body,context)
     if(!await q('SELECT 1 FROM admin_deletion_challenges WHERE actor_id=? AND challenge=? AND code_digest=?',actor,challenge,digest).first())
       return reject('This code could not be verified.',403);
     if(target.id&&!await cancelAccountCloudBilling(env,target.id,true))return reject('Resolve the open checkout before deleting this account.',409);
-    if(!await confirmDeletion({env,q,actor,target,key,challenge,digest,identity}))return reject('The member or verification request changed. Reopen their account details.',409);
+    if(!await confirmDeletion({env,q,actor,target,key,challenge,digest,identity,measure}))return reject('The member or verification request changed. Reopen their account details.',409);
     if(target.id)context?.waitUntil(maintainAccountDeletions(env,target.id).catch(()=>console.error('Account deletion will retry.')));
     return reply({accepted:true,queued:!!target.id},202);
   } catch {

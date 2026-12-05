@@ -5,6 +5,7 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {createHash,randomUUID} from 'node:crypto';
 import {accountApi} from '../scripts/accounts-runtime.mjs';
 import {maintainAccountDeletions} from '../scripts/account-deletion.mjs';
+import {traceApiRequest} from '../scripts/request-trace.mjs';
 
 const origin='https://admin-fixture.example.test';
 const actor={id:'sites-isolated-owner',email:'owner@example.test'};
@@ -15,12 +16,20 @@ function setup(){
   sql.exec('PRAGMA foreign_keys=ON');
   for(const file of readdirSync('drizzle').filter(file=>file.endsWith('.sql')).sort())
     sql.exec(readFileSync('drizzle/'+file,'utf8'));
+  const preparedStatements=new WeakSet();
   const DB={
-    prepare(statement){return {bind(...args){return {
-      first:()=>sql.query(statement).get(...args),all:()=>({results:sql.query(statement).all(...args)}),
-      run:()=>({meta:{changes:sql.query(statement).run(...args).changes}}),
-    };}};},
-    batch(statements){return sql.transaction(()=>statements.map(statement=>statement.run()))();},
+    prepare(statement){return {bind(...args){
+      const prepared={
+        first:()=>sql.query(statement).get(...args),all:()=>({results:sql.query(statement).all(...args)}),
+        run:()=>({meta:{changes:sql.query(statement).run(...args).changes}}),
+      };
+      preparedStatements.add(prepared);
+      return prepared;
+    }};},
+    batch(statements){
+      assert.ok(statements.every(statement=>preparedStatements.has(statement)),'D1 batch requires native prepared statements');
+      return sql.transaction(()=>statements.map(statement=>statement.run()))();
+    },
   };
   const env={DB,KATCHAMAK_ADMIN_EMAIL:actor.email,DRAFTOPUS_CLOUD_OWNER_ACCOUNT_ID:actor.id,
     PADDLE_ENVIRONMENT:'live',PADDLE_COMMERCE_ORIGIN:origin,PADDLE_API_KEY:'pdl_live_fixture',PADDLE_WEBHOOK_SECRET:'isolated-webhook',
@@ -32,10 +41,13 @@ function setup(){
     return {id,email};
   }
   member(actor.id,actor.email,'Owner');
-  const call=(route,{body,principal=actor,headers={},context}={})=>accountApi(new Request(origin+route,{
-    method:body?'POST':'GET',headers:{Origin:origin,'X-Draftopus-Account':principal?.id??'',
-      ...(body?{'Content-Type':'application/json'}:{}),...headers},...(body?{body:JSON.stringify(body)}:{}),
-  }),env,undefined,principal,false,context);
+  const call=(route,{body,principal=actor,headers={},context}={})=>{
+    const request=new Request(origin+route,{
+      method:body?'POST':'GET',headers:{Origin:origin,'X-Draftopus-Account':principal?.id??'',
+        ...(body?{'Content-Type':'application/json'}:{}),...headers},...(body?{body:JSON.stringify(body)}:{}),
+    });
+    return traceApiRequest(request,measure=>accountApi(request,env,measure,principal,false,context));
+  };
   function grant(email,plan='lifetime',end=null){sql.query('INSERT INTO licenses VALUES(?,?,?,?,?)').run(email,plan,end,now,actor.id);}
   function paddle(account,offer,letter,{test=false,refunded=false,state='complete'}={}){
     const order='order-'+letter,tx='txn_'+letter.repeat(26),sub='sub_'+letter.repeat(26);
@@ -201,6 +213,7 @@ test('owner confirmation is scoped and protects paid accounts, cleanup and delet
   assert.equal(sql.query('SELECT status FROM accounts WHERE id=?').get(registered.id).status,'active');
   const accepted=await proof(registered,'confirm',{challenge,code:ownerCode});
   assert.equal(accepted.status,202);
+  assert.ok(accepted.headers.has('X-Katchamak-Request'));
   assert.equal((await accepted.json()).queued,true);
   assert.equal((await proof(registered,'confirm',{challenge,code:ownerCode})).status,409);
   assert.equal((await call('/api/account',{principal:registered})).status,403);
