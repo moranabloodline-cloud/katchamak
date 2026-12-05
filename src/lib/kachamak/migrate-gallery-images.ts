@@ -30,7 +30,8 @@ function normalizeArtwork(book: Novel): Novel {
   const remove = new Set<string>();
   for (const entry of book.gallery ?? []) {
     occupied.add(entry.id);
-    if (entry.kind !== 'image') continue;
+    // Two different originals may produce the same small preview.
+    if (entry.kind !== 'image' || entry.originalFileId) continue;
     const ref = galleryImageRef(entry.id);
     const first = byImage.get(entry.image);
     if (first) {

@@ -262,7 +262,7 @@ export async function prepareEditorClipboard(
       try {results[index] = await importMedia(media[index],deadline);} catch { /* Keep its original source below. */ }
     }
   }));
-  const reusable = new Map((gallery ?? []).flatMap(item=>item.kind==='image' ? [[item.image,item] as const] : []));
+  const reusable = new Map((gallery ?? []).flatMap(item=>item.kind==='image' && !item.originalFileId ? [[item.image,item] as const] : []));
   const images: GalleryImage[] = [];
   let encoded = 0;
   const assets = media.map((source,index)=>{

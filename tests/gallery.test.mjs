@@ -63,6 +63,9 @@ assert.throws(()=>changeGallery(source,{...attach,originals:[attach.originals[0]
 assert.equal(validGallery([maps,city,{...image,originalFileId:'https://other.example/image'}]),false);
 assert.ok(validCloudLibrary({novels:[{...emptyBook,gallery:withOriginals}],collections:[]}));
 assert.deepEqual(changeGallery(withOriginals,replacement)[2],{...image,image:replacement.image});
+const {migrateBookArtwork}=await import('../src/lib/kachamak/migrate-gallery-images.ts');
+const independentOriginals={...emptyBook,gallery:withOriginals,cover:{...emptyBook.cover,image:'gallery:'+second.id}};
+assert.equal(migrateBookArtwork(independentOriginals),independentOriginals,'A shared preview must not coalesce separate originals or rewrite their references');
 const book={...emptyBook,gallery:entries,tabOrder:['gallery','binder']};
 const imported=JSON.parse(JSON.stringify(book));
 assert.ok(isReadableProject(imported));assert.ok(validCloudLibrary({novels:[imported],collections:[]}));
