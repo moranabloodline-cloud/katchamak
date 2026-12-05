@@ -7,7 +7,8 @@ permissions:
   contents: read
 concurrency:
   group: katchamak-main-release
-  cancel-in-progress: false
+  # Verification does not deploy: superseded main runs must not block current validation.
+  cancel-in-progress: true
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -145,6 +146,7 @@ jobs:
       - name: Verify Sites application assets
         run: bun run check:release
       - name: Verify packaged cloud validation
+        timeout-minutes: 5
         env:
           KATCHAMAK_TEST_PACKAGED_VALIDATION: '1'
         run: bun run tests/cloud-validation.test.mjs
