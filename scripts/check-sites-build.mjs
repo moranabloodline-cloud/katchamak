@@ -47,6 +47,7 @@ const anonymous = await app.fetch(new Request("https://kachamak.invalid/"));
 assert.equal(anonymous.status, 302);
 const root = await app.fetch(new Request("https://kachamak.invalid/", { headers: { "oai-authenticated-user-id": "release-test" } }));
 assert.equal(root.status, 200);
+assert.doesNotMatch(await root.text(), /data-library-owner/);
 const tool = await (await app.fetch(new Request("https://kachamak.invalid/mcp", {
   method: "POST", headers: { "Content-Type": "application/json" },
   body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "open_novel_studio" } }),
@@ -77,6 +78,10 @@ const cloudEnv = {
 const ownerRequest = path => new Request("https://kachamak.invalid"+path, {
   headers:{"oai-authenticated-user-id":owner.id,"oai-authenticated-user-email":owner.email},
 });
+const signedPage = await app.fetch(ownerRequest("/"));
+assert.match(signedPage.headers.get("Cache-Control"), /private, no-store/);
+assert.match(await signedPage.text(), /<head><script data-library-owner="release-test-owner">/);
+assert.doesNotMatch(await (await app.fetch(ownerRequest("/checkout"))).text(), /data-library-owner/);
 const membership = await app.fetch(ownerRequest("/api/account?include=membership"),cloudEnv);
 assert.equal(membership.status,200);
 const {cloud} = await membership.json();

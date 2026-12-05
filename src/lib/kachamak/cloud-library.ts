@@ -21,6 +21,7 @@ import { useAppearancePreferences } from './appearance-preferences';
 import { useAccountPreferences } from './account-preferences';
 import {DEFAULT_EDITOR_APPEARANCE,validEditorAppearance,type EditorAppearance} from './page-format';
 import { requestJson, RequestTimeoutError, InvalidResponseError } from './request-json';
+import { takeLibraryPrefetch, type LibraryPrefetch } from './library-prefetch';
 import { draftStorage, lockLocalRecovery, recoveryStorageError, useLocalRecovery, type LocalDraft, type DraftSummary } from './local-recovery';
 import {runWorkspaceAction,setHistoryOwner,historyStoreChanged,flushBookHistories,discardBookHistory} from './workspace-history';
 import { cloneWorkspaceTab } from './clone-workspace-tab';
@@ -229,11 +230,11 @@ class UnsupportedLibraryEncodingError extends Error {}
 class UnsupportedNotePatchError extends Error {}
 const GZIP_LIBRARY_TYPE = 'application/vnd.katchamak.snapshot+gzip';
 const NOTE_PATCH_TYPE = 'application/vnd.katchamak.notes+json';
-async function serverApi(path: string, init?: RequestInit) {
+async function serverApi(path: string, init?: RequestInit, prefetch?: LibraryPrefetch['result']) {
   const epoch = accountEpoch;
   const headers=new Headers(init?.headers);
   if(path.startsWith('/api/library')&&accountId)headers.set('X-Katchamak-Account',accountId);
-  const { response, data } = await requestJson(path, { ...init, headers }, path.includes('/demo/') || init?.body instanceof FormData ? 60000 : 30000).catch(error => {
+  const result = await (prefetch ?? requestJson(path, { ...init, headers }, path.includes('/demo/') || init?.body instanceof FormData ? 60000 : 30000)).catch(error => {
     const invalidLibraryResponse = error instanceof InvalidResponseError && path.split('?')[0] === '/api/library';
     if (!init?.signal?.aborted && (error instanceof RequestTimeoutError || error instanceof TypeError || invalidLibraryResponse)) {
       throw new TemporaryCloudError(error.message);
@@ -241,6 +242,8 @@ async function serverApi(path: string, init?: RequestInit) {
     throw error;
   });
   if (epoch !== accountEpoch) throw new Error('The account session changed. Please sign in again.');
+  if (!result) throw new TemporaryCloudError('The early library request could not complete.');
+  const { response, data } = result;
   if(data.accountChanged || response.status === 401 || response.status === 403) {
     lockAccount();
     throw new Error(data.accountChanged ? 'Your signed-in account changed. Sign in again to access your library and local recovery drafts.' : 'Sign in again to access your library and local recovery drafts.');
@@ -378,9 +381,9 @@ export async function sendProjectCopy(projectId: string, email: string) {
   }) as Promise<{status:'pending'|'delivered';email:string}>;
 }
 
-async function openLibraryWithDemo(): Promise<LibraryResponse> {
+async function openLibraryWithDemo(prefetch?: LibraryPrefetch['result']): Promise<LibraryResponse> {
   try {
-    return await api('/api/library/demo/install',{method:'POST'});
+    return await serverApi('/api/library/demo/install',{method:'POST'},prefetch);
   } catch (error) {
     if (!(error instanceof LibraryConflictError || error instanceof TemporaryCloudError)) throw error;
     return api('/api/library');
@@ -476,6 +479,7 @@ function apply(data: LibraryResponse, resolved?: {stored: ReturnType<typeof prep
 export async function initializeWebLibrary() {
   if (initializing) return initializing;
   if (useWebLibrary.getState().ready) return;
+  const prefetch = takeLibraryPrefetch();
   let localDrafts: Promise<void> | undefined;
   initializing = (async () => {
     lockLocalRecovery();
@@ -495,6 +499,10 @@ export async function initializeWebLibrary() {
     }
     accountId=account.id;
     deviceMode=account.libraryPersistence==='local';
+    // A request started by the signed page can be used only after this
+    // window verifies the same owner and rules out unsaved in-memory edits.
+    const matchingPrefetch = !deviceMode && !resumePending && prefetch?.owner === account.id ? prefetch : undefined;
+    if (!matchingPrefetch) prefetch?.cancel();
     if(deviceMode && account.license?.active!==true){lockAccount();throw new Error('An active Draftopus license is required for this device library.');}
     hasSyncJobs=false;
     lastSessionCheck=Date.now();
@@ -530,7 +538,7 @@ export async function initializeWebLibrary() {
         if(!validCloudLibrary(previous.snapshot))throw new Error('Your previous library could not be verified. Retry to open it on this device.');
         confirmed=await initializeDevice(accountId,previous.snapshot);
       }
-    } else confirmed=await openLibraryWithDemo();
+    } else confirmed=await openLibraryWithDemo(matchingPrefetch?.result);
     try {
       const inbox = await copyInbox;
       if (receivingOwner !== accountId || receivingEpoch !== accountEpoch) throw new Error('The account session changed. Please sign in again.');
@@ -580,7 +588,7 @@ export async function initializeWebLibrary() {
     await localDrafts;
     fail(error);
     throw error;
-  }).finally(() => { initializing = null; });
+  }).finally(() => { prefetch?.cancel(); initializing = null; });
   return initializing;
 }
 export async function flushWebLibrary() {

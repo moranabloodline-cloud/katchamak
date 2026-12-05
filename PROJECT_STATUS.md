@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-05 — Brže otvaranje prijavljene biblioteke.** Na prvoj strani za potvrđeni Sites nalog preuzimanje biblioteke počinje dok se učitava interfejs. Serverska provera naloga i izbor lokalnog oporavka i dalje prethode prikazu. Demo katalog i dodela čitaju se jednim upitom.
+
 > **2026-12-05 — Pouzdaniji oporavak i mobilna biblioteka.** Posle potvrde naloga, greška pri otvaranju biblioteke sačeka već pokrenutu proveru lokalnih nacrta. Na telefonu se stablo kolekcija otvara po potrebi, biblioteka koristi punu širinu, a meniji projekta i kolekcije vidljivi su i bez miša.
 
 > **2026-12-04 — Otvaranje prijavljene biblioteke.** Čitanje biblioteke i demo kataloga se preklapaju, a instalirani demo katalog više ne pokreće DDL pri svakom otvaranju. Nezavisna čitanja istorijske i aktuelne kupovine naloga napreduju paralelno.
@@ -1046,6 +1048,11 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-05 — Ranije preuzimanje prijavljene biblioteke
+
+- Serverski potvrđen Sites nalog može pokrenuti postojeći zahtev za biblioteku iz početnog HTML-a. Klijent koristi rezultat nakon potvrde istog naloga. Ako rani zahtev ne uspe, klijent bezbedno ponavlja samo čitanje biblioteke.
+- Jedan upit čita demo katalog i postojeću dodelu. Pravila revizija biblioteke i lokalnog oporavka važe i pri ranom učitavanju.
 
 ### 2026-12-05 — Prvi prolaz kroz poliranje aplikacije
 

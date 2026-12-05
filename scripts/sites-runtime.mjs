@@ -35,6 +35,15 @@ function bundledAsset(request, file, cacheControl) {
     "X-Content-Type-Options": "nosniff",
   } });
 }
+async function withLibraryPrefetch(response, request, url, account) {
+  if (request.method !== "GET" || !["/", "/index.html"].includes(url.pathname) ||
+      account?.independent || !/^[a-z0-9@._:-]{1,256}$/i.test(account?.id ?? "")) return response;
+  const script = `<script data-library-owner="${account.id}">${LIBRARY_PREFETCH_SCRIPT}</script>`;
+  const html = (await response.text()).replace("<head>", () => "<head>" + script);
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", privateHeaders["Cache-Control"]);
+  return new Response(html, { status: response.status, headers });
+}
 const toPage = path => new Response(null, { status: 303, headers: { ...privateHeaders, Location: path } });
 const checkoutCookie = "__Host-draftopus-checkout";
 const checkoutCookieOptions = "; Path=/; Secure; HttpOnly; SameSite=Lax";
@@ -313,10 +322,12 @@ const sitesWorker = {
     const hosted = await releaseAsset(env.BUCKET, release, file);
     if (hosted) {
       const type = MIME[file.split(".").at(-1)] || "application/octet-stream";
-      return withSession(new Response(request.method === "HEAD" ? null : hosted.body, { headers: { "Content-Type": type, "Cache-Control": file.startsWith("/_next/static/") ? immutableCache : "no-store", "X-Content-Type-Options": "nosniff" } }));
+      const response = new Response(request.method === "HEAD" ? null : hosted.body, { headers: { "Content-Type": type, "Cache-Control": file.startsWith("/_next/static/") ? immutableCache : "no-store", "X-Content-Type-Options": "nosniff" } });
+      return withSession(await withLibraryPrefetch(response, request, url, account));
     }
     if (!Object.hasOwn(ASSETS, file)) return new Response("Not found", { status: 404 });
-    return withSession(bundledAsset(request, file, file.startsWith("/_next/static/") ? immutableCache : config ? "private, no-store" : "no-cache"));
+    const response = bundledAsset(request, file, file.startsWith("/_next/static/") ? immutableCache : config ? "private, no-store" : "no-cache");
+    return withSession(await withLibraryPrefetch(response, request, url, account));
   },
 };
 

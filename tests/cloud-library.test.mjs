@@ -98,8 +98,9 @@ assert.equal((await call(b,'/api/library','GET',undefined,'https://test.local',a
 assert.equal((await call(b,'/api/library','POST',{revision:1,snapshot},'https://test.local',a)).status,409,'A stale window cannot copy the previous account library into the new account');
 const dom=new Window({url:'https://test.local'});globalThis.window=dom;globalThis.document=dom.document;let browserStorageWrites=0;
 globalThis.localStorage={getItem(){throw new DOMException('Storage denied','SecurityError');},setItem(){browserStorageWrites++;throw new DOMException('Storage full','QuotaExceededError');},removeItem(){throw new DOMException('Storage denied','SecurityError');}};
-let browserUser=a;
+let browserUser=a,browserDemoRequests=0;
 globalThis.fetch=async(path,init={})=>{
+ if(path==='/api/library/demo/install')browserDemoRequests++;
  const headers=new Headers(init.headers);
  headers.set('oai-authenticated-user-id',browserUser);
  headers.set('oai-authenticated-user-email',browserUser);
@@ -112,7 +113,11 @@ const cloud=await import('../src/lib/kachamak/cloud-library.ts');
 const {normalizeNovelSections,useKachamak}=await import('../src/lib/kachamak/store.ts');
 const {useCollections}=await import('../src/lib/kachamak/collections-store.ts');
 const {useLibraryPreferences}=await import('../src/lib/kachamak/library-preferences.ts');
+const earlyResponse=await call(a,'/api/library/demo/install','POST');
+window.draftopusLibraryPrefetch={owner:a,result:Promise.resolve({response:earlyResponse,data:await earlyResponse.json()}),cancel(){}};
 await cloud.initializeWebLibrary();assert.equal(cloud.useWebLibrary.getState().ready,true,'Cloud library opens when browser storage is full and blocked');assert.equal(useKachamak.getState().novels[0].title,'Cloud test');
+assert.equal(browserDemoRequests,0,'A verified account reuses its early snapshot without a second request');
+assert.equal(window.draftopusLibraryPrefetch,undefined);
 await cloud.saveWebLibrary(); // Establish a baseline after startup artwork migration.
 // Cloud serialization is lazy: UI-only actions do no cloud work and a typing
 // burst serializes once at Save, while edits made during a request are drained.
@@ -526,7 +531,10 @@ browserUser=b;
 await assert.rejects(()=>cloud.refreshWebLibrary(),/account changed/);
 assert.equal(cloud.useWebLibrary.getState().ready,false,'Account switch hides the old library before rendering the next account');
 await assert.rejects(()=>cloud.saveWebLibrary(),/Open your account/);
+let cancelledOldPrefetch=false;
+window.draftopusLibraryPrefetch={owner:a,result:Promise.resolve({response:Response.json(originalAccount),data:originalAccount}),cancel(){cancelledOldPrefetch=true;}};
 await cloud.initializeWebLibrary();
+assert.equal(cancelledOldPrefetch,true,'An early snapshot for a different owner must be discarded');
 finishReading(originalBook);
 await assert.rejects(delayedImport,/session changed/);
 assert.deepEqual(await (await call(a)).json(),originalAccount);

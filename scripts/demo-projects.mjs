@@ -138,17 +138,22 @@ async function copyDemoFiles(bucket,from,to) {
 }
 export async function demoLibraryApi({request,env,account,prefix,revision,readSnapshot,writeSnapshot,json,q}) {
   const path=new URL(request.url).pathname;
-  const readCatalog=()=>q('SELECT * FROM demo_catalog WHERE demo_key = ?',MORRIGAN_DEMO_KEY).first();
+  const install=path==='/api/library/demo/install'&&request.method==='POST';
+  const readCatalog=()=>install
+    ? q(`SELECT catalog.*, assignment.project_id AS received_project_id
+        FROM demo_catalog catalog LEFT JOIN account_demos assignment
+        ON assignment.demo_key=catalog.demo_key AND assignment.account_id=?
+        WHERE catalog.demo_key=?`,account.id,MORRIGAN_DEMO_KEY).first()
+    : q('SELECT * FROM demo_catalog WHERE demo_key = ?',MORRIGAN_DEMO_KEY).first();
   async function readDemoCatalog() {
     try { return await readCatalog(); }
     catch (error) {
-      if (!/no such table:\s*(?:main\.)?demo_catalog\b/i.test(String(error))) throw error;
+      if (!/no such table:\s*(?:main\.)?(?:demo_catalog|account_demos)\b/i.test(String(error))) throw error;
       await q('CREATE TABLE IF NOT EXISTS demo_catalog (demo_key TEXT PRIMARY KEY,object_key TEXT NOT NULL,title TEXT NOT NULL,version INTEGER NOT NULL)').run();
       await q('CREATE TABLE IF NOT EXISTS account_demos (account_id TEXT NOT NULL,demo_key TEXT NOT NULL,project_id TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(account_id,demo_key))').run();
       return readCatalog();
     }
   }
-  const install=path==='/api/library/demo/install'&&request.method==='POST';
   const [catalog,snapshotForInstall]=await Promise.all([readDemoCatalog(),install?readSnapshot():null]);
   if(path==='/api/library/demo'&&request.method==='GET'){
     const summary={available:!!catalog,title:catalog?.title,version:catalog?.version};
@@ -183,9 +188,9 @@ export async function demoLibraryApi({request,env,account,prefix,revision,readSn
   const snapshot=snapshotForInstall;
   const result=()=>({revision,snapshot});
   if(!catalog)return json(result());
-  const received=await q('SELECT project_id FROM account_demos WHERE account_id = ? AND demo_key = ?',account.id,MORRIGAN_DEMO_KEY).first();
+  const received=catalog.received_project_id;
   const copies=snapshot.novels.filter(n=>n.demo?.key===MORRIGAN_DEMO_KEY);
-  const previous=received?copies.find(n=>n.id===received.project_id):copies.find(n=>!n.archived);
+  const previous=received?copies.find(n=>n.id===received):copies.find(n=>!n.archived);
   // A removed demo stays removed. The publishing account works on its source.
   if((received&&!previous)||copies.some(n=>n.demo.source))return json(result());
   const assign=id=>q('INSERT INTO account_demos (account_id,demo_key,project_id,created_at) VALUES (?,?,?,?) ON CONFLICT(account_id,demo_key) DO UPDATE SET project_id=excluded.project_id',account.id,MORRIGAN_DEMO_KEY,id,Date.now()).run();

@@ -25,6 +25,12 @@ export async function packageSite(manifest) {
     outdir: "out",
     bundle: true, minify: true, platform: "browser", target: "es2022",
   });
+  const prefetch = await bundle({
+    entryPoints: ["src/lib/kachamak/library-prefetch-entry.ts"],
+    bundle: true, write: false, format: "iife", minify: true, platform: "browser", target: "es2022",
+  });
+  const prefetchScript = prefetch.outputFiles[0].text;
+  if (/<\/script/i.test(prefetchScript)) throw new Error("The library prefetch is not safe to inline.");
   const assets = {};
   async function visit(dir) {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -86,13 +92,14 @@ export {getAdminMember, importSitesInvitations, memberKey, normalizeMemberEmail,
   const store = await readFile("scripts/release-store.mjs", "utf8");
   const automation = JSON.parse(await readFile(".openai/automation.json", "utf8"));
   const deployConfig = { repository: automation.repository, branch: automation.branch, origin: automation.origin, workflow: automation.workflow };
-  deployConfig.runtimeHash = createHash("sha256").update(requestTrace + accounts + membershipSchema + billingModule + demos + cloud + projectValidation + independentAccounts + oidc + store + runtime + JSON.stringify(deployConfig) + JSON.stringify(manifest)).digest("hex");
+  deployConfig.runtimeHash = createHash("sha256").update(requestTrace + accounts + membershipSchema + billingModule + demos + cloud + projectValidation + independentAccounts + oidc + store + runtime + prefetchScript + JSON.stringify(deployConfig) + JSON.stringify(manifest)).digest("hex");
   const modules = projectValidation + requestTrace.replace(/^export /gm, "") + "\n" + demos.replace(/^export /gm, "") + "\n" + cloud.replace(/^(?:import|export \{)[^\r\n]*(?:demo-projects|cloud-(?:write-validation|note-patch)|request-trace)[^\r\n]*(?:\r?\n|$)/gm, "").replace(/^export /gm, "") + "\nconst membershipMigration=" + JSON.stringify(membershipSchema) + ";\n" + accounts.replace(/^import[^\r\n]*(?:request-trace|0006_membership_purchases)[^\r\n]*(?:\r?\n|$)/gm, "").replace(/^export /gm, "") + "\n" + oidc.replace(/^export /gm, "") + "\n" + store.replace(/^import[^\r\n]*github-oidc[^\r\n]*(?:\r?\n|$)/m, "").replace(/^export /gm, "");
   await mkdir("dist/server", { recursive: true });
   await mkdir("dist/.openai", { recursive: true });
   // Keep the previous build's extra immutable files out of the active build
   // fingerprint and GitHub manifest. They are available to open tabs only.
-  await writeFile("dist/server/index.js", "const ASSETS=" + JSON.stringify(assets) + ";\nconst APP_BUILD=" + JSON.stringify(build) + ";\nconst SOURCE_VERSION=" + JSON.stringify(version) + ";\nconst DEPLOY_CONFIG=" + JSON.stringify(deployConfig) + ";\n" + fallback + independentAccounts + modules.replace(/^import .*(?:paddle-billing|paddle-commerce|project-cloud-runtime|account-deletion|administration)[^\r\n]*(?:\r?\n|$)/gm, "") + "\n" + billingModule + "\n" + runtime);
+  const prefetchModule = "const LIBRARY_PREFETCH_SCRIPT=" + JSON.stringify(prefetchScript) + ";\n";
+  await writeFile("dist/server/index.js", "const ASSETS=" + JSON.stringify(assets) + ";\nconst APP_BUILD=" + JSON.stringify(build) + ";\nconst SOURCE_VERSION=" + JSON.stringify(version) + ";\nconst DEPLOY_CONFIG=" + JSON.stringify(deployConfig) + ";\n" + fallback + prefetchModule + independentAccounts + modules.replace(/^import .*(?:paddle-billing|paddle-commerce|project-cloud-runtime|account-deletion|administration)[^\r\n]*(?:\r?\n|$)/gm, "") + "\n" + billingModule + "\n" + runtime);
   const syntax = spawnSync(process.execPath, ["--check", "dist/server/index.js"], { stdio: "inherit" });
   if (syntax.status !== 0) throw new Error("Sites Worker syntax validation failed.");
   await cp(".openai/hosting.json", "dist/.openai/hosting.json");
