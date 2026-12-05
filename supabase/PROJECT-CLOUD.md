@@ -19,6 +19,12 @@ Draftopus Cloud stores selected projects in a private Supabase Storage bucket. A
 
 Deploy `supabase/functions/draftopus-cloud` with platform JWT verification disabled and its own token verifier enabled. Store the lowercase SHA-256 digest of the high-entropy gateway token as the Edge Function secret `DRAFTOPUS_CLOUD_KEY_DIGEST`. The function permits only the four named Cloud RPCs and the private bucket's UUID object paths. Supabase supplies its backend credential to the function inside the project. The public browser receives neither credential. Coordinate rotation of the gateway token and digest during a maintenance window and verify a rejected anonymous invocation and a successful authenticated storage check.
 
+### Account deletion gateway
+
+Keep the Sites secret `DRAFTOPUS_ACCOUNT_DELETE_KEY` and the Supabase Edge Function secret `DRAFTOPUS_ACCOUNT_DELETE_KEY_DIGEST` paired. The Sites value uses `dad_` followed by 64 cryptographically random lowercase hex characters. The Edge Function stores the lowercase SHA-256 digest of the full value, including the prefix.
+
+Redeploy the saved Sites version after applying the runtime configuration. On a new isolated registered test account, `Send verification code` should result in a 204 for the gateway’s `HEAD /account-deletion` check and open the administrator code field. A 401 at that step indicates that the gateway token or deletion verifier failed; verify both pairs before investigating mail delivery. Test permanent deletion in an isolated environment.
+
 ## Provider capacity and cost
 
 On 28 November 2026 the organization **Morana: Bloodline Protocol** was on Free. Its one active project was **Draftopus Auth** in Frankfurt. **LegendKeeper Bridge** was inactive. The billing dashboard showed 0 of 1 GB Storage, 0.027 of 0.5 GB database, 0.004 of 5 GB uncached and 0 of 5 GB cached egress, 290 of 500,000 Edge invocations and one monthly active user before the synthetic verification runs. A shared 1 GB budget cannot accommodate a single 10 GB subscription.
