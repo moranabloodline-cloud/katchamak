@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import { useMemo } from 'react';
 import { toast } from 'sonner';
 import { useKachamak, isUsableBackup, normalizeNovelSections, exportNovelJson } from './store';
+import { librarySaveLimit, librarySaveLimitMiB } from './cloud-library-limits';
 import { validCloudLibrary } from './cloud-write-validation.mjs';
 import { createLibraryNotePatch, type LibraryNotePatch } from './cloud-note-patch.mjs';
 import { useCollections, type Collection } from './collections-store';
@@ -105,7 +106,7 @@ function snapshotWithNavigation(value: string) {
 export function checkGalleryUploadSize(entries:import('./gallery').GalleryEntry[],replaced?:import('./gallery').GalleryEntry) {
   if (!isWebSession() || deviceMode) return;
   const bytes = new Blob([snapshotWithNavigation(snapshot()),JSON.stringify(entries)]).size-(replaced?new Blob([JSON.stringify(replaced)]).size:0);
-  if (bytes + 128 > 20 * 1024 * 1024) throw new Error('These images would exceed the 20 MB library save limit. Choose fewer or smaller images.');
+  if (bytes + 128 > librarySaveLimit) throw new Error(`These images would exceed the ${librarySaveLimitMiB} MiB account library save limit. Choose fewer or smaller images.`);
 }
 const fail = (error: unknown) => useWebLibrary.setState({ busy: false, pending: snapshot() !== saved, error: error instanceof Error ? error.message : String(error) });
 

@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-05 — Čuvanje velikih biblioteka.** Granica za zapis biblioteke je 32 MiB. Izolovani projekat od 22 MiB prošao je čuvanje beleške sa slikom i Binder linkom, ponovno otvaranje i zaštitu revizije.
+
 > **2026-12-05 — Originalne slike uz Gallery pregled.** Original se može pridružiti postojećoj slici i čuva se kao projektni prilog. U belešci se original učitava po potrebi uz sačuvan pregled.
 
 > **2026-12-05 — Produkcijski Project API.** Developers prikazuje i kopira endpoint na `app.draftopus.com`. Postojeći ključ prihvataju oba objavljena domena. MCP veza za radni prostor koristi postojeću adresu.

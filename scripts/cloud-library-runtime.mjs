@@ -7,7 +7,9 @@ import {originalImageId,originalImageLimit,originalImageType,validOriginalImageI
 import { measuredQuery } from './request-trace.mjs';
 export {validCloudLibrary} from '../src/lib/kachamak/cloud-write-validation.mjs';
 
-const librarySaveLimit = 20 * 1024 * 1024;
+import {librarySaveLimit, librarySaveLimitMiB} from '../src/lib/kachamak/cloud-library-limits.ts';
+
+const projectCopyRequestLimit = 20 * 1024 * 1024;
 const libraryGzipType = 'application/vnd.katchamak.snapshot+gzip';
 const libraryNotePatchType = 'application/vnd.katchamak.notes+json';
 const libraryChangesType = 'application/vnd.katchamak.projects+json';
@@ -109,7 +111,7 @@ async function projectCopies({ request, url, env, account, prefix, q, json }) {
   if (account.role !== 'admin') return json({error:'Administrator access required.'},403);
   if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/json') return json({error:'JSON required.'},415);
   let input;
-  try { input = JSON.parse(new TextDecoder().decode(await readLibraryBytes(request.body))); }
+  try { input = JSON.parse(new TextDecoder().decode(await readLibraryBytes(request.body, projectCopyRequestLimit))); }
   catch (error) { return json({error:'The project copy is invalid or exceeds 20 MB.'},error instanceof LibrarySizeError ? 413 : 400); }
   const email = typeof input?.email === 'string' ? input.email.trim().toLowerCase() : '';
   const source = input?.novel;
@@ -253,7 +255,7 @@ export async function cloudLibraryApi(request, env, measure, principal) {
       const projectSave = contentType === libraryChangesType;
       if (contentType !== 'application/json' && contentType !== libraryGzipType && !noteSave && !projectSave) return json({ error: 'Unsupported library encoding.' }, 415);
       const invalidLibrary = () => json({ error: 'Invalid library. Existing data was preserved.' }, 400);
-      const libraryTooLarge = () => json({ error: 'Library exceeds the 20 MB save limit. Export a backup before making further edits.' }, 413);
+      const libraryTooLarge = () => json({ error: `Your account library exceeds the ${librarySaveLimitMiB} MiB save limit. Export a backup to preserve your unsaved edits.` }, 413);
       let wireBytes;
       try {
         wireBytes = await readLibraryBytes(request.body);
