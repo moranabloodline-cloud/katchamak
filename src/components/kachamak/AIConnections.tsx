@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Button} from '@/components/ui/button';
 import {requestJson} from '@/lib/kachamak/request-json';
 import {ProjectApiKeys} from './ProjectApiKeys';
@@ -8,7 +8,7 @@ import {ProjectApiKeys} from './ProjectApiKeys';
 type Props=Parameters<typeof ProjectApiKeys>[0];
 type Connection={id:string;name:string;scope:string;expires:number;revokedAt:number|null;lastUsed:number|null};
 type Activity={id:string;tool:string;createdAt:number;status:string;canDownloadPrevious:boolean};
-type Connections={enabled:boolean;endpoint?:string;connections:Connection[];activity?:Activity[]};
+type Connections={enabled:boolean;endpoint?:string;connections:Connection[];activity?:Activity[];staging?:boolean};
 const providers=[
   {id:'grokbot',name:'Grok Bot',status:'Setup preview · real app verification required',url:'https://docs.grok.com/grok-bot/computer-and-apps',description:'Authorize selected projects, then ask your bot to read, edit and organize them.'},
   {id:'chatgpt',name:'ChatGPT',status:'Compatibility verification required',url:'https://help.openai.com/en/articles/11487775-connectors-in-chatgpt',description:'Custom connections depend on your ChatGPT plan and workspace settings.'},
@@ -19,6 +19,8 @@ const providers=[
 export function AIConnections(props:Props){
   const [data,setData]=useState<Connections|null>(null),[error,setError]=useState(''),[attempt,setAttempt]=useState(0);
   const [setup,setSetup]=useState<string|null>(null),[copied,setCopied]=useState(false),[revoking,setRevoking]=useState<string|null>(null),[busy,setBusy]=useState(false);
+  const setupPanel=useRef<HTMLDivElement>(null);
+  useEffect(()=>{if(setup){setupPanel.current?.focus({preventScroll:true});setupPanel.current?.scrollIntoView({block:'start',behavior:'smooth'});}},[setup]);
   const path='/api/ai-connections?project='+encodeURIComponent(props.projectId);
   useEffect(()=>{
     const controller=new AbortController();setError('');
@@ -65,7 +67,7 @@ export function AIConnections(props:Props){
       </article>)}
       <article className="rounded-lg border border-border bg-card/60 p-4 space-y-2"><h3 className="font-medium">Grok</h3><p className="text-sm text-muted-foreground">Connection unavailable</p><p className="text-sm leading-relaxed text-muted-foreground">Grok chat and Grok Bot are separate products. The marketplace lists Grok plugin support as coming soon.</p></article>
     </div>
-    {setup&&data?.enabled&&<div className="space-y-3 rounded-lg border border-border p-4" role="region" aria-label="Connection setup">
+    {setup&&data?.enabled&&<div ref={setupPanel} tabIndex={-1} className="space-y-3 rounded-lg border border-border p-4" role="region" aria-label="Connection setup">
       <h3 className="font-medium">Authorize your assistant</h3>
       {setup==='grokbot'?<>
         <ol className="list-decimal pl-5 space-y-2 text-sm"><li>Open Grok Bot with the setup message below, then send it. A primary bot must already be selected in Grok Bot.</li><li>Follow its authorization card. Sign in to Draftopus, choose your projects, and decide whether to allow editing.</li><li>Ask it to list your projects. Refresh access below to check for verified activity.</li></ol>
@@ -88,6 +90,6 @@ export function AIConnections(props:Props){
       </div>)}
     </section>
     {!!data?.activity?.length&&<details className="rounded-lg border border-border p-4"><summary className="cursor-pointer text-sm font-medium">Recent AI changes</summary><ul className="mt-3 space-y-3">{data.activity.map(activity=><li key={activity.id} className="space-y-1 text-sm"><p>{activity.tool.replaceAll('_',' ')} · {activity.status}</p><p className="text-muted-foreground">{new Date(activity.createdAt).toLocaleString()}</p>{activity.canDownloadPrevious&&<Button type="button" size="sm" variant="outline" onClick={()=>void recovery(activity.id)}>Download previous project</Button>}</li>)}</ul><p className="mt-3 text-sm text-muted-foreground">Review a recovery copy before importing it. Cloud projects also have version history in Storage.</p></details>}
-    <details className="rounded-lg border border-border p-4"><summary className="cursor-pointer text-sm font-medium">Advanced Settings</summary><div className="mt-4"><ProjectApiKeys {...props}/></div></details>
+    <details className="rounded-lg border border-border p-4"><summary className="cursor-pointer text-sm font-medium">Advanced Settings</summary><div className="mt-4">{data?.staging?<p className="text-sm text-muted-foreground">This isolated test uses the new AI connection. Legacy project keys and production connections are unavailable here.</p>:data?<ProjectApiKeys {...props}/>:<p className="text-sm text-muted-foreground">Loading access settings…</p>}</div></details>
   </section>;
 }

@@ -7,7 +7,7 @@ import {aiAgentDemo} from './ai-agent-demo.ts';
 export function aiEnvironment(t){
   const sql=new Database(':memory:');sql.exec('PRAGMA foreign_keys=ON');
   for(const file of readdirSync('drizzle').filter(n=>n.endsWith('.sql')).sort())sql.exec(readFileSync('drizzle/'+file,'utf8'));
-  const DB={prepare(query){const stmt=sql.query(query);const bound=(values=[])=>({bind:(...args)=>bound(args),first:()=>stmt.get(...values),all:()=>({results:stmt.all(...values)}),run:()=>({meta:{changes:stmt.run(...values).changes}})});return bound();},batch:statements=>sql.transaction(()=>statements.map(s=>s.run()))()};
+  const DB={prepare(query){const stmt=sql.query(query);const bound=(values=[])=>({statement:query,params:values,bind:(...args)=>bound(args),first:()=>stmt.get(...values),all:()=>({results:stmt.all(...values)}),run:()=>({meta:{changes:stmt.run(...values).changes}})});return bound();},batch:statements=>sql.transaction(()=>statements.map(s=>s.run()))()};
   const objects=new Map();
   const BUCKET={async get(key){return objects.has(key)?new Response(objects.get(key)):null;},async put(key,value){objects.set(key,new Uint8Array(await new Response(value).arrayBuffer()));return {};},async delete(key){objects.delete(key);}};
   const owners=['author-a','author-b'].map(id=>({id,email:id+'@example.invalid'}));

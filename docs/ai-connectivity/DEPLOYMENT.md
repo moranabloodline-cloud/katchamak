@@ -2,7 +2,7 @@
 
 ## 1. Current release posture
 
-**Prepared for controlled staging; not activated in production.** Real Grok Bot, ChatGPT and Claude verification is pending. No marketplace submission, publisher agreement, production database write or customer-project change was performed.
+**Isolated HTTPS staging is deployed; production remains disabled.** See [the hosted staging report](STAGING.md) for its exact URL, access model, verified results and teardown. Real Grok Bot, ChatGPT and Claude verification is pending. No marketplace submission, publisher agreement, production database write or customer-project change was performed.
 
 The new endpoint is disabled unless `DRAFTOPUS_AI_CONNECTIONS=preview`. The endpoint is under `/api/mcp` because `/mcp` already serves the existing workspace integration. Both supported production hostnames map OAuth resource identity to `https://app.draftopus.com/api/mcp` without redirecting bearer requests or changing old keys.
 

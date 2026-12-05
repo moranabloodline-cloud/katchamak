@@ -102,7 +102,7 @@ jobs:
         run: |
           bun run tests/project-cloud-status.test.mjs
           bun run tests/device-project-cloud.test.mjs
-          bun test tests/project-api-keys.test.mjs tests/ai-connectivity.test.mjs
+          bun test tests/project-api-keys.test.mjs tests/ai-connectivity.test.mjs tests/ai-staging.test.mjs
       - name: Test Cloud migration with isolated PostgreSQL
         run: |
           export DRAFTOPUS_TEST_POSTGRES_PACKAGES="$RUNNER_TEMP/draftopus-test-postgres"

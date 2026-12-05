@@ -54,12 +54,13 @@ export function WebAccountDialog({open,onOpenChange,trigger}:{open:boolean;onOpe
   useEffect(() => {
     const url = new URL(window.location.href);
     const requested = url.searchParams.get('settings');
-    if (requested !== 'account' && requested !== 'membership' && requested !== 'storage') return;
+    if (requested !== 'account' && requested !== 'membership' && requested !== 'storage' && requested !== 'developers') return;
+    if (requested === 'developers' && !novel) return;
     url.searchParams.delete('settings');
     window.history.replaceState(window.history.state, '', url);
     setTab(requested === 'account' ? 'profile' : requested);
     onOpenChange(true);
-  }, [onOpenChange]);
+  }, [onOpenChange,novel?.id]);
   useEffect(()=>{
     if (!open) return;
     let current = true;

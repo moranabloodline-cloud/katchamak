@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import sourceApp from '../scripts/sites-runtime.mjs';
+import {createAIStagingWorker,stagingOrigin,stagingProjectId} from '../scripts/ai-staging.mjs';
+import {aiEnvironment} from './fixtures/ai-environment.mjs';
+import {createLibraryNotePatch} from '../src/lib/kachamak/cloud-note-patch.mjs';
+import {openStoredLibrary} from '../scripts/library-storage.mjs';
+import {hash} from '../scripts/ai-authorization.mjs';
+import {traceApiRequest} from '../scripts/request-trace.mjs';
+const stage=createAIStagingWorker(sourceApp);
+function setup(t){
+  const f=aiEnvironment(t);
+  const previous=globalThis.traceApiRequest;globalThis.traceApiRequest=traceApiRequest;t.after(()=>{globalThis.traceApiRequest=previous;});
+  f.env={...f.env,DRAFTOPUS_AI_STAGING:'synthetic-v1',DRAFTOPUS_STAGE_ORIGIN:stagingOrigin};
+  const identity={id:'stage-tester',email:'stage@example.invalid'};
+  const headers={'oai-authenticated-user-id':identity.id,'oai-authenticated-user-email':identity.email,Origin:stagingOrigin,'X-Katchamak-Account':identity.id};
+  const req=(path,init={})=>new Request(stagingOrigin+path,init);
+  const fetch=(path,init={})=>stage.fetch(req(path,init),f.env);
+  return {...f,identity,headers,fetch,req};
+}
+test('staging is locked to its own HTTPS host, expires, and never forwards production services',async t=>{
+  const f=setup(t);
+  assert.equal((await stage.fetch(new Request('https://app.draftopus.com/'),f.env)).status,503);
+  assert.equal((await stage.fetch(f.req('/'),{})).status,503);
+  const health=await (await f.fetch('/_stage/health')).json();assert.equal(health.productionBindings,false);assert.equal(health.resource,stagingOrigin+'/api/mcp');
+  assert.equal((await f.fetch('/')).status,200);
+  for(const path of ['/api/admin/members','/api/account/billing','/api/paddle/webhook','/api/project-cloud','/checkout','/api/github-release'])assert.equal((await f.fetch(path,{headers:f.headers})).status,404,path);
+  const target={fetch:(_r,env)=>Response.json(Object.keys(env))};
+  const isolated=createAIStagingWorker(target);
+  const response=await isolated.fetch(f.req('/.well-known/oauth-test'),{...f.env,SUPABASE_SERVICE_ROLE_KEY:'synthetic-do-not-forward',PADDLE_API_KEY:'synthetic-do-not-forward'});
+  assert.deepEqual(await response.json(),['DB','BUCKET','DRAFTOPUS_AI_CONNECTIONS']);
+});
+test('real platform sign-in preserves only same-origin return path and the OAuth request',async t=>{
+  const f=setup(t);
+  const auth=await f.fetch('/oauth/authorize?state=synthetic-state');assert.equal(auth.status,303);
+  const destination=new URL(auth.headers.get('Location'),stagingOrigin);assert.equal(destination.pathname,'/signin-with-chatgpt');assert.equal(destination.searchParams.get('return_to'),'/oauth/authorize?state=synthetic-state');
+  assert.equal((await f.fetch('/api/account')).status,401);
+  const connected=await f.fetch('/_stage/connect',{headers:f.headers});assert.equal(connected.status,303);assert.match(connected.headers.get('Location'),/settings=developers/);
+  const profile=await (await f.fetch('/api/account',{headers:f.headers})).json();assert.equal(profile.applicationAccess,true);assert.equal(profile.role,'member');assert.equal(profile.libraryPersistence,'legacy');
+  assert.equal(f.sql.query('SELECT count(*) AS n FROM cloud_libraries WHERE account_id=?').get(f.identity.id).n,1);
+  const pointer=f.sql.query('SELECT snapshot_key FROM cloud_libraries WHERE account_id=?').get(f.identity.id).snapshot_key;
+  await f.fetch('/_stage/start',{headers:f.headers});assert.equal(f.sql.query('SELECT snapshot_key FROM cloud_libraries WHERE account_id=?').get(f.identity.id).snapshot_key,pointer);
+  const novel=await openStoredLibrary(f.env.BUCKET,'accounts/'+await hash(f.identity.id)+'/library/',pointer).loadProject(stagingProjectId);
+  assert.equal(novel.title,'Draftopus — AI Agent Integration Demo');assert.equal(novel.sections.binder[0].children.length,3);
+  const metadata=await (await f.fetch('/.well-known/oauth-authorization-server')).json();
+  for(const key of ['issuer','authorization_endpoint','token_endpoint','registration_endpoint'])assert.equal(new URL(metadata[key]).origin,stagingOrigin);
+  assert.equal((await f.fetch('/api/mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'server/discover'})})).status,401);
+});
+test('only the personal synthetic project can be saved; normal note patches and gzip remain compatible',async t=>{
+  const f=setup(t);await f.fetch('/_stage/start',{headers:f.headers});
+  const row=f.sql.query('SELECT snapshot_key FROM cloud_libraries WHERE account_id=?').get(f.identity.id);
+  const novel=await openStoredLibrary(f.env.BUCKET,'accounts/'+await hash(f.identity.id)+'/library/',row.snapshot_key).loadProject(stagingProjectId);
+  const changed=structuredClone(novel);changed.sections.binder[0].children[0].content+='<p>Browser revision.</p>';
+  const body={revision:1,writeId:crypto.randomUUID(),notePatch:createLibraryNotePatch({novels:[novel]},{novels:[changed]})};
+  assert(body.notePatch);
+  const saved=await f.fetch('/api/library',{method:'POST',headers:{...f.headers,'Content-Type':'application/vnd.katchamak.notes+json'},body:JSON.stringify(body)});assert.equal(saved.status,200);
+  const rejected=await f.fetch('/api/library',{method:'POST',headers:{...f.headers,'Content-Type':'application/json'},body:JSON.stringify({revision:2,snapshot:{novels:[{...novel,id:'private-import'}],collections:[]}})});assert.equal(rejected.status,403);
+  const gzip=await new Response(new Blob([JSON.stringify({novels:[changed],collections:[]})]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+  const gz=await f.fetch('/api/library',{method:'POST',headers:{...f.headers,'Content-Type':'application/vnd.katchamak.snapshot+gzip','X-Katchamak-Revision':'2'},body:gzip});assert.equal(gz.status,200);
+  assert.equal((await f.fetch('/api/library/files/anything',{headers:f.headers})).status,404);
+  assert.equal(f.sql.query('SELECT revision FROM cloud_libraries WHERE account_id=?').get('author-b').revision,1);
+});

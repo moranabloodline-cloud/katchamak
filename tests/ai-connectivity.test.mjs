@@ -24,10 +24,12 @@ async function fixture(t){
     assert.equal(registered.status,201);const client=await registered.json();
     const params={client_id:client.client_id,response_type:'code',redirect_uri:redirect,resource:origin+'/api/mcp',scope:'projects:read projects:write',code_challenge:challenge,code_challenge_method:'S256',state:'fixture-state'};
     const consent=await fetch(origin+'/oauth/authorize?'+new URLSearchParams(params),{headers:ownerHeaders(who)});
-    assert.equal(consent.status,200);const markup=await consent.text();assert.doesNotMatch(markup,/OTHER ACCOUNT PRIVATE TEXT/);
+    assert.equal(consent.status,200);assert.equal(consent.headers.get('Referrer-Policy'),'same-origin');const markup=await consent.text();assert.doesNotMatch(markup,/OTHER ACCOUNT PRIVATE TEXT/);
     const request=markup.match(/name="request" value="([a-f0-9]{64})"/)[1];
+    const opaqueOrigin=await fetch(origin+'/oauth/consent',{method:'POST',headers:{...ownerHeaders(who),Origin:'null','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({request,project:'draftopus-ai-agent-demo',decision:'allow'}),redirect:'manual'});
+    assert.equal(opaqueOrigin.status,403,'Opaque browser origins remain rejected without consuming the consent request');
     const response=await fetch(origin+'/oauth/consent',{method:'POST',headers:{...ownerHeaders(who),'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({request,project:'draftopus-ai-agent-demo',decision:'allow',...(write?{write:'yes'}:{})}),redirect:'manual'});
-    assert.equal(response.status,303);const callback=new URL(response.headers.get('Location'));assert.equal(callback.searchParams.get('state'),'fixture-state');
+    assert.equal(response.status,303);assert.equal(response.headers.get('Referrer-Policy'),'no-referrer');const callback=new URL(response.headers.get('Location'));assert.equal(callback.searchParams.get('state'),'fixture-state');
     const code=callback.searchParams.get('code');
     const input={grant_type:'authorization_code',client_id:client.client_id,redirect_uri:redirect,resource:origin+'/api/mcp',code,code_verifier:verifier};
     const badVerifier=await post('/oauth/token',{...input,code_verifier:'a'.repeat(64)});assert.equal(badVerifier.status,400);
@@ -80,7 +82,7 @@ test('real HTTP MCP connection discovers tools and performs scoped project workf
   f.sql.query("DELETE FROM ai_rate_limits WHERE bucket LIKE 'writes:%'").run();
   await change('add_relationship',{treeId:'family-tree',from:'mara',to:'elias',kind:'sibling'});
   await change('prepare_publishing',{included:['chapter-1','chapter-2','chapter-3']});
-  const publishing=(await f.call(client,'get_publishing',p)).data;assert.equal(publishing.remoteFileGeneration,false);assert.equal(publishing.items.length,1);
+  const publishing=(await f.call(client,'get_publishing',p)).data;assert.equal(publishing.remoteFileGeneration,false);assert.equal(publishing.items.length,1);assert.equal(new URL(publishing.browserUrl).origin,f.origin);assert.match(new URL(publishing.browserUrl).hash,/tab=publish/);
   const assets=(await f.call(client,'list_assets',p)).data;assert.equal(assets.items[0].id,'demo-gallery-folder');
   const conflict=await f.call(client,'update_note',{...p,noteId:'chapter-1',baseRevision:1,requestId:randomUUID(),appendText:'Stale update'});assert.equal(conflict.data.code,'revision_conflict');
   const wrongProject=await f.call(client,'get_project',{projectId:'unapproved-project'});assert.equal(wrongProject.data.code,'project_forbidden');

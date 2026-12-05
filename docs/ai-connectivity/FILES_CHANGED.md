@@ -55,3 +55,12 @@
 | `tests/timeline-inspector.test.mjs` | Complete browser/query fixtures for required CI regression checks |
 | `tests/timeline-panel.test.mjs` | Complete browser/query fixtures for required CI regression checks |
 | `tests/timeline-readonly.test.mjs` | Complete browser/query fixtures for required CI regression checks |
+| `docs/ai-connectivity/STAGING.md` | Isolated HTTPS staging, hosted verification, operational evidence or regression coverage |
+| `docs/ai-connectivity/THOMAS_TEST.md` | Isolated HTTPS staging, hosted verification, operational evidence or regression coverage |
+| `scripts/ai-staging-check.mjs` | Isolated HTTPS staging, hosted verification, operational evidence or regression coverage |
+| `scripts/ai-staging.mjs` | Isolated HTTPS staging, hosted verification, operational evidence or regression coverage |
+| `scripts/build-ai-staging.mjs` | Isolated HTTPS staging, hosted verification, operational evidence or regression coverage |
+| `scripts/request-trace.mjs` | Isolated HTTPS staging, hosted verification, operational evidence or regression coverage |
+| `src/components/kachamak/AccountMenu.tsx` | Isolated HTTPS staging, hosted verification, operational evidence or regression coverage |
+| `tests/ai-staging.test.mjs` | Isolated HTTPS staging, hosted verification, operational evidence or regression coverage |
+| `tests/request-trace.test.mjs` | Isolated HTTPS staging, hosted verification, operational evidence or regression coverage |

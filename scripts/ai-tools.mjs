@@ -178,7 +178,7 @@ async function toolResult(name,args,ctx){
     return {minute,date:minuteToDate(calendar,minute),formatted:formatDate(calendar,minute,'time'),revision};
   }
   if(name==='list_assets')return limited((novel.gallery??[]).map(({id,name,title,kind,parentId,width,height})=>({id,name,title,kind,parentId,width,height})),args,revision,'assets');
-  if(name==='get_publishing')return {...limited(entries(novel).filter(e=>e.section==='publish'&&e.node.bookStyle).map(e=>({id:e.node.id,title:e.node.title,style:e.node.bookStyle})),args,revision,'publish'),selection:novel.publishManuscript??null,remoteFileGeneration:false,browserUrl:aiOrigin(request)+'/?project='+encodeURIComponent(novel.id)+'&tab=publish'};
+  if(name==='get_publishing')return {...limited(entries(novel).filter(e=>e.section==='publish'&&e.node.bookStyle).map(e=>({id:e.node.id,title:e.node.title,style:e.node.bookStyle})),args,revision,'publish'),selection:novel.publishManuscript??null,remoteFileGeneration:false,browserUrl:aiOrigin(request)+'/?project='+encodeURIComponent(novel.id)+'#workspace?project='+encodeURIComponent(novel.id)+'&tab=publish&view=write'};
   if(!auth.connection.scope.split(' ').includes('projects:write'))fault('insufficient_scope','Reconnect and allow editing to perform this action.',403);
   await aiRate(env,'writes:'+auth.connection.id,10);
   const inputDigest=await hash(JSON.stringify({name,args}));

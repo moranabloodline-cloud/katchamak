@@ -7,7 +7,9 @@ export function measuredQuery(db, sql, values, measure) {
   return { statement, ...Object.fromEntries(['first','all','run'].map(method => [method, (...args) => measure(`db.${verb}.${table}`, () => statement[method](...args))])) };
 }
 export function measuredBatch(db, statements, measure) {
-  const run = () => db.batch(statements.map(s => s.statement ?? s));
+  // Native D1 statements also have a `statement` property, containing SQL text.
+  // Unwrap only our measured wrapper; preserve native objects and their bindings.
+  const run = () => db.batch(statements.map(s => s.statement && typeof s.statement === 'object' && typeof s.statement.run === 'function' ? s.statement : s));
   return measure ? measure('db.batch', run) : run();
 }
 export async function traceApiRequest(request, run) {

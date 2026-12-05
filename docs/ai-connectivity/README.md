@@ -1,6 +1,8 @@
 # Draftopus AI connectivity — implementation report
 
-**December 5, 2026 · Prepared for controlled staging · Production integration remains disabled**
+**December 5, 2026 · Hosted synthetic staging deployed · Production integration remains disabled**
+
+[Hosted staging results and testing URLs](STAGING.md) · [Instructions for Thomas](THOMAS_TEST.md)
 
 ## 1. Executive summary
 
@@ -82,7 +84,7 @@ Use the short [owner checklist](OWNER_VERIFICATION.md) with the synthetic projec
 
 ## 16. Deployment readiness
 
-The implementation is buildable and ready for **controlled staging**. The production flag remains off and no customer data was touched. Before production: apply the additive migration, verify in isolated HTTPS staging and Grok Bot, then use the normal release procedure with prior static assets. [Deployment instructions](DEPLOYMENT.md) describe that sequence.
+A separate HTTPS synthetic staging environment is now deployed and tested; see [STAGING.md](STAGING.md). The implementation remains subject to real Grok Bot verification before a provider-specific production launch. The production flag remains off and no customer data was touched. Before production: apply the additive migration, verify in isolated HTTPS staging and Grok Bot, then use the normal release procedure with prior static assets. [Deployment instructions](DEPLOYMENT.md) describe that sequence.
 
 ## 17. Rollback
 
@@ -90,7 +92,7 @@ Disable the preview flag, revoke affected authorizations, restore the prior Work
 
 ## 18. Exact owner next actions
 
-1. Review this implementation and choose/approve the isolated HTTPS staging/release environment.
+1. Open the prepared isolated HTTPS staging environment and review its synthetic workspace.
 2. When Grok Bot access is available, follow the synthetic-project verification checklist. No coding or API developer account is required.
 3. Confirm publisher identity/work email, legal organization wording and the logo presentation; approve any marketplace submission and public release separately.
 

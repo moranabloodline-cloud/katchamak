@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-05 — Izolovani HTTPS AI staging.** Objavljen je zaseban testni sajt sa svojim D1/R2 skladištem i ličnom sintetičkom demo kopijom po testeru. Stvarni hosted OAuth/PKCE, SDK otkrivanje 17 alata, čitanje/upis, pre-edit recovery download i opoziv sa 401 su provereni. Ispravljeni su browser Origin/Referrer-Policy i Cloudflare D1 batch oblik, uz fokusirane regresije. Thomasu ne treba nova licenca ni Cloud kupovina; staging koristi posebnu ChatGPT prijavu i privremeni testni pristup. Produkcija 655 i njeno isključeno AI podešavanje ostaju netaknuti. [Staging adresa, dokazi i uputstvo](docs/ai-connectivity/STAGING.md).
+
 > **2026-12-05 — Univerzalno AI povezivanje, priprema za Grok Bot.** Dodat je isključen preview `/api/mcp` sa 17 alata, projektnim OAuth dozvolama za čitanje/izmene, PKCE, rotacijom/opozivom tokena, CAS zaštitom, idempotentnim potvrdama i oporavkom. Connect Your AI koristi postojeću Developers stranu; stare komande su u Advanced Settings. Stari `/mcp` i Project API ostaju kompatibilni. Izolovani HTTP SDK/Inspector testovi, pakovani Worker, PostgreSQL/prilozi i regresije prolaze; desktop i 390 px prikaz vizuelno provereni. Stvarni Grok Bot, marketplace i produkcijska aktivacija nisu izvršeni. Nema izmene korisničkih projekata niti store šeme. Jedina nova DB promena je aditivna D1 migracija 0021, još neprimenjena u produkciji. [Kompletan izveštaj i predaja](docs/ai-connectivity/README.md).
 
 > **2026-12-05 — Čuvanje po belešci.** Zapis biblioteke upućuje na pojedinačne projekte i dopune beleški. Izmena postojeće beleške ne prepisuje biblioteku. Stari zapisi se otvaraju u istom formatu i prelaze na novi raspored pri sledećoj podržanoj izmeni.
@@ -2368,3 +2370,10 @@ Za objavu treba podesiti slanje verifikacionih mejlova, Google OAuth i tačne po
 - Dopunska CI provera: reprodukovani i popravljeni zastareli testni MediaQueryList objekti, nedostajući Page Format browser objekat i nevažeća R2 putanja u performance fixture-u. Produkcijski interfejs nije menjan tim ispravkama. Lokalni test renderovanih publikacija blokira nedostajući Chromium; taj rezultat se ne prijavljuje kao prolazan.
 
 - Završna CI dopuna: fixture za pakovanu Cloud proveru podržava listanje skladišta koje koristi postojeći project-copy poller, čime je uklonjen sintetički 503 i preveliki log. Svih 49 odbijanja i šest import/save/reload provera prolaze. GitHub provera gotovih EPUB/PDF publikacija prošla je na `9c971ff`.
+
+## Dnevnik izmena — 05.12.2026, hosted AI staging
+
+- Zaseban Sites projekat `appgprj_6b145d9ec56c819185af06b372cbee69`; novi D1/R2, samo sintetička lična kopija, bez produkcijskih servisa, naplate, admina, uvoza ili privatnih rukopisa.
+- Stvarni hosted pregled je otkrio i potvrdio ispravke Origin politike i nativnih D1 objekata. SDK upis i recovery/opoziv sada rade. 15/15 fokusiranih testova i tracing prolaze; CI 551 zelen, privremeni posao za deblokadu reda uklonjen.
+- Dodati reproducibilni staging build, hosted verifier, mobilni viewport i direktni Connect Your AI/Publish linkovi. Dokumenti STAGING.md i THOMAS_TEST.md sadrže tačne granice i korake.
+- Bez kontakta sa Thomasom, marketplace prijave ili promene produkcije/licenci. Stvarni Grok Bot ostaje za proveru korisnika.

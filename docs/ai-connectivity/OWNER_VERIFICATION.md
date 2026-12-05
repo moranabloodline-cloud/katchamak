@@ -1,12 +1,10 @@
-# Owner checklist — real Grok Bot verification
+# Real Grok Bot verification checklist
 
-**Use only the synthetic demonstration project.** No subscription purchase or external account creation was performed. The new production endpoint is still disabled.
+## 1. Ready-to-use staging
 
-## 1. Before opening Grok Bot
+Open https://draftopus-ai-integration-staging.morana-bloodline.chatgpt.site/ and choose **Connect my AI**. The separate site provides your own synthetic demo automatically after ChatGPT sign-in. No import, new Draftopus purchase, Cloud subscription or developer API key is required. Your production account and license remain unchanged. Test access expires December 19, 2026 at 11:59 p.m. UTC. See [the concise author instructions](THOMAS_TEST.md).
 
-- Have an isolated HTTPS staging deployment with migration 0021 applied and the preview enabled. The implementer can carry out those deployment steps once the release environment is selected and approved.
-- Import `demo-project.json` as a separate project named **Draftopus — AI Agent Integration Demo**, then save it online. Do not select a private manuscript.
-- Install/sign in to Grok Bot using an account you already have access to. If you choose to purchase access later, that purchase is yours to make.
+Use an existing Grok Bot subscription when available; no subscription was purchased for this task.
 
 ## 2. Ten-minute verification sequence
 
