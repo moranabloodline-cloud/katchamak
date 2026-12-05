@@ -32,6 +32,13 @@ Operativno uputstvo za Lifetime, Cloud, Paddle webhook i provere je u [PADDLE-CO
 
 ## Kompatibilnost sa ranijim izdanjima
 
+[Project API](https://app.draftopus.com/docs/project-api) koristi HTTPS adresu
+`https://app.draftopus.com/api/v1/projects/{projectId}`. Stare adrese na Sites
+domenu prihvataju iste projektne ključeve. Postojeća Draftopus MCP veza i dalje
+otvara radni prostor. MCP alat koji direktno čita rukopis može da koristi
+adresu iz **Settings → Developers → API Keys** sa ključem u zaglavlju
+`Authorization`.
+
 Aktuelni Administration koristi `/api/admin/members`. Stari GET endpointi
 `/api/admin/users` i `/api/admin/licenses` ostaju dostupni samo administratoru
 zbog kompatibilnosti sa ranijim klijentima.

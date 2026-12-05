@@ -23,9 +23,9 @@
     <p>Use a project key to read a synced project’s title and visible Binder and Codex notes from your own tool. The API returns the last saved server copy.</p>
     <h2>Create a key</h2>
     <ol>
-      <li>Open the project you own in Draftopus, then open <strong>Settings → Project settings → Developers</strong>.</li>
+      <li>Open the project you own in Draftopus, then open <strong>Settings → Developers → API Keys</strong>.</li>
       <li>Select <strong>Create API Key</strong> and give it a name that identifies your integration.</li>
-      <li>Copy the key when it appears and store it as a secret on your server. The full key is shown once. Use the project endpoint shown in Developers.</li>
+      <li>Copy the key when it appears and store it as a secret on your server. The full key is shown once. Use <strong>Copy endpoint</strong> to copy the project’s HTTPS URL on <code>app.draftopus.com</code>.</li>
     </ol>
     <h2>Read the project</h2>
     <p>Send a GET request with the key in the Authorization header. Replace PROJECT_ID with the project identifier and set DRAFTOPUS_PROJECT_KEY to your saved key.</p>
@@ -39,6 +39,9 @@
     "notes": []
   }
 }</code></pre>
+    <h2>Existing integrations</h2>
+    <p>Use the <code>app.draftopus.com</code> URL for new integrations. Your current key works with the updated URL. Project API URLs on the original Sites domain still accept the same key and path.</p>
+    <p>Your existing Draftopus MCP connection still opens the workspace. If your MCP server also reads a project through the Project API, configure the copied HTTPS URL in its HTTP client and pass the key in the Authorization header.</p>
     <h2>Access and storage</h2>
     <p>Each key grants read access to one project. The API omits account details and original attachments. Projects saved only on your device become available after you choose to sync them. The key does not start a sync.</p>
     <p>You can keep up to 20 active keys per project. Each key supports 30 reads per minute. If you receive HTTP 429, wait for the interval in the Retry-After header. If you receive HTTP 401, check that the active key belongs to the project in the URL.</p>

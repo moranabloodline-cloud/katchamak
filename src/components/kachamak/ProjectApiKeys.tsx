@@ -6,7 +6,7 @@ import {Button} from '@/components/ui/button';
 import {requestJson} from '@/lib/kachamak/request-json';
 
 type KeyInfo = {id:string; name:string; prefix:string; createdAt:number};
-type KeyList = {keys:KeyInfo[]; canCreate:boolean; reason?:string};
+type KeyList = {keys:KeyInfo[]; endpoint:string; canCreate:boolean; reason?:string};
 type Props = {
   accountId:string;
   projectId:string;
@@ -42,7 +42,7 @@ export function ProjectApiKeys({accountId,projectId,projectTitle,onBusyChange}:P
         const {response,data} = await requestJson(path, {
           headers:{'X-Draftopus-Account':accountId}, signal:controller.signal,
         });
-        if (!response.ok || !Array.isArray(data.keys) || typeof data.canCreate !== 'boolean') {
+        if (!response.ok || !Array.isArray(data.keys) || typeof data.endpoint !== 'string' || typeof data.canCreate !== 'boolean') {
           throw new Error(data.error || 'Could not load API keys.');
         }
         if (!controller.signal.aborted) setList(data as KeyList);
@@ -180,7 +180,7 @@ export function ProjectApiKeys({accountId,projectId,projectTitle,onBusyChange}:P
       {(list.canCreate || list.keys.length>0) && <div className="space-y-1.5 text-xs">
         <label htmlFor="project-api-endpoint" className="font-medium">Project API endpoint</label>
         <div className="flex items-center gap-1.5">
-          <input id="project-api-endpoint" ref={endpointField} readOnly value={new URL('/api/v1/projects/'+encodeURIComponent(projectId),window.location.origin).href}
+          <input id="project-api-endpoint" ref={endpointField} readOnly value={list.endpoint}
             onFocus={event=>event.currentTarget.select()} className={field+' font-mono text-xs'}/>
           <Button type="button" size="sm" variant="outline" aria-label="Copy project API endpoint" title="Copy endpoint" onClick={()=>void copy('endpoint')}>
             {copied==='endpoint'?<Check aria-hidden="true"/>:<Copy aria-hidden="true"/>}

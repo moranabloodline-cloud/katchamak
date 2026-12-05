@@ -10,6 +10,8 @@ import { newNovel } from '../src/lib/kachamak/seed.ts';
 import { packProject } from '../src/lib/kachamak/project-sync.ts';
 
 const origin = 'https://workspace.invalid';
+const appOrigin = 'https://app.draftopus.com';
+const sitesOrigin = 'https://nikola-novel-studio.morana-bloodline.chatgpt.site';
 const keyPath = id => '/api/projects/' + encodeURIComponent(id) + '/api-keys';
 const readPath = id => '/api/v1/projects/' + encodeURIComponent(id);
 
@@ -57,15 +59,15 @@ function manuscript(title) {
   return novel;
 }
 
-function managementRequest(path, account, method = 'GET', body) {
-  const headers = {Origin:origin,'X-Draftopus-Account':account.id,
+function managementRequest(path, account, method = 'GET', body, host = origin) {
+  const headers = {Origin:host,'X-Draftopus-Account':account.id,
     'oai-authenticated-user-id':account.id,'oai-authenticated-user-email':account.email};
   if (body) headers['Content-Type'] = 'application/json';
-  return new Request(origin + path, {method,headers,body:body && JSON.stringify(body)});
+  return new Request(host + path, {method,headers,body:body && JSON.stringify(body)});
 }
 
-const readRequest = (projectId, secret) => new Request(origin + readPath(projectId), {
-  headers:{Authorization:'Bearer ' + secret},
+const readRequest = (projectId, secret, host = origin, headers = {}) => new Request(host + readPath(projectId), {
+  headers:{Authorization:'Bearer ' + secret,...headers},
 });
 
 test('a legacy author manages revocable keys for an individual saved project through the Sites routes', async t => {
@@ -90,7 +92,9 @@ test('a legacy author manages revocable keys for an individual saved project thr
   const read = (projectId,secret) => app.fetch(readRequest(projectId,secret),env);
   const initial = await manage(novel.id,a);
   assert.equal(initial.status,200);
-  assert.deepEqual((await initial.json()).keys,[]);
+  const initialList = await initial.json();
+  assert.deepEqual(initialList.keys,[]);
+  assert.equal(initialList.endpoint,origin + readPath(novel.id));
   const issued = await manage(novel.id,a,'POST',{name:' My reader '});
   assert.equal(issued.status,201);
   assert.match(issued.headers.get('Cache-Control'),/no-store/);
@@ -120,6 +124,48 @@ test('a legacy author manages revocable keys for an individual saved project thr
     ['binder','chapter','A lantern by the sea.'],['codex','place','Setting description.'],
   ]);
   assert.doesNotMatch(JSON.stringify(result),/private |Hidden child|Hidden folder|Separate author|Another draft/);
+  const endpoint = appOrigin + readPath(novel.id);
+  for (const host of [sitesOrigin,appOrigin]) {
+    const existing = await app.fetch(managementRequest(keyPath(novel.id),a,'GET',undefined,host),env);
+    const listing = await existing.json();
+    assert.equal(listing.endpoint,endpoint);
+    assert.deepEqual(listing.keys,[key]);
+    const sameKey = await app.fetch(readRequest(novel.id,secret,host),env);
+    assert.equal(sameKey.status,200);
+    assert.equal(sameKey.headers.get('Location'),null);
+    assert.deepEqual(await sameKey.json(),result);
+  }
+  for (const [host,caller] of [[appOrigin,sitesOrigin],[sitesOrigin,appOrigin]]) {
+    const options = await app.fetch(new Request(host + readPath(novel.id),{method:'OPTIONS',headers:{
+      Origin:caller,'Access-Control-Request-Method':'GET','Access-Control-Request-Headers':'authorization',
+    }}),env);
+    assert.equal(options.status,204);
+    assert.equal(options.headers.get('Access-Control-Allow-Origin'),caller);
+    assert.equal(options.headers.get('Access-Control-Allow-Methods'),'GET');
+    assert.equal(options.headers.get('Access-Control-Allow-Headers'),'Authorization');
+    assert.equal(options.headers.get('Access-Control-Allow-Credentials'),null);
+    const browserRead = await app.fetch(readRequest(novel.id,secret,host,{Origin:caller}),env);
+    assert.equal(browserRead.status,200);
+    assert.equal(browserRead.headers.get('Access-Control-Allow-Origin'),caller);
+    assert.deepEqual(await browserRead.json(),result);
+  }
+  const thirdParty = 'https://unrelated.example.invalid';
+  for (const [caller,method,header] of [[thirdParty,'GET','authorization'],[sitesOrigin,'POST','authorization'],[sitesOrigin,'GET','x-draftopus-account']]) {
+    const refused = await app.fetch(new Request(endpoint,{method:'OPTIONS',headers:{
+      Origin:caller,'Access-Control-Request-Method':method,'Access-Control-Request-Headers':header,
+    }}),env);
+    assert.equal(refused.status,405);
+    assert.equal(refused.headers.get('Access-Control-Allow-Methods'),null);
+    if(caller===thirdParty) assert.equal(refused.headers.get('Access-Control-Allow-Origin'),null);
+  }
+  const crossOriginManagement = managementRequest(keyPath(novel.id),a,'POST',{name:'Blocked browser write'},appOrigin);
+  crossOriginManagement.headers.set('Origin',sitesOrigin);
+  assert.equal((await app.fetch(crossOriginManagement,env)).status,403);
+  const noKey = await app.fetch(new Request(endpoint,{headers:{Origin:sitesOrigin}}),env);
+  assert.equal(noKey.status,401);
+  assert.equal(noKey.headers.get('Access-Control-Allow-Origin'),sitesOrigin);
+  assert.match(noKey.headers.get('WWW-Authenticate'),/^Bearer/);
+  assert.equal((await app.fetch(readRequest(second.id,secret,appOrigin),env)).status,401);
   const badMethod = new Request(readRequest(novel.id,secret),{method:'POST'});
   assert.equal((await app.fetch(badMethod,env)).status,405);
   assert.ok(!(await read(second.id,secret)).ok);

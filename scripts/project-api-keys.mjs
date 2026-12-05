@@ -2,8 +2,12 @@ import { paragraphs } from './note-paragraphs.mjs';
 import { projectCloudApi } from './project-cloud-runtime.mjs';
 
 const privateHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
+const productionOrigin = 'https://app.draftopus.com';
+const legacyOrigin = 'https://nikola-novel-studio.morana-bloodline.chatgpt.site';
+const projectApiOrigins = new Set([productionOrigin, legacyOrigin]);
+const projectApiPath = '/api/v1/projects/';
 const managementPath = /^\/api\/projects\/([^/]+)\/api-keys(?:\/([0-9a-f-]{36}))?$/;
-const readPath = /^\/api\/v1\/projects\/([^/]+)$/;
+const readPath = new RegExp('^' + projectApiPath + '([^/]+)$');
 const tokenPattern = /^Bearer (dp_[a-f0-9]{64})$/i;
 const hashPattern = /^[a-f0-9]{64}$/;
 const maxProjectBytes = 20 * 1024 * 1024;
@@ -14,7 +18,6 @@ const keyFields = 'id, name, prefix, created_at AS createdAt';
 const syncReason = 'Sync this project to Draftopus Cloud to create an API key.';
 const licenseReason = 'An active Draftopus license is required to create a project API key.';
 const unavailableReason = 'The saved project could not be read. Try again shortly.';
-const invalidKey = () => json({ error: 'A valid project API key is required.' }, 401, { 'WWW-Authenticate': 'Bearer realm="Draftopus"' });
 
 function json(data, status = 200, headers) {
   return Response.json(data, { status, headers: { ...privateHeaders, ...headers } });
@@ -22,8 +25,8 @@ function json(data, status = 200, headers) {
 class ProjectFault extends Error {
   constructor(message, status = 503) { super(message); this.status = status; }
 }
-function errorResponse(error) {
-  return error instanceof ProjectFault ? json({ error: error.message }, error.status) : json({ error: unavailableReason }, 503);
+function errorResponse(error, headers) {
+  return error instanceof ProjectFault ? json({ error: error.message }, error.status, headers) : json({ error: unavailableReason }, 503, headers);
 }
 function parseProjectPath(path, pattern) {
   const match = pattern.exec(path);
@@ -195,7 +198,9 @@ export async function manageProjectApiKeys(request, env, access) {
         try { reason = (await savedProject(request, env, access, projectId)).reason; }
         catch (error) { reason = error instanceof ProjectFault ? error.message : unavailableReason; }
       }
-      return json({ keys, canCreate: !reason, ...(reason ? { reason } : {}) });
+      // Both published hosts use the same keys and project storage. Keep other environments local to their own data.
+      const apiOrigin = projectApiOrigins.has(url.origin) ? productionOrigin : url.origin;
+      return json({ keys, endpoint: apiOrigin + projectApiPath + encodeURIComponent(projectId), canCreate: !reason, ...(reason ? { reason } : {}) });
     }
     const name = await readName(request);
     const { source, reason } = await savedProject(request, env, access, projectId);
@@ -213,9 +218,28 @@ export async function manageProjectApiKeys(request, env, access) {
 }
 
 export async function readProjectWithApiKey(request, env, resolveAccess) {
-  const route = parseProjectPath(new URL(request.url).pathname, readPath);
-  if (!route) return json({ error: 'Project API route not found.' }, 404);
-  if (request.method !== 'GET') return json({ error: 'This project API is read-only.' }, 405, { Allow: 'GET' });
+  const url = new URL(request.url);
+  const route = parseProjectPath(url.pathname, readPath);
+  const origin = request.headers.get('Origin');
+  const allowedOrigin = projectApiOrigins.has(url.origin) && projectApiOrigins.has(origin);
+  const preflight = request.method === 'OPTIONS';
+  const cors = { Vary: preflight ? 'Origin, Access-Control-Request-Method, Access-Control-Request-Headers' : 'Origin' };
+  if (allowedOrigin) {
+    cors['Access-Control-Allow-Origin'] = origin;
+    cors['Access-Control-Expose-Headers'] = 'Retry-After, WWW-Authenticate';
+  }
+  const respond = (data, status, headers) => json(data, status, { ...cors, ...headers });
+  if (!route) return respond({ error: 'Project API route not found.' }, 404);
+  if (preflight && allowedOrigin && request.headers.get('Access-Control-Request-Method') === 'GET') {
+    const requested = request.headers.get('Access-Control-Request-Headers');
+    if (!requested || requested.split(',').every(header => header.trim().toLowerCase() === 'authorization')) {
+      return new Response(null, { status: 204, headers: {
+        ...privateHeaders, ...cors, 'Access-Control-Allow-Methods': 'GET', 'Access-Control-Allow-Headers': 'Authorization',
+      } });
+    }
+  }
+  if (request.method !== 'GET') return respond({ error: 'This project API is read-only.' }, 405, { Allow: 'GET' });
+  const invalidKey = () => respond({ error: 'A valid project API key is required.' }, 401, { 'WWW-Authenticate': 'Bearer realm="Draftopus"' });
   const token = tokenPattern.exec(request.headers.get('Authorization') ?? '')?.[1];
   if (!token) return invalidKey();
   try {
@@ -227,14 +251,14 @@ export async function readProjectWithApiKey(request, env, resolveAccess) {
       'UPDATE project_api_keys SET read_count=CASE WHEN read_window=? THEN read_count+1 ELSE 1 END,read_window=? ' +
       'WHERE id=? AND (read_window<>? OR read_count<?)'
     ).bind(minute, minute, row.id, minute, maxReadsPerMinute).run();
-    if (!used.meta.changes) return json({ error: 'Too many project reads. Try again in a minute.' }, 429, { 'Retry-After': '60' });
+    if (!used.meta.changes) return respond({ error: 'Too many project reads. Try again in a minute.' }, 429, { 'Retry-After': '60' });
     const access = await resolveAccess(row.account_id, row.source, row.owner_kind);
     if (!access || access.accountId !== row.account_id || !access.applicationAccess) return invalidKey();
     const { novel } = await savedProject(request, env, access, route.id, row.source);
-    if (!novel) return json({ error: 'The saved project is unavailable.' }, 404);
+    if (!novel) return respond({ error: 'The saved project is unavailable.' }, 404);
     const project = projectDocument(novel);
     // During a long storage read the owner may have revoked this key.
     if (!await env.DB.prepare('SELECT id FROM project_api_keys WHERE id=?').bind(row.id).first()) return invalidKey();
-    return json({ project });
-  } catch (error) { return errorResponse(error); }
+    return respond({ project });
+  } catch (error) { return errorResponse(error, cors); }
 }
