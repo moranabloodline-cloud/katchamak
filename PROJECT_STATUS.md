@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-05 — Provera čuvanja i oporavka izdanja 649.** Na izolovanom projektu, Binder i Kanban su automatski sačuvali izmene po povratku veze. Posle zatvaranja prozora tokom prekida, Local recovery je vratio probni tekst i karticu u zasebne kopije.
+
 > **2026-12-05 — Binder na pravom iPhoneu.** Safari 17 je u izdanju 648 pri fokusu uvećavao editor sa manjom veličinom teksta i sklanjao Save van ekrana. Veličina elementa koji prima fokus sada sprečava automatsko uvećanje, dok telo beleške koristi izabranu tipografiju. Mobilni prikaz koristi upit koji podržavaju i starije verzije Safarija.
 
 > **2026-12-05 — Visina Kanban dijaloga u WebKitu.** Položaj i maksimalna visina se prilagođavaju odmah kad tastatura promeni vidljivi deo ekrana.
@@ -1063,6 +1065,12 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
 
 - WebKit je pri otvaranju tastature tokom postojećeg prelaza od 200 ms animirao položaj i maksimalnu visinu dijaloga. Mobilni prelaz sada obuhvata samo providnost. Cancel i Add card odmah su u raspoloživom prostoru.
 - Provera koristi objavljene resurse bez keša u desktop WebKitu, simuliranu tastaturu i izolovane podatke. Položaj komandi proverava se tokom smanjenja vidljive visine.
+
+### 2026-12-05 — Provera čuvanja tokom prekida veze
+
+- Build 649 u mobilnim profilima WebKita i Chromiuma prošao je automatski nastavak čuvanja u Binderu i Kanbanu. U Chromiumu je proveren i povratak sa zamrznute kartice.
+- Zatvaranje prozora posle neuspelog upisa i ponovno otvaranje omogućili su oporavak teksta i kartice kao kopija. Provereni su sadržaj kopija na testnom serveru i očuvanje originala. Ponovno otvaranje bez veze čekalo je potvrdu istog naloga pre oporavka.
+- Prošli su i postojeći testovi Cloud biblioteke, Kanbana i čuvanja projekata na uređaju.
 
 ### 2026-12-05 — Fokus editora u iPhone Safariju
 
