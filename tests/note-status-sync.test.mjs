@@ -1,3 +1,4 @@
+import { mockMatchMedia } from './fixtures/match-media.mjs';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 const dom=new JSDOM('<!doctype html><html><body></body></html>',{url:'https://test.local'}).window;
@@ -5,7 +6,7 @@ for(const key of ['window','document','Document','DocumentFragment','HTMLElement
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 globalThis.requestAnimationFrame=callback=>setTimeout(callback,0);globalThis.cancelAnimationFrame=clearTimeout;
-dom.matchMedia=()=>({matches:false});
+dom.matchMedia=mockMatchMedia(false);
 dom.HTMLElement.prototype.scrollIntoView=()=>{};
 const React=await import('react'),{createRoot}=await import('react-dom/client');
 const {NotesSection}=await import('../src/components/kachamak/NotesSection.tsx');

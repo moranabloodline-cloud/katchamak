@@ -2361,6 +2361,8 @@ Za objavu treba podesiti slanje verifikacionih mejlova, Google OAuth i tačne po
 ## Dnevnik izmena — 05.12.2026, AI povezivanje
 
 - Implementacija i tačne granice: `docs/ai-connectivity/README.md` i `DEVELOPERS.md`.
-- Provere: nova protokolska/bezbednosna celina, postojeći Project API, Administration/brisanje naloga, 18 izabranih regresionih fajlova, stvarni izolovani PostgreSQL, oba TypeScript pregleda, lint i build. Detalji i ograničenja su u `VALIDATION.md`.
+- Provere: nova protokolska/bezbednosna celina, postojeći Project API, Administration/brisanje naloga, 57 CI test fajlova i 18 izabranih regresija, stvarni izolovani PostgreSQL, oba TypeScript pregleda, lint i build. Detalji i ograničenja su u `VALIDATION.md`.
 - Pripremljeni sintetički demo, korisnička uputstva, vlasnička lista za Grok Bot, marketplace nacrt i Author Update materijali; bez slanja poruka ili prihvatanja uslova.
 - Nema produkcijske objave ili migracije. Uputstvo za kontrolisanu objavu i rollback: `DEPLOYMENT.md` u istom folderu.
+
+- Dopunska CI provera: reprodukovani i popravljeni zastareli testni MediaQueryList objekti, nedostajući Page Format browser objekat i nevažeća R2 putanja u performance fixture-u. Produkcijski interfejs nije menjan tim ispravkama. Lokalni test renderovanih publikacija blokira nedostajući Chromium; taj rezultat se ne prijavljuje kao prolazan.

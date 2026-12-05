@@ -44,3 +44,14 @@
 | `tests/fixtures/ai-connections-ui.tsx` | Isolated synthetic integration, regression or interface verification |
 | `tests/fixtures/ai-environment.mjs` | Isolated synthetic integration, regression or interface verification |
 | `tests/project-cloud.test.mjs` | Isolated synthetic integration, regression or interface verification |
+| `tests/binder-split-count.test.mjs` | Complete browser/query fixtures for required CI regression checks |
+| `tests/fixtures/match-media.mjs` | Complete browser/query fixtures for required CI regression checks |
+| `tests/note-status-sync.test.mjs` | Complete browser/query fixtures for required CI regression checks |
+| `tests/note-tree-add.test.mjs` | Complete browser/query fixtures for required CI regression checks |
+| `tests/page-format.test.mjs` | Complete browser/query fixtures for required CI regression checks |
+| `tests/prompt-composer.test.mjs` | Complete browser/query fixtures for required CI regression checks |
+| `tests/request-performance.test.mjs` | Complete browser/query fixtures for required CI regression checks |
+| `tests/timeline-hierarchy.test.mjs` | Complete browser/query fixtures for required CI regression checks |
+| `tests/timeline-inspector.test.mjs` | Complete browser/query fixtures for required CI regression checks |
+| `tests/timeline-panel.test.mjs` | Complete browser/query fixtures for required CI regression checks |
+| `tests/timeline-readonly.test.mjs` | Complete browser/query fixtures for required CI regression checks |

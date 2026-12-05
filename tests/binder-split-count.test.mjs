@@ -1,3 +1,4 @@
+import { mockMatchMedia } from './fixtures/match-media.mjs';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 
@@ -10,7 +11,7 @@ globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.requestAnimationFrame = dom.requestAnimationFrame.bind(dom);
 globalThis.cancelAnimationFrame = dom.cancelAnimationFrame.bind(dom);
-dom.matchMedia = () => ({ matches: false });
+dom.matchMedia = mockMatchMedia(false);
 dom.HTMLElement.prototype.scrollIntoView = () => {};
 dom.HTMLElement.prototype.scrollTo = function ({top = this.scrollTop, left = this.scrollLeft}) {
   this.scrollTop = top;

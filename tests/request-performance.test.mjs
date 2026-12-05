@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { Database } from 'bun:sqlite';
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { accountApi } from '../scripts/accounts-runtime.mjs';
 import { cloudLibraryApi } from '../scripts/cloud-library-runtime.mjs';
@@ -29,7 +30,8 @@ const env = { DB, KATCHAMAK_ADMIN_EMAIL: 'owner@test.local', BUCKET: {
 const headers = { 'oai-authenticated-user-id': 'owner', 'oai-authenticated-user-email': 'owner@test.local', 'X-Katchamak-Account': 'owner' };
 const request = path => new Request('https://test.local' + path, { headers });
 await accountApi(request('/api/account'), env);
-sql.exec("INSERT INTO cloud_libraries (account_id,snapshot_key,revision,updated_at) VALUES ('owner','test-snapshot',7,123)");
+const snapshotKey = 'accounts/' + createHash('sha256').update('owner').digest('hex') + '/library/test-snapshot.json';
+sql.query('INSERT INTO cloud_libraries (account_id,snapshot_key,revision,updated_at) VALUES (?,?,7,123)').run('owner', snapshotKey);
 queries = 0;
 executedQueries.length = 0;
 const profile = await accountApi(request('/api/account'), env);

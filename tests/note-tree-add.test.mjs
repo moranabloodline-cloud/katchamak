@@ -1,3 +1,4 @@
+import { mockMatchMedia } from './fixtures/match-media.mjs';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://test.local' }).window;
@@ -7,7 +8,7 @@ for (const key of ['window','document','Document','DocumentFragment','DOMRect','
 globalThis.requestAnimationFrame=callback=>setTimeout(callback,0);
 globalThis.cancelAnimationFrame=clearTimeout;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-dom.matchMedia=()=>({matches:false});
+dom.matchMedia=mockMatchMedia(false);
 const React = await import('react');
 const {createRoot} = await import('react-dom/client');
 const {noteTreeVersion,useKachamak} = await import('../src/lib/kachamak/store.ts');

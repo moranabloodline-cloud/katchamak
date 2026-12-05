@@ -11,6 +11,8 @@ Environment: isolated managed Linux workspace; Node 24.22.3; Bun 1.4.4. Syntheti
 | Administration and account deletion | 3/3 pass | Existing isolated tests with new migration and cleanup |
 | Real PostgreSQL Cloud suite | 3/3 pass | Actual migration/transactions/ownership/quota/history; storage HTTP simulated; agent write and attachment preservation added |
 | Selected existing regression files | 18/18 pass | Listed below |
+| Complete workflow test-file sweep | 57/57 pass | Every Bun test file in the Linux CI workflow, excluding the separately listed PostgreSQL and publication-artifact jobs |
+| Local publication-artifact job | Blocked by environment | System Chromium binary is missing; official Playwright browser download was denied. Existing Publish regression passes; no local rendered PDF/EPUB validation claim |
 | Application TypeScript | Pass | `tsc --noEmit -p tsconfig.app.json` |
 | Full TypeScript | Pass | `tsc --noEmit` |
 | Application/scripts lint | Pass, zero warnings | `eslint src scripts --max-warnings 0` |
@@ -38,3 +40,13 @@ The pre-existing `cloud-validation` fixture expected full project bodies from ov
 The first local PostgreSQL attempt could not start its Unix socket in this environment. Its test now uses loopback TCP only; the real database suite subsequently passed. An initial older Bun lacked `node:test` mocking; validation was completed with the repository’s specified Bun 1.4.4.
 
 The browser preview was checked through the supported preview relay after a direct loopback preview was unreachable. These are synthetic interface checks, not screenshots of a completed Grok Bot installation.
+
+## Complete workflow sweep and baseline fixture corrections
+
+The 57 test files in the Linux workflow were executed as separate Bun processes. All pass after fixture corrections. This is local workflow-equivalent test execution, not a claim that a hosted GitHub Actions run had completed at the time of this report. The PostgreSQL suite and packaged Worker checks were executed separately as listed above.
+
+The first hosted run at `e8fde28` exposed a pre-existing Timeline fixture failure. The same failure was reproduced on baseline `cabd52b`: responsive hooks now subscribe to `MediaQueryList` events, but the old JSDOM stub only had `matches`. A shared complete media-query fixture now supplies those methods in the affected tests; the Prompt test explicitly models a wide screen. Page Format also receives the missing fixture. These changes do not alter production layout behavior.
+
+The request-performance test also failed on the baseline because its R2 snapshot key did not follow the already-enforced account prefix and JSON filename rule. The fixture now uses the correct hashed owner prefix; its query-count, latency, storage-read and account-isolation assertions remain unchanged.
+
+Workflow test files executed: `note-links`, `workspace-tabs`, `rehydration`, `gallery-migration`, `kanban`, `planning-story-boards`, `planning-canvas`, `library`, `release-store`, `story-calendar`, `timeline-panel`, `timeline-inspector`, `timeline-readonly`, `timeline-hierarchy`, `timeline-import`, `time-system`, `note-workflow`, `note-link-dialog`, `project-settings`, `editor-history`, `editor-divider`, `editor-headings`, `rich-editor`, `editor-tables`, `knowledge`, `page-format`, `paste-content`, `note-tree-keyboard`, `note-tree-add`, `prompt-composer`, `binder-split-count`, `note-status-sync`, `cloud-library`, `cloud-validation`, `local-recovery`, `request-json`, `request-performance`, `request-trace`, `account-auth`, `independent-access`, `administration`, `account-deletion`, `paddle-billing`, `paddle-commerce`, `project-cloud-status`, `device-project-cloud`, `project-api-keys`, `ai-connectivity`, `account-preferences`, `desktop-releases`, `application-updates`, `workspace-sync`, `desktop-sync`, `project-files`, `folder-access`, `web-library`, `publish`.

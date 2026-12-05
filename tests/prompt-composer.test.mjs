@@ -1,3 +1,4 @@
+import { mockMatchMedia } from './fixtures/match-media.mjs';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 
@@ -14,7 +15,7 @@ globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.requestAnimationFrame = callback => setTimeout(callback, 0);
 globalThis.cancelAnimationFrame = clearTimeout;
-dom.matchMedia = () => ({ matches: true });
+dom.matchMedia = mockMatchMedia(query => query.startsWith('(min-width:'));
 dom.HTMLElement.prototype.scrollIntoView = () => {};
 let copied = '';
 Object.defineProperty(navigator, 'clipboard', { value: { writeText: async text => { copied = text; } } });

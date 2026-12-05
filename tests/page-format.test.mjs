@@ -1,9 +1,11 @@
+import { mockMatchMedia } from './fixtures/match-media.mjs';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 const dom=new JSDOM('<!doctype html><html><body></body></html>',{url:'https://test.local',pretendToBeVisual:true}).window;
 for(const key of ['window','document','Document','DocumentFragment','HTMLElement','HTMLInputElement','HTMLButtonElement','HTMLSelectElement','Element','Node','NodeFilter','DOMParser','Event','InputEvent','MouseEvent','CustomEvent','KeyboardEvent','MutationObserver','getComputedStyle','navigator','requestAnimationFrame','cancelAnimationFrame'])Object.defineProperty(globalThis,key,{configurable:true,value:key==='window'?dom:typeof dom[key]==='function'&&!/^[A-Z]/.test(key)?dom[key].bind(dom):dom[key]});
 globalThis.ResizeObserver=class{observe(){}unobserve(){}disconnect(){}};
 dom.HTMLElement.prototype.scrollIntoView=function(){};
+dom.matchMedia = mockMatchMedia();
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const React=await import('react'),{createRoot}=await import('react-dom/client');
 const {useKachamak}=await import('../src/lib/kachamak/store.ts');
