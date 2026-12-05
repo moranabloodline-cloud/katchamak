@@ -49,6 +49,20 @@ for (const invalid of [{ids:[image.id,'missing']},{ids:[image.id,city.id]},{pare
 }
 assert.throws(()=>changeGallery([maps,city,image,{...second,parentId:null}],batch));
 assert.deepEqual(source.map(item=>item.parentId),[null,'maps','city','city']);
+const firstOriginal='image-'+'1'.repeat(64),secondOriginal='image-'+'2'.repeat(64);
+const attach={type:'attachOriginals',originals:[
+  {id:image.id,previous:image.image,fileId:firstOriginal},
+  {id:second.id,previous:second.image,fileId:secondOriginal},
+]};
+const withOriginals=changeGallery(source,attach);
+assert.deepEqual(withOriginals,[maps,city,{...image,originalFileId:firstOriginal},{...second,originalFileId:secondOriginal}]);
+assert.equal(changeGallery(withOriginals,{...attach,originals:attach.originals.map(item=>({...item,previousOriginal:item.fileId}))}),withOriginals);
+assert.throws(()=>changeGallery(withOriginals,attach),/gallery changed/i);
+assert.throws(()=>changeGallery(source,{...attach,originals:[...attach.originals,{...attach.originals[0],id:'missing'}]}),/no longer/i);
+assert.throws(()=>changeGallery(source,{...attach,originals:[attach.originals[0],attach.originals[0]]}),/one original/i);
+assert.equal(validGallery([maps,city,{...image,originalFileId:'https://other.example/image'}]),false);
+assert.ok(validCloudLibrary({novels:[{...emptyBook,gallery:withOriginals}],collections:[]}));
+assert.deepEqual(changeGallery(withOriginals,replacement)[2],{...image,image:replacement.image});
 const book={...emptyBook,gallery:entries,tabOrder:['gallery','binder']};
 const imported=JSON.parse(JSON.stringify(book));
 assert.ok(isReadableProject(imported));assert.ok(validCloudLibrary({novels:[imported],collections:[]}));

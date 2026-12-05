@@ -3,6 +3,7 @@ import {validCloudLibrary} from '../src/lib/kachamak/cloud-write-validation.mjs'
 import {applyLibraryNotePatch, validLibraryNotePatch} from '../src/lib/kachamak/cloud-note-patch.mjs';
 import {libraryProjectCard} from '../src/lib/kachamak/library-projects.ts';
 import {projectImageSrc} from '../src/lib/kachamak/project-image.ts';
+import {originalImageId,originalImageLimit,originalImageType,validOriginalImageId} from '../src/lib/kachamak/original-image.ts';
 import { measuredQuery } from './request-trace.mjs';
 export {validCloudLibrary} from '../src/lib/kachamak/cloud-write-validation.mjs';
 
@@ -327,7 +328,8 @@ export async function cloudLibraryApi(request, env, measure, principal) {
     if (request.method === 'GET' && fileId) {
       const object = await env.BUCKET.get(filePrefix + fileId);
       if (!object) return json({ error: 'File not found.' }, 404);
-      return new Response(await object.arrayBuffer(), { headers: { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(object.customMetadata?.name || 'attachment')}`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
+      const type = validOriginalImageId(fileId) ? object.httpMetadata?.contentType : undefined;
+      return new Response(await object.arrayBuffer(), { headers: { 'Content-Type': type || 'application/octet-stream', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(object.customMetadata?.name || 'attachment')}`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
     }
     if (request.method === 'GET') {
       const files = []; let cursor;
@@ -337,6 +339,17 @@ export async function cloudLibraryApi(request, env, measure, principal) {
     if (request.method === 'POST' && !fileId) {
       const data = await request.formData(); const file = data.get('file');
       if (!file || typeof file === 'string' || file.size > 20 * 1024 * 1024) return json({ error: 'Choose a file up to 20 MB.' }, 400);
+      if (data.get('galleryOriginal') === '1') {
+        if (!file.size || file.size > originalImageLimit) return json({error:'Choose a PNG, JPEG or WebP image up to 20 MB.'},400);
+        const bytes = await file.arrayBuffer();
+        const contentType = originalImageType(new Uint8Array(bytes,0,Math.min(12,bytes.byteLength)));
+        if (!contentType) return json({error:'Choose a PNG, JPEG or WebP image up to 20 MB.'},400);
+        const id = await originalImageId(bytes);
+        await env.BUCKET.put(filePrefix + id, bytes, {
+          onlyIf:{etagDoesNotMatch:'*'},httpMetadata:{contentType},customMetadata:{name:file.name.slice(0,255)},
+        });
+        return json({id});
+      }
       const attachmentId = crypto.randomUUID();
       await env.BUCKET.put(filePrefix + attachmentId, await file.arrayBuffer(), { customMetadata: { name: file.name.slice(0, 255) } });
       return json({ id: attachmentId });

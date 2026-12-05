@@ -11,7 +11,9 @@ import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger
 import {Input} from '@/components/ui/input';
 import {Button} from '@/components/ui/button';
 import {useKachamak} from '@/lib/kachamak/store';
-import {checkGalleryUploadSize} from '@/lib/kachamak/cloud-library';
+import {addGalleryOriginals,checkGalleryUploadSize,saveWebLibrary,useWebLibrary} from '@/lib/kachamak/cloud-library';
+import {useGalleryOriginalSource} from '@/lib/kachamak/gallery-original-view';
+import type {GalleryImage} from '@/lib/kachamak/project-image';
 import {readGalleryReplacement,readHomepageImage} from '@/lib/kachamak/project-settings';
 import {branchSources,insideBranches,type BranchSource} from '@/lib/kachamak/tree-move';
 import {useTreeSelection} from './useTreeSelection';
@@ -261,6 +263,9 @@ export function GalleryCanvas({novel,folderId,openFolder,setDrag,inspector,edit}
   const input=useRef<HTMLInputElement>(null);
   const replacementInput=useRef<HTMLInputElement>(null);
   const replacement=useRef<Extract<GalleryEntry,{kind:'image'}>|null>(null);
+  const originalInput=useRef<HTMLInputElement>(null);
+  const originalTarget=useRef<GalleryImage|null>(null);
+  const canAttachOriginals=useWebLibrary(state=>state.ready) && typeof window!=='undefined' && window.location.pathname!=='/demo';
   const editGallery=useKachamak(s=>s.editGallery);
   async function upload(files:File[]) {
     if(!files.length || uploading)return;
@@ -288,6 +293,32 @@ export function GalleryCanvas({novel,folderId,openFolder,setDrag,inspector,edit}
     }catch(e){setTransferError(e instanceof Error?e.message:'The image could not be replaced.');}
     finally{setUploading(false);}
   }
+  async function attachOriginals(files:File[]) {
+    const target=originalTarget.current;
+    originalTarget.current=null;
+    if (!files.length || uploading || !canAttachOriginals) return;
+    setUploading(true);setTransferError('');
+    try {
+      if (target && files.length!==1) throw new Error('Choose one original for this image.');
+      const byName = (name:string) => name.replace(/\.(png|jpe?g|webp)$/i,'').trim().normalize().toLowerCase();
+      const images = (novel.gallery??[]).filter((entry):entry is GalleryImage=>entry.kind==='image');
+      const matches = files.map(file=>{
+        if(target)return target;
+        const candidates=images.filter(image=>byName(image.name)===byName(file.name));
+        if (candidates.length!==1) throw new Error('Match each filename to one Gallery image. Use the image menu for “'+file.name+'”.');
+        return candidates[0];
+      });
+      if (new Set(matches.map(image=>image.id)).size!==files.length) throw new Error('Choose one original per Gallery image.');
+      const ids=await addGalleryOriginals(files,novel.id);
+      editGallery(novel.id,{type:'attachOriginals',originals:matches.map((image,index)=>({
+        id:image.id,previous:image.image,previousOriginal:image.originalFileId,fileId:ids[index],
+      }))});
+      await saveWebLibrary();
+      toast.success(files.length===1?'Original image attached.':files.length+' original images attached.');
+    } catch(error) {setTransferError(error instanceof Error?error.message:'The original images could not be attached.');}
+    finally {setUploading(false);}
+  }
+  const originalPreview=useGalleryOriginalSource(novel.id,preview?.kind==='image'?preview.originalFileId:undefined);
   const selectedImage=selection.size===1 ? items.find(item=>item.kind==='image'&&selection.has(item.id)) : undefined;
   const folderName=['Gallery',...path.map(item=>item.name)].join(' / ');
   const imageType=selectedImage?.kind==='image'?selectedImage.image.match(/^data:image\/(png|jpeg|webp)[;,]/i)?.[1]?.toUpperCase():undefined;
@@ -326,13 +357,18 @@ export function GalleryCanvas({novel,folderId,openFolder,setDrag,inspector,edit}
           </div>}
           <Button size="sm" variant="outline" onClick={()=>edit({type:'create',parentId:folderId})}><FolderPlus/>New folder</Button>
           <Button size="sm" variant="secondary" disabled={uploading} onClick={()=>input.current?.click()}><Upload/>{uploading?'Uploading…':'Upload images'}</Button>
+          {canAttachOriginals&&<Button size="sm" variant="outline" disabled={uploading} onClick={()=>{originalTarget.current=null;originalInput.current?.click();}}>Attach originals…</Button>}
+          <input ref={originalInput} aria-label="Choose original gallery images" type="file" hidden accept="image/png,image/jpeg,image/webp" multiple
+            onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';void attachOriginals(files);}}/>
           <input type="file" ref={replacementInput} hidden aria-label="Replacement gallery image" accept="image/png,image/jpeg,image/webp"
             onChange={e=>{const file=e.target.files?.[0];e.target.value='';void replaceImage(file);}}/>
           <input ref={input} aria-label="Choose gallery images" type="file" className="hidden" accept="image/png,image/jpeg,image/webp" multiple
             onChange={e=>{const files=Array.from(e.target.files??[]);e.target.value='';void upload(files);}}/>
         </div>
       </div>
-      <p className="mb-3 text-xs text-muted-foreground">Gallery prepares images for display. To keep the original file at full quality, add it under Settings → Cloud storage → Project files.</p>
+      <p className="mb-3 text-xs text-muted-foreground">{canAttachOriginals
+        ? 'Attach full-resolution originals to existing images. For multiple files, match their filenames to the Gallery image names.'
+        : 'Gallery prepares images for display. Keep full-resolution files with your project attachments.'}</p>
       {transferError&&<div className="mb-3 flex items-start justify-between gap-2 text-sm text-red-400">
         <p role="alert">{transferError}</p>
         <button type="button" aria-label="Dismiss gallery upload message" className="rounded p-1 hover:bg-muted" onClick={()=>setTransferError('')}><X className="size-3.5"/></button>
@@ -370,6 +406,7 @@ export function GalleryCanvas({novel,folderId,openFolder,setDrag,inspector,edit}
             className="absolute bottom-1.5 right-1 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"><MoreHorizontal className="size-4"/></button></DropdownMenuTrigger>
             <DropdownMenuContent align="end"><DropdownMenuItem onSelect={()=>edit({type:'rename',item})}>Rename</DropdownMenuItem>
               {item.kind==='image'&&<DropdownMenuItem disabled={uploading} onSelect={()=>{replacement.current=item;replacementInput.current?.click();}}>Replace image…</DropdownMenuItem>}
+              {item.kind==='image'&&canAttachOriginals&&<DropdownMenuItem disabled={uploading} onSelect={()=>{originalTarget.current=item;originalInput.current?.click();}}>Attach original…</DropdownMenuItem>}
               <DropdownMenuItem onSelect={()=>edit({type:'move',item})}>Move to folder</DropdownMenuItem>
               <DropdownMenuItem variant="destructive" onSelect={()=>edit({type:'remove',item})}>Remove</DropdownMenuItem>
             </DropdownMenuContent></DropdownMenu>
@@ -378,7 +415,8 @@ export function GalleryCanvas({novel,folderId,openFolder,setDrag,inspector,edit}
     </div>
     <Dialog open={!!preview} onOpenChange={open=>{if(!open)setPreview(null);}}><DialogContent aria-describedby={undefined} className="max-h-[95dvh] overflow-auto sm:max-w-[min(90vw,70rem)]">
       <DialogHeader><DialogTitle className="break-words pr-6">{preview?.name}</DialogTitle></DialogHeader>
-      {preview?.kind==='image'&&<img src={preview.image} alt={preview.name} className="mx-auto max-h-[75dvh] max-w-full object-contain"/>}
+      {preview?.kind==='image'&&<img src={originalPreview??preview.image} alt={preview.name} className="mx-auto max-h-[75dvh] max-w-full object-contain"
+        onError={event=>{if(originalPreview&&event.currentTarget.src===originalPreview)event.currentTarget.src=preview.image;}}/>}
     </DialogContent></Dialog>
   </section>;
 }

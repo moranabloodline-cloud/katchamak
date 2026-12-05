@@ -95,6 +95,8 @@ export async function saveDevice(owner: string, revision: number, snapshot: Devi
 }
 export const deviceFiles = (owner:string, projectId:string):Promise<DeviceFile[]> =>
   transact(['files'],'readonly',tx=>value(tx.objectStore('files').index('project').getAll([owner,projectId])));
+export const deviceFile = (owner:string,projectId:string,id:string):Promise<DeviceFile|undefined> =>
+  transact(['files'],'readonly',tx=>value(tx.objectStore('files').get([owner,projectId,id])));
 export async function storeDeviceFiles(owner:string, projectId:string, additions:DeviceFile[], imported=false) {
   return transact(['libraries','files','jobs'],'readwrite',async tx => {
     const libs=tx.objectStore('libraries'), lib:DeviceLibrary|undefined=await value(libs.get(owner));

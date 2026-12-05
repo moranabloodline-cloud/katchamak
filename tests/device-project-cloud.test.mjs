@@ -145,6 +145,23 @@ const kept=(await deviceLibrary(user)).snapshot.novels.find(n=>n.title.endsWith(
 assert.equal(kept.sections.binder[0].content,'<p>Local only, over quota.</p>');
 assert.equal((await deviceFiles(user,kept.id))[0].name,'map.dat');
 assert.equal(newTab.useKachamak.getState().novels.find(n=>n.id===project.id).sections.binder[0].content,'<p>Later.</p>');
+const originalBytes=Buffer.from(project.gallery[0].image.split(',')[1],'base64');
+const originalFile=new File([originalBytes],'Original.png',{type:'image/png'});
+newTab.useKachamak.setState({activeNovelId:project.id});
+const [originalFileId]=await newTab.addGalleryOriginals([originalFile],project.id);
+assert.deepEqual(await newTab.addGalleryOriginals([originalFile],project.id),[originalFileId]);
+assert.equal((await deviceFiles(user,project.id)).filter(file=>file.id===originalFileId).length,1);
+newTab.useKachamak.getState().editGallery(project.id,{type:'attachOriginals',originals:[{
+  id:'art',previous:project.gallery[0].image,fileId:originalFileId,
+}]});
+await newTab.saveWebLibrary();
+await newTab.selectCloudProject(project.id,true);
+await drainSync(user);
+const artRecovery=await restoreProject(user,project.id,versions.at(-1).revision);
+assert.equal(artRecovery.novel.gallery[0].originalFileId,originalFileId);
+assert.equal(artRecovery.novel.gallery[0].image,project.gallery[0].image);
+assert.deepEqual(Buffer.from(await artRecovery.files.find(file=>file.id===originalFileId).blob.arrayBuffer()),originalBytes);
+assert.deepEqual(Buffer.from(await (await newTab.readGalleryOriginal(project.id,originalFileId)).arrayBuffer()),originalBytes);
 canWrite=false;await assert.rejects(()=>newTab.selectCloudProject(project.id,true),/subscription/);
 await newTab.selectCloudProject(project.id,false);
 assert.equal((await restoreProject(user,project.id,1)).novel.id,project.id);

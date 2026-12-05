@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-05 — Originalne slike uz Gallery pregled.** Original se može pridružiti postojećoj slici i čuva se kao projektni prilog. U belešci se original učitava po potrebi uz sačuvan pregled.
+
 > **2026-12-05 — Produkcijski Project API.** Developers prikazuje i kopira endpoint na `app.draftopus.com`. Postojeći ključ prihvataju oba objavljena domena. MCP veza za radni prostor koristi postojeću adresu.
 
 > **2026-12-05 — Potvrda administratorskog brisanja.** Produkcijski zahtev sa važećim kodom sada prosleđuje D1 bazi pripremljene upite kao jednu transakciju. Regresioni test koristi isti sloj praćenja upita kao produkcija.
@@ -1070,6 +1072,12 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-05 — Originalne slike uz Gallery pregled
+
+- Granica za zapis biblioteke ostaje 20 MiB. Gallery čuva stari pregled i ID slike, a uz njih samo referencu na originalni prilog.
+- Ponovljeno slanje istog fajla koristi isti ID po SHA-256. Očitavanje koristi vlasništvo nad postojećim projektnim prilogom. Projekti uključeni u Cloud sinhronizaciju prenose i originalne datoteke kroz postojeći mehanizam za kvotu i verzije.
+- Izdanje skladišta 114 prihvata starije zapise galerije bez promene sačuvanih slika. Ako original nije dostupan, ostaje postojeći pregled.
 
 ### 2026-12-05 — Produkcijski Project API
 

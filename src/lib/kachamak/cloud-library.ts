@@ -29,8 +29,9 @@ import {runWorkspaceAction,setHistoryOwner,historyStoreChanged,flushBookHistorie
 import { cloneWorkspaceTab } from './clone-workspace-tab';
 import { cloneLayout, withExistingTexts } from './clone-text-recovery';
 import { mergeLibraryVersions, sameLibraryValue } from './library-reconciliation';
-import {deviceLibrary, deviceRevision, initializeDevice, saveDevice, deviceFiles, storeDeviceFiles, syncJobs, updateJob, enableSync, disableSync, acceptRemote, LocalConflict, type DeviceFile} from './device-library';
+import {deviceLibrary, deviceRevision, initializeDevice, saveDevice, deviceFile, deviceFiles, storeDeviceFiles, syncJobs, updateJob, enableSync, disableSync, acceptRemote, LocalConflict, type DeviceFile} from './device-library';
 import {cloudStatus, readCloudStatus, invalidateCloudStatus, projectHistory, restoreProject, drainSync, resumeCloudSync, deleteCloudCopy, acknowledgeCloudRecoveryNotice} from './project-sync';
+import {originalImageId,originalImageLimit,originalImageType,validOriginalImageId} from './original-image';
 
 type Navigation = Pick<ReturnType<typeof useKachamak.getState>, 'activeNovelId' | 'activeTab' | 'selectedNodeId' | 'paneAId' | 'paneBId' | 'activePane'> & {activeHomePageId?: string};
 type LibraryLocation = { selectedCollection: string | null; expanded: string[] };
@@ -1153,6 +1154,72 @@ export async function addProjectAttachment(file: File, projectId = useKachamak.g
 export function attachmentUrl(id: string, projectId = useKachamak.getState().activeNovelId) {
   return filesPath(projectId) + '/' + encodeURIComponent(id);
 }
+
+export async function addGalleryOriginals(files: File[], projectId:string):Promise<string[]> {
+  const owner=signedOwner();
+  const epoch=accountEpoch;
+  if (window.location.pathname === '/demo') throw new Error('Open an account project to keep original images.');
+  const originals = await Promise.all(files.map(async file=>{
+    if (!file.size || file.size>originalImageLimit) throw new Error('Choose images up to 20 MB each.');
+    const type=originalImageType(new Uint8Array(await file.slice(0,12).arrayBuffer()));
+    if (!type) throw new Error('Choose PNG, JPEG or WebP originals.');
+    return {file,type};
+  }));
+  await flushWebLibrary();
+  const path=filesPath(projectId);
+  const local:DeviceFile[]=[];
+  for (const {file,type} of originals) {
+    sameOwner(owner);
+    if (epoch!==accountEpoch) throw new Error('Your signed-in account changed.');
+    let id:string;
+    if (deviceMode) id=await originalImageId(await file.arrayBuffer());
+    else {
+      const form=new FormData();
+      form.set('file',file);
+      form.set('galleryOriginal','1');
+      const receipt=await api(path,{method:'POST',body:form});
+      if (!validOriginalImageId(receipt.id)) throw new Error('The original upload was not confirmed.');
+      id=receipt.id;
+    }
+    local.push({id,name:file.name,blob:file.type===type?file:file.slice(0,file.size,type)});
+  }
+  sameOwner(owner);
+  if (epoch!==accountEpoch) throw new Error('Your signed-in account changed.');
+  if (deviceMode || hasSyncJobs && (await syncJobs(owner)).some(job=>job.enabled&&job.projectId===projectId)) {
+    sameOwner(owner);
+    if (epoch!==accountEpoch) throw new Error('Your signed-in account changed.');
+    await storeDeviceFiles(owner,projectId,local);
+  }
+  return local.map(file=>file.id);
+}
+
+export async function readGalleryOriginal(projectId:string,id:string,signal?:AbortSignal):Promise<Blob> {
+  const owner=signedOwner(),epoch=accountEpoch;
+  if (!validOriginalImageId(id)) throw new Error('This original is unavailable.');
+  let blob:Blob|undefined;
+  if (deviceMode) {
+    let file=await deviceFile(owner,projectId,id);
+    if (!file) {
+      await ensureFiles(owner,projectId);
+      file=await deviceFile(owner,projectId,id);
+    }
+    blob=file?.blob;
+  } else {
+    const timeout=AbortSignal.timeout(60_000);
+    const r=await fetch(attachmentUrl(id,projectId),{credentials:'same-origin',cache:'no-store',
+      headers:{'X-Katchamak-Account':owner},signal:signal?AbortSignal.any([signal,timeout]):timeout});
+    if(r.ok)blob=await r.blob();
+  }
+  sameOwner(owner);
+  if (epoch!==accountEpoch || !blob?.size || blob.size>originalImageLimit) throw new Error('This original is unavailable.');
+  signal?.throwIfAborted();
+  const type=originalImageType(new Uint8Array(await blob.slice(0,12).arrayBuffer()));
+  sameOwner(owner);
+  signal?.throwIfAborted();
+  if (epoch!==accountEpoch || !type) throw new Error('This original is unavailable.');
+  return blob.type===type?blob:blob.slice(0,blob.size,type);
+}
+
 export async function downloadAttachment(id:string,name:string,projectId:string){
   if(!deviceMode){const a=document.createElement('a');a.href=attachmentUrl(id,projectId);a.download=name;a.click();return;}
   const owner=signedOwner(),file=(await deviceFiles(owner,projectId)).find(f=>f.id===id);

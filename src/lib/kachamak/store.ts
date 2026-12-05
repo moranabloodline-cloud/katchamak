@@ -1433,7 +1433,7 @@ export const useKachamak = create<KachamakState>()(
     },get),
     {
       name: STORAGE_KEY,
-      version: 113,
+      version: 114,
       storage: createSessionStorage<KachamakState>(),
       /* v0 → v1: original-style statuses, free-text labels instead of label ids
          v2 → v3: every note gets its icon + colour (like the original app —
@@ -1446,6 +1446,7 @@ export const useKachamak = create<KachamakState>()(
          (no data migration; older stores simply lack the field) */
       migrate: (persisted, version) => {
         const s = persisted as KachamakState;
+        if (version < 114) { /* Existing Gallery previews have no separate original attachment. */ }
         if (version < 113) { /* Existing projects inherit their library icon and colour. */ }
         if (version < 84) { /* Workshop inputs use optional formatting on existing prompt blocks. */ }
         if (version < 83) { /* Existing length choices keep their saved word targets. */ }

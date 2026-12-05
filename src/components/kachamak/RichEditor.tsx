@@ -20,6 +20,7 @@ import {openProjectNote} from '@/lib/kachamak/note-navigation';
 import {trimWordSelection} from '@/lib/kachamak/editor-selection';
 import {wrapRootParagraphs} from '@/lib/kachamak/editor-paragraphs';
 import {formatEditorMedia} from '@/lib/kachamak/editor-media';
+import {watchEditorOriginals} from '@/lib/kachamak/gallery-original-view';
 import {formatPastedReports,pastedDocumentAttribute} from '@/lib/kachamak/paste-layout';
 import {captureTableCell,focusEditorRange,moveTableCaret,tableCellAt} from '@/lib/kachamak/editor-tables';
 import {EditorTableMenu,type EditorTableMenuRequest} from './EditorTableTools';
@@ -65,6 +66,7 @@ export function RichEditor({
   const plainPasteKey=useRef(0);
   const pasteImages=useRef<GalleryImage[]>([]);
   const objectUrls=useRef(new Map<string,{data:string;url:string}>());
+  const stopWatchingOriginals=useRef<(()=>void)|undefined>(undefined);
   const history=useRef(new EditorHistory());
   const [preview,setPreview]=useState<string|null>(null);
   const [tableMenu,setTableMenu]=useState<EditorTableMenuRequest|null>(null);
@@ -93,10 +95,14 @@ export function RichEditor({
   }
 
   function paintImages(editor:HTMLElement) {
+    stopWatchingOriginals.current?.();
+    stopWatchingOriginals.current=undefined;
     if(!editor.querySelector('img['+editorImageAttribute+']'))return;
-    const current=project()?.gallery;
+    const book=project(),current=book?.gallery;
     const pending=pasteImages.current;
-    paintEditorImages(editor,pending.length?[...(current??[]),...pending]:current,imageSource);
+    const gallery=pending.length?[...(current??[]),...pending]:current;
+    paintEditorImages(editor,gallery,imageSource);
+    if(book)stopWatchingOriginals.current=watchEditorOriginals(editor,book.id,gallery);
   }
 
   function openTableMenu(editor:HTMLElement,node:Node|null,point?:{x:number;y:number}){
@@ -139,6 +145,7 @@ export function RichEditor({
     reset();
     return ()=>{
       unsubscribe();
+      stopWatchingOriginals.current?.();
       pasteTask.current?.abort();
       for(const {url} of urls.values())URL.revokeObjectURL(url);
       urls.clear();

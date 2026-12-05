@@ -1,11 +1,13 @@
 import {reparentEntries,type BranchSource} from './tree-move';
 import {validCoverImage} from './project-image';
+import {validOriginalImageId} from './original-image';
 
 type Item = {id:string; name:string; parentId:string|null};
-export type GalleryEntry = Item & ({kind:'folder'} | {kind:'image'; image:string});
+export type GalleryEntry = Item & ({kind:'folder'} | {kind:'image'; image:string; originalFileId?:string});
 export type GalleryChange =
   | {type:'add'; entries:GalleryEntry[]}
   | {type:'replace'; id:string; previous:string; image:string}
+  | {type:'attachOriginals'; originals:{id:string; previous:string; previousOriginal?:string; fileId:string}[]}
   | {type:'rename'; id:string; name:string}
   | {type:'move'; id:string; parentId:string|null; from?:string|null}
   | {type:'moveImages'; ids:string[]; from:string|null; parentId:string|null}
@@ -23,7 +25,8 @@ export function validGallery(value:unknown):value is GalleryEntry[]|undefined {
         (entry.parentId !== null && typeof entry.parentId !== 'string')) return false;
     ids.add(entry.id);
     if (entry.kind === 'folder') folders.set(entry.id,entry.parentId);
-    else if (entry.kind !== 'image' || typeof entry.image !== 'string' || !validCoverImage(entry.image)) return false;
+    else if (entry.kind !== 'image' || typeof entry.image !== 'string' || !validCoverImage(entry.image) ||
+      entry.originalFileId !== undefined && !validOriginalImageId(entry.originalFileId)) return false;
   }
   if (value.some(item => item.parentId !== null && !folders.has(item.parentId))) return false;
   const verified = new Set<string>();
@@ -52,6 +55,23 @@ export function galleryPath(entries:GalleryEntry[], id:string|null):GalleryEntry
 }
 
 export function changeGallery(entries:GalleryEntry[], change:GalleryChange):GalleryEntry[] {
+  if (change.type === 'attachOriginals') {
+    const originals = new Map(change.originals.map(original=>[original.id,original]));
+    if (originals.size !== change.originals.length) throw new Error('Choose one original per image.');
+    let changed = false;
+    const updated = entries.map(entry=>{
+      const original = originals.get(entry.id);
+      if (!original) return entry;
+      if (entry.kind!=='image' || entry.image!==original.previous || entry.originalFileId!==original.previousOriginal ||
+          !validOriginalImageId(original.fileId)) throw new Error('The gallery changed. Choose the originals again.');
+      originals.delete(entry.id);
+      if (entry.originalFileId === original.fileId) return entry;
+      changed = true;
+      return {...entry,originalFileId:original.fileId};
+    });
+    if (originals.size) throw new Error('An image is no longer in the gallery.');
+    return changed ? updated : entries;
+  }
   if (change.type === 'add') {
     if (!change.entries.length) return entries;
     const result = [...entries,...change.entries];
@@ -79,7 +99,10 @@ export function changeGallery(entries:GalleryEntry[], change:GalleryChange):Gall
   if (change.type === 'replace') {
     if (item.kind!=='image'||item.image!==change.previous) throw new Error('The image changed. Choose it again.');
     if (typeof change.image!=='string'||!validCoverImage(change.image)) throw new Error('Choose a valid gallery image.');
-    return item.image===change.image?entries:entries.map(entry=>entry===item?{...item,image:change.image}:entry);
+    if (item.image===change.image) return entries;
+    const updated={...item,image:change.image};
+    delete updated.originalFileId;
+    return entries.map(entry=>entry===item?updated:entry);
   }
   if (change.type === 'remove') {
     if (entries.some(entry => entry.parentId === item.id)) throw new Error('Move the contents out of this folder first.');
