@@ -124,6 +124,25 @@ test('a legacy author manages revocable keys for an individual saved project thr
     ['binder','chapter','A lantern by the sea.'],['codex','place','Setting description.'],
   ]);
   assert.doesNotMatch(JSON.stringify(result),/private |Hidden child|Hidden folder|Separate author|Another draft/);
+  const libraryPrefix = 'accounts/' + createHash('sha256').update(a.id).digest('hex') + '/library/';
+  const base = libraryPrefix + 'fixture-project.json';
+  const layer = libraryPrefix + 'fixture-notes.json';
+  const index = libraryPrefix + 'fixture-index.json';
+  objects.set(base,JSON.stringify(novel));
+  objects.set(layer,JSON.stringify({
+    projectTimes:[{projectId:novel.id,updatedAt:2}],
+    notes:[{projectId:novel.id,noteId:'chapter',fields:{content:'<p>A revised lantern scene.</p>'},remove:[]}],
+  }));
+  objects.set(index,JSON.stringify({
+    version:1,metadata:{collections:[]},projects:[{card:{id:novel.id},base,layers:[layer]}],
+  }));
+  sql.query('UPDATE cloud_libraries SET snapshot_key=?,revision=2 WHERE account_id=?').run(index,a.id);
+  const indexedResponse = await read(novel.id,secret);
+  assert.equal(indexedResponse.status,200);
+  assert.deepEqual((await indexedResponse.json()).project.notes.map(n => [n.section,n.id,n.text]),[
+    ['binder','chapter','A revised lantern scene.'],['codex','place','Setting description.'],
+  ]);
+  sql.query('UPDATE cloud_libraries SET snapshot_key=?,revision=1 WHERE account_id=?').run(libraryPrefix+'fixture.json',a.id);
   const endpoint = appOrigin + readPath(novel.id);
   for (const host of [sitesOrigin,appOrigin]) {
     const existing = await app.fetch(managementRequest(keyPath(novel.id),a,'GET',undefined,host),env);

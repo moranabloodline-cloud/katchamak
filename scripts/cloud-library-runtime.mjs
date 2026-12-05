@@ -1,13 +1,12 @@
 import {demoLibraryApi} from './demo-projects.mjs';
-import {validCloudLibrary} from '../src/lib/kachamak/cloud-write-validation.mjs';
+import {validCloudLibrary, validCloudLibraryMetadata} from '../src/lib/kachamak/cloud-write-validation.mjs';
 import {applyLibraryNotePatch, validLibraryNotePatch} from '../src/lib/kachamak/cloud-note-patch.mjs';
-import {libraryProjectCard} from '../src/lib/kachamak/library-projects.ts';
-import {projectImageSrc} from '../src/lib/kachamak/project-image.ts';
+import {libraryCover, openStoredLibrary, storedProjectCard} from './library-storage.mjs';
 import {originalImageId,originalImageLimit,originalImageType,validOriginalImageId} from '../src/lib/kachamak/original-image.ts';
 import { measuredQuery } from './request-trace.mjs';
 export {validCloudLibrary} from '../src/lib/kachamak/cloud-write-validation.mjs';
 
-import {librarySaveLimit, librarySaveLimitMiB} from '../src/lib/kachamak/cloud-library-limits.ts';
+import {libraryRequestLimit, libraryRequestLimitMiB} from '../src/lib/kachamak/cloud-library-limits.ts';
 
 const projectCopyRequestLimit = 20 * 1024 * 1024;
 const libraryGzipType = 'application/vnd.katchamak.snapshot+gzip';
@@ -17,7 +16,7 @@ const libraryProjectId = /^[a-zA-Z0-9_-]{1,128}$/;
 const validNoteWriteId = value => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value);
 class LibrarySizeError extends Error {}
 
-async function readLibraryBytes(stream, limit = librarySaveLimit) {
+async function readLibraryBytes(stream, limit = libraryRequestLimit) {
   if (!stream) return new ArrayBuffer(0);
   const reader = stream.getReader();
   const chunks = [];
@@ -54,25 +53,30 @@ async function libraryHash(value) {
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)))].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-function libraryCover(novel) {
-  const src = novel && projectImageSrc(novel.gallery, novel.cover?.image);
-  return typeof src === 'string' && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(src) ? src : '';
+function projectEntry(novel) {
+  return {card: storedProjectCard(novel), novel};
 }
 
-function projectOverview(data, requested) {
-  if (!data.snapshot) return data;
-  const {novels, collections, editorAppearance, view, navigation, location} = data.snapshot;
-  const include = new Set(requested);
-  if (data.demoReplacement && include.has(data.demoReplacement.from)) {
-    include.delete(data.demoReplacement.from);
-    include.add(data.demoReplacement.to);
-  }
+function projectOverview(snapshot, projects, revision) {
+  const {novels, collections, editorAppearance, view, navigation, location} = snapshot;
   return {
-    ...data,
-    projectIndex: novels.map(novel => libraryProjectCard(novel,
-      libraryCover(novel) ? '/api/library/covers/' + encodeURIComponent(novel.id) + '?v=' + data.revision : '')),
-    snapshot: {novels:novels.filter(novel => include.has(novel.id)),collections,editorAppearance,view,navigation,location},
+    snapshot: {novels, collections, editorAppearance, view, navigation, location},
+    projectIndex: projects.map(({card}) => ({
+      ...card, coverImage: card.coverImage ? card.coverImage + '?v=' + revision : '',
+    })),
   };
+}
+
+function mergeProjectEntries(projects, upsert, remove = []) {
+  const remaining = new Map(upsert.map(novel => [novel.id, novel]));
+  const deleted = new Set(remove);
+  const entries = [];
+  for (const entry of projects) {
+    const id = entry.card.id;
+    if (!deleted.has(id)) entries.push(remaining.has(id) ? projectEntry(remaining.get(id)) : entry);
+    remaining.delete(id);
+  }
+  return [...entries, ...Array.from(remaining.values(), projectEntry)];
 }
 
 async function pendingProjectCopies(bucket, folder) {
@@ -165,71 +169,148 @@ export async function cloudLibraryApi(request, env, measure, principal) {
     }
     const record = await q('SELECT * FROM cloud_libraries WHERE account_id = ?', id).first();
     const revision = record?.revision ?? 0;
-    const previousWriteId = record?.snapshot_key?.match(/-note-([0-9a-f-]{36})\.json(?:\.gz)?$/)?.[1];
-    const readSnapshot = async () => {
-      if (!record?.snapshot_key) return { novels: [], collections: [] };
-      const read = () => env.BUCKET.get(record.snapshot_key);
-      const object = await (measure ? measure('r2.readSnapshot', read) : read());
-      if (!object) throw new Error('The saved library could not be read. Please retry.');
-      if (record.snapshot_key.endsWith('.json.gz')) {
-        const bytes = await readLibraryBytes(object.body.pipeThrough(new DecompressionStream('gzip')));
-        return JSON.parse(new TextDecoder().decode(bytes));
-      }
-      return JSON.parse(await object.text());
-    };
+    const previousWriteId = record?.snapshot_key?.match(/-note-([0-9a-f-]{36})(?:-index)?\.json(?:\.gz)?$/)?.[1];
+    const storage = openStoredLibrary(env.BUCKET, prefix + 'library/', record?.snapshot_key, measure);
     const overview = url.searchParams.get('overview') === '1';
-    const requestedProjects = url.searchParams.get('projects')?.split(',') ?? [];
-    if (overview && !requestedProjects.every(projectId => libraryProjectId.test(projectId))) return json({error:'Invalid project ID.'},400);
-    const libraryJson = (value, status = 200) => json(overview && status === 200 ? projectOverview(value, requestedProjects) : value, status);
+    const requestedProjects = new Set((url.searchParams.get('projects') ?? '').split(',').filter(Boolean));
+    if (overview && [...requestedProjects].some(projectId => !libraryProjectId.test(projectId))) return json({error:'Invalid project ID.'},400);
+    const readEntries = (projects, predicate) => storage.readProjects(predicate ? projects.filter(predicate) : projects);
+    async function libraryResponse(state, metadata, projects) {
+      if (overview) {
+        const novels = await readEntries(projects, entry => requestedProjects.has(entry.card.id));
+        return json({...state, ...projectOverview({...metadata, novels}, projects, state.revision)});
+      }
+      // Compatibility responses stream projects without assembling the whole library in memory.
+      async function* parts() {
+        const savedMetadata = JSON.stringify(metadata);
+        yield JSON.stringify(state).slice(0, -1) + ',"snapshot":' +
+          savedMetadata.slice(0, -1) + (savedMetadata.length > 2 ? ',' : '') + '"novels":[';
+        for (let i = 0; i < projects.length; i++) {
+          const {current} = await storage.project(projects[i]);
+          yield (i ? ',' : '') + JSON.stringify(current);
+        }
+        yield ']}}';
+      }
+      const iterator = parts();
+      const encoder = new TextEncoder();
+      return new Response(new ReadableStream({
+        async pull(controller) {
+          const {value, done} = await iterator.next();
+          if (done) controller.close();
+          else controller.enqueue(encoder.encode(value));
+        },
+        async cancel() { await iterator.return(); },
+      }), {headers:{'Content-Type':'application/json','Cache-Control':'private, no-store',Vary:'Cookie'}});
+    }
     if (request.method !== 'GET') {
       if (request.headers.get('Origin') !== url.origin) return json({ error: 'Invalid request origin.' }, 403);
     }
-    const writeSnapshot=async(value,baseRevision,compressed,writeId)=>{
+    const writeSnapshot=async(value,baseRevision,compressed,writeId,{staged,index,beforeCommit}={})=>{
       if (!record) {
         await q('INSERT INTO cloud_libraries (account_id, revision, updated_at) VALUES (?, 0, 0) ON CONFLICT(account_id) DO NOTHING', id).run();
       }
-      const key = prefix + 'library/' + Date.now() + '-' + crypto.randomUUID() + (writeId ? '-note-' + writeId : '') + (compressed ? '.json.gz' : '.json');
+      const key = prefix + 'library/' + Date.now() + '-' + crypto.randomUUID() + (writeId ? '-note-' + writeId : '') + (index ? '-index.json' : compressed ? '.json.gz' : '.json');
       const httpMetadata = compressed ? { contentType: 'application/json', contentEncoding: 'gzip' } : { contentType: 'application/json' };
       const write = () => env.BUCKET.put(key, compressed ?? (typeof value === 'string' ? value : JSON.stringify(value)), { httpMetadata });
       await (measure ? measure('r2.writeSnapshot', write) : write());
+      staged?.push(key);
       const updatedAt = Date.now();
+      beforeCommit?.();
       const result = await q('UPDATE cloud_libraries SET snapshot_key = ?, revision = revision + 1, updated_at = ? WHERE account_id = ? AND revision = ?', key, updatedAt, id, baseRevision).run();
-      if (result.meta.changes !== 1) { await env.BUCKET.delete(key); return null; }
+      if (result.meta.changes !== 1) return null;
       return {revision:baseRevision+1,updatedAt,...(writeId ? {writeId} : {})};
     };
+    async function writeIndex(metadata, entries, writeId, patchEntries) {
+      const staged = [];
+      let committing = false;
+      const clearStaged = () => Promise.allSettled(staged.map(key => env.BUCKET.delete(key)));
+      const put = async (value, kind) => {
+        const serialized = JSON.stringify(value);
+        const raw = new Blob([serialized]);
+        const compressed = await compressLibrarySnapshot(raw);
+        const key = prefix + 'library/' + crypto.randomUUID() + '-' + kind + (compressed ? '.json.gz' : '.json');
+        const write = () => env.BUCKET.put(key, compressed ?? serialized, {httpMetadata:{
+          contentType:'application/json', ...(compressed ? {contentEncoding:'gzip'} : {}),
+        }});
+        await (measure ? measure('r2.writeSnapshot', write) : write());
+        staged.push(key);
+        return key;
+      };
+      try {
+        const projects = patchEntries ? await patchEntries(put) : entries;
+        const index = await storage.prepareIndex(metadata, projects, put);
+        const saved = await writeSnapshot(index, revision, undefined, writeId, {
+          staged, index:true, beforeCommit:() => { committing = true; },
+        });
+        if (!saved) await clearStaged();
+        return saved;
+      } catch (error) {
+        // A lost database acknowledgement may have left a committed pointer.
+        if (!committing) await clearStaged();
+        throw error;
+      }
+    }
     if (receiveCopies) {
       const folder = prefix + 'project-copies/';
-      const [snapshot, pending] = await Promise.all([readSnapshot(), pendingProjectCopies(env.BUCKET, folder)]);
-      const novels = snapshot.novels.slice();
+      const [{metadata, projects}, pending] = await Promise.all([storage.state(), pendingProjectCopies(env.BUCKET, folder)]);
+      let entries = projects;
+      const additions = [];
       const receipts = [];
       for (const projectId of pending) {
         if (!/^[a-f0-9]{64}$/.test(projectId)) continue;
         const copy = await env.BUCKET.get(folder + projectId);
         if (copy?.customMetadata?.state !== 'pending') continue;
-        if (!novels.some(novel => novel.id === projectId)) {
+        if (!projects.some(entry => entry.card.id === projectId)) {
           const novel = JSON.parse(await copy.text());
           if (novel?.id !== projectId || !validCloudLibrary({novels:[novel],collections:[]})) continue;
-          novels.push(novel);
+          additions.push(novel);
         }
         receipts.push([projectId, copy.etag]);
       }
       let state = {revision};
-      const next = {...snapshot, novels};
-      if (novels.length !== snapshot.novels.length) {
-        const raw = new Blob([JSON.stringify(next)]);
-        if (raw.size + 128 > librarySaveLimit) return json({error:'There is not enough space to receive these project copies.'},413);
-        state = await writeSnapshot(next, revision, await compressLibrarySnapshot(raw));
+      if (additions.length) {
+        entries = mergeProjectEntries(projects, additions);
+        state = await writeIndex(metadata, entries);
         if (!state) return json({error:'A newer library revision is available.',conflict:true},409);
       }
       await Promise.allSettled(receipts.map(([projectId, etag]) =>
         env.BUCKET.put(folder + projectId, '', {onlyIf:{etagMatches:etag},customMetadata:{state:'delivered'}})));
-      return libraryJson({...state,snapshot:next});
+      return await libraryResponse(state, metadata, entries);
     }
-    if(url.pathname==='/api/library/demo'||url.pathname.startsWith('/api/library/demo/'))return await demoLibraryApi({request,env,account,prefix,revision,readSnapshot,writeSnapshot,json:libraryJson,q});
+    if(url.pathname==='/api/library/demo'||url.pathname.startsWith('/api/library/demo/')) {
+      if (url.pathname === '/api/library/demo' && request.method === 'GET') {
+        return await demoLibraryApi({request,env,account,prefix,revision,json,q});
+      }
+      const {metadata, projects} = await storage.state();
+      let before;
+      let entries = projects;
+      const readSnapshot = async sourceId => {
+        const novels = await readEntries(projects, overview || sourceId
+          ? entry => entry.card.demo || requestedProjects.has(entry.card.id) || entry.card.id === sourceId
+          : undefined);
+        before = new Map(novels.map(novel => [novel.id, novel]));
+        return {...metadata, novels};
+      };
+      const saveDemo = async snapshot => {
+        const {novels, ...nextMetadata} = snapshot;
+        entries = mergeProjectEntries(projects, novels.filter(novel => before.get(novel.id) !== novel));
+        return await writeIndex(nextMetadata, entries);
+      };
+      const demoJson = (value, status = 200) => {
+        if (!overview || status !== 200 || !value.snapshot) return json(value, status);
+        const {snapshot, ...state} = value;
+        const include = new Set(requestedProjects);
+        if (state.demoReplacement && include.delete(state.demoReplacement.from)) include.add(state.demoReplacement.to);
+        return json({...state, ...projectOverview({
+          ...snapshot, novels: snapshot.novels.filter(novel => include.has(novel.id)),
+        }, entries, state.revision)}, status);
+      };
+      return await demoLibraryApi({request,env,account,prefix,revision,readSnapshot,writeSnapshot:saveDemo,json:demoJson,q});
+    }
     const projectResource = url.pathname.match(/^\/api\/library\/(projects|covers)\/([a-zA-Z0-9_-]{1,128})$/);
     if (projectResource && request.method === 'GET') {
       const [,resource,projectId] = projectResource;
-      const project = (await readSnapshot()).novels.find(novel => novel.id === projectId);
+      const project = await storage.loadProject(projectId);
       if (resource === 'projects') return json({revision, project:project ?? null});
       const src = libraryCover(project);
       if (!src) return json({error:'Cover not found.'},404);
@@ -247,7 +328,8 @@ export async function cloudLibraryApi(request, env, measure, principal) {
           return json({ ...state, confirmedWrite: true });
         }
         if (knownRevision === String(revision)) return json({ ...state, unchanged: true });
-        return libraryJson({ ...state, snapshot: await readSnapshot() });
+        const {metadata, projects} = await storage.state();
+        return await libraryResponse(state, metadata, projects);
       }
       if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
       const contentType = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
@@ -255,7 +337,7 @@ export async function cloudLibraryApi(request, env, measure, principal) {
       const projectSave = contentType === libraryChangesType;
       if (contentType !== 'application/json' && contentType !== libraryGzipType && !noteSave && !projectSave) return json({ error: 'Unsupported library encoding.' }, 415);
       const invalidLibrary = () => json({ error: 'Invalid library. Existing data was preserved.' }, 400);
-      const libraryTooLarge = () => json({ error: `Your account library exceeds the ${librarySaveLimitMiB} MiB save limit. Export a backup to preserve your unsaved edits.` }, 413);
+      const libraryTooLarge = () => json({ error: `This save request exceeds ${libraryRequestLimitMiB} MiB. Your previous version is still available.` }, 413);
       let wireBytes;
       try {
         wireBytes = await readLibraryBytes(request.body);
@@ -272,7 +354,7 @@ export async function cloudLibraryApi(request, env, measure, principal) {
           if (!/^\d+$/.test(header) || !Number.isSafeInteger(baseRevision)) return invalidLibrary();
           const overhead = JSON.stringify({ revision: baseRevision, snapshot: null }).length - 4;
           const decoded = new Blob([wireBytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-          const bytes = await readLibraryBytes(decoded, librarySaveLimit - overhead);
+          const bytes = await readLibraryBytes(decoded, libraryRequestLimit - overhead);
           body = { revision: baseRevision, snapshot: JSON.parse(new TextDecoder().decode(bytes)) };
           if (wireBytes.byteLength < bytes.byteLength) compressed = wireBytes;
         } else {
@@ -287,45 +369,66 @@ export async function cloudLibraryApi(request, env, measure, principal) {
         if (!validNoteWriteId(body.writeId) || noteSave && !validLibraryNotePatch(body.notePatch)) return invalidLibrary();
       } else if (!validCloudLibrary(body.snapshot)) return invalidLibrary();
       if (body.revision !== revision) return json({ error: 'A newer library revision is available.', conflict: true }, 409);
-      let value = body.snapshot;
-      if (noteSave || projectSave) {
-        const base = await readSnapshot();
-        if (noteSave) {
-          value = applyLibraryNotePatch(base, body.notePatch);
-          if (!value) return json({ error: 'These note changes require a project save.', notePatchUnsupported: true }, 422);
-        } else {
-          const {upsert, remove, collections, editorAppearance} = body;
-          if (!Array.isArray(upsert) || !Array.isArray(remove) || !Array.isArray(collections) ||
-              !validCloudLibrary({novels:upsert,collections:[]}) ||
-              !remove.every(projectId => typeof projectId === 'string' && libraryProjectId.test(projectId))) return invalidLibrary();
-          const deleted = new Set(remove);
-          const changes = new Map(upsert.map(novel => [novel.id, novel]));
-          if (deleted.size !== remove.length || remove.some(projectId => changes.has(projectId) || !base.novels.some(novel => novel.id === projectId))) return invalidLibrary();
-          const novels = [];
-          for (const novel of base.novels) {
-            if (!deleted.has(novel.id)) novels.push(changes.get(novel.id) ?? novel);
-            changes.delete(novel.id);
-          }
-          value = {...base,novels:[...novels,...changes.values()],collections,editorAppearance};
-        }
-        for (const field of ['view', 'navigation', 'location']) {
-          if (Object.hasOwn(body, field)) value[field] = body[field];
-        }
-        if (!validCloudLibrary(value)) return invalidLibrary();
-        const serialized = JSON.stringify(value);
-        const raw = new Blob([serialized]);
-        const overhead = JSON.stringify({ revision, snapshot: null }).length - 4;
-        if (raw.size + overhead > librarySaveLimit) return libraryTooLarge();
-        compressed = await compressLibrarySnapshot(raw);
-        value = serialized;
+      const conflict = () => json({error:'A newer library revision is available.',conflict:true},409);
+      if (!noteSave && !projectSave && !record?.snapshot_key?.endsWith('-index.json')) {
+        // Existing clients can continue sending self-contained snapshots.
+        const staged = [];
+        const saved = await writeSnapshot(body.snapshot, revision, compressed, undefined, {staged});
+        if (!saved) await Promise.allSettled(staged.map(key => env.BUCKET.delete(key)));
+        return saved ? json(saved) : conflict();
       }
-      const saved = await writeSnapshot(value, body.revision, compressed, noteSave || projectSave ? body.writeId : undefined);
-      return saved?json(saved):json({error:'A newer library revision is available.',conflict:true},409);
+      const stored = await storage.state();
+      const results = saved => saved ? json(saved) : conflict();
+      if (!noteSave && !projectSave) {
+        const {novels, ...metadata} = body.snapshot;
+        return results(await writeIndex(metadata, novels.map(projectEntry)));
+      }
+      const metadata = {...stored.metadata};
+      for (const field of ['view', 'navigation', 'location']) {
+        if (Object.hasOwn(body, field)) metadata[field] = body[field];
+      }
+      if (projectSave) {
+        const {upsert, remove, collections, editorAppearance} = body;
+        if (!Array.isArray(upsert) || !Array.isArray(remove) || !Array.isArray(collections) ||
+            !validCloudLibrary({novels:upsert,collections:[]}) ||
+            !remove.every(projectId => typeof projectId === 'string' && libraryProjectId.test(projectId))) return invalidLibrary();
+        const before = new Set(stored.projects.map(entry => entry.card.id));
+        const changed = new Set(upsert.map(novel => novel.id));
+        if (new Set(remove).size !== remove.length || remove.some(id => changed.has(id) || !before.has(id))) return invalidLibrary();
+        const entries = mergeProjectEntries(stored.projects, upsert, remove);
+        Object.assign(metadata, {collections, editorAppearance});
+        if (!validCloudLibraryMetadata(metadata, new Set(entries.map(entry => entry.card.id)))) return invalidLibrary();
+        return results(await writeIndex(metadata, entries, body.writeId));
+      }
+      const updates = new Map();
+      const incoming = new Map();
+      for (const project of body.notePatch.projectTimes) incoming.set(project.projectId, {notes: [], projectTimes: [project]});
+      for (const edit of body.notePatch.notes) incoming.get(edit.projectId).notes.push(edit);
+      const unsupported = () => json({error:'These note changes require a project save.',notePatchUnsupported:true},422);
+      for (const entry of stored.projects) {
+        const patch = incoming.get(entry.card.id);
+        if (!patch) continue;
+        const {base, current} = await storage.project(entry);
+        const value = applyLibraryNotePatch({novels:[current]}, patch);
+        if (!value) return unsupported();
+        if (!validCloudLibrary({...value,collections:[]})) return invalidLibrary();
+        updates.set(entry.card.id, {patch, base, current, next:value.novels[0]});
+      }
+      if (updates.size !== incoming.size) return unsupported();
+      const updateNotes = async put => {
+        const entries = [];
+        for (const entry of stored.projects) {
+          const edit = updates.get(entry.card.id);
+          entries.push(edit ? await storage.patchProject(entry, edit.patch, edit.next, edit.base, edit.current, put) : entry);
+        }
+        return entries;
+      };
+      return results(await writeIndex(metadata, null, body.writeId, updateNotes));
     }
     const match = url.pathname.match(/^\/api\/library\/files\/([a-zA-Z0-9_-]{1,128})(?:\/([a-zA-Z0-9_-]{1,128}))?$/);
     if (!match) return json({ error: 'Not found.' }, 404);
     const [, projectId, fileId] = match;
-    if (!(await readSnapshot()).novels.some(n => n.id === projectId)) return json({ error: 'Project not found.' }, 404);
+    if (!(await storage.state()).projects.some(entry => entry.card.id === projectId)) return json({ error: 'Project not found.' }, 404);
     const filePrefix = prefix + 'files/' + projectId + '/';
     if (request.method === 'GET' && fileId) {
       const object = await env.BUCKET.get(filePrefix + fileId);

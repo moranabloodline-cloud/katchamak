@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-05 — Čuvanje po belešci.** Zapis biblioteke upućuje na pojedinačne projekte i dopune beleški. Izmena postojeće beleške ne prepisuje biblioteku. Stari zapisi se otvaraju u istom formatu i prelaze na novi raspored pri sledećoj podržanoj izmeni.
+
 > **2026-12-05 — Čuvanje velikih biblioteka.** Granica za zapis biblioteke je 32 MiB. Izolovani projekat od 22 MiB prošao je čuvanje beleške sa slikom i Binder linkom, ponovno otvaranje i zaštitu revizije.
 
 > **2026-12-05 — Originalne slike uz Gallery pregled.** Original se može pridružiti postojećoj slici i čuva se kao projektni prilog. U belešci se original učitava po potrebi uz sačuvan pregled.
@@ -1074,6 +1076,11 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-05 — Čuvanje po belešci
+
+- Odvojeni R2 zapisi za projekte i izmene beleški uz isti atomski pokazivač revizije. Prelazak čuva prethodni snapshot i identitete beleški i projekata.
+- Slike, referencirani originali, linkovi, lokalni oporavak i Project API koriste postojeće ugovore. Granica od 32 MiB odnosi se na jedan zahtev, bez zbirnog limita zapisa biblioteke. Cloud kvota ostaje 10 GB.
 
 ### 2026-12-05 — Originalne slike uz Gallery pregled
 

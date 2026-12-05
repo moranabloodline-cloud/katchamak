@@ -7,7 +7,7 @@ import { create } from 'zustand';
 import { useMemo } from 'react';
 import { toast } from 'sonner';
 import { useKachamak, isUsableBackup, normalizeNovelSections, exportNovelJson } from './store';
-import { librarySaveLimit, librarySaveLimitMiB } from './cloud-library-limits';
+import { libraryRequestLimit, libraryRequestLimitMiB } from './cloud-library-limits';
 import { validCloudLibrary } from './cloud-write-validation.mjs';
 import { createLibraryNotePatch, type LibraryNotePatch } from './cloud-note-patch.mjs';
 import { useCollections, type Collection } from './collections-store';
@@ -69,11 +69,14 @@ let refreshController: AbortController | null = null;
 let snapshotDirty=true,cachedSnapshot='';
 const serializeLibrary = ({novels,collections,editorAppearance}: LibraryContent) =>
   JSON.stringify({novels,collections,editorAppearance});
+function editorAppearanceFromState({editorFont:font,editorSize:size,editorSpacing:spacing,pageFormat:page,editorSpellCheck:spellCheck}: ReturnType<typeof useKachamak.getState>): EditorAppearance {
+  return {font,size,spacing,page,spellCheck};
+}
 // Only content and account-wide editor appearance participate in cloud dirty checks.
 const snapshot = () => {
   if(subscribed&&!snapshotDirty)return cachedSnapshot;
-  const {novels,editorFont:font,editorSize:size,editorSpacing:spacing,pageFormat:page,editorSpellCheck:spellCheck}=useKachamak.getState();
-  cachedSnapshot=serializeLibrary({novels,collections:useCollections.getState().collections,editorAppearance:{font,size,spacing,page,spellCheck}});
+  const state = useKachamak.getState();
+  cachedSnapshot=serializeLibrary({novels:state.novels,collections:useCollections.getState().collections,editorAppearance:editorAppearanceFromState(state)});
   snapshotDirty=false;
   return cachedSnapshot;
 };
@@ -102,11 +105,17 @@ function snapshotWithNavigation(value: string) {
   // Add the latest navigation to a real save without re-encoding the manuscript.
   return value.slice(0,-1) + ',' + JSON.stringify(snapshotNavigation()).slice(1);
 }
-// Check a whole upload before changing the book, including the other books in its cloud save.
-export function checkGalleryUploadSize(entries:import('./gallery').GalleryEntry[],replaced?:import('./gallery').GalleryEntry) {
+// Check this project's upload request without counting other saved projects.
+export function checkGalleryUploadSize(projectId: string, entries:import('./gallery').GalleryEntry[],replaced?:import('./gallery').GalleryEntry) {
   if (!isWebSession() || deviceMode) return;
-  const bytes = new Blob([snapshotWithNavigation(snapshot()),JSON.stringify(entries)]).size-(replaced?new Blob([JSON.stringify(replaced)]).size:0);
-  if (bytes + 128 > librarySaveLimit) throw new Error(`These images would exceed the ${librarySaveLimitMiB} MiB account library save limit. Choose fewer or smaller images.`);
+  const state = useKachamak.getState();
+  const project = state.novels.find(novel => novel.id === projectId);
+  if (!project) return;
+  const {collections} = useCollections.getState();
+  const editorAppearance = editorAppearanceFromState(state);
+  const bytes = new Blob([JSON.stringify({upsert:[project],collections,editorAppearance,...snapshotNavigation()}),JSON.stringify(entries)]).size -
+    (replaced ? new Blob([JSON.stringify(replaced)]).size : 0);
+  if (bytes + 128 > libraryRequestLimit) throw new Error(`These images would exceed the ${libraryRequestLimitMiB} MiB limit for one project save request. Choose fewer or smaller images.`);
 }
 const fail = (error: unknown) => useWebLibrary.setState({ busy: false, pending: snapshot() !== saved, error: error instanceof Error ? error.message : String(error) });
 

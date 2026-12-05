@@ -169,7 +169,7 @@ export async function demoLibraryApi({request,env,account,prefix,revision,readSn
     if(!request.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'JSON required.'},415);
     const raw=await request.text();if(raw.length>1024)return json({error:'Invalid demo request.'},400);
     let body;try{body=JSON.parse(raw);}catch{return json({error:'Invalid JSON.'},400);}
-    const snapshot=await readSnapshot(),source=snapshot.novels.find(n=>n.id===body.projectId);
+    const snapshot=await readSnapshot(body.projectId),source=snapshot.novels.find(n=>n.id===body.projectId);
     if(!source||(source.demo&&!source.demo.source)||!/morrigan/i.test(source.title))return json({error:'Choose the original Morrigan’s Ocean project from your library.'},400);
     const version=Math.max(Date.now(),(catalog?.version??0)+1),{novel,chapterCount}=prepareMorriganDemo(source,version);
     const base=`shared-demos/${MORRIGAN_DEMO_KEY}/${crypto.randomUUID()}/`;
@@ -177,7 +177,6 @@ export async function demoLibraryApi({request,env,account,prefix,revision,readSn
     await env.BUCKET.put(base+'project.json',JSON.stringify(novel),{httpMetadata:{contentType:'application/json'}});
     const updatedSource={...novel,trash:source.trash,demo:{...novel.demo,source:true},updatedAt:Date.now()};
     snapshot.novels=snapshot.novels.map(n=>n.id===source.id?updatedSource:n.demo?.key===MORRIGAN_DEMO_KEY?{...n,archived:true}:n);
-    if(new TextEncoder().encode(JSON.stringify(snapshot)).length>20*1024*1024)return json({error:'This demo exceeds the library save limit. Existing projects were preserved.'},413);
     const saved=await writeSnapshot(snapshot,revision);if(!saved)return json({error:'Another window saved newer changes. Retry publishing.',conflict:true},409);
     await q('INSERT INTO demo_catalog (demo_key,object_key,title,version) VALUES (?,?,?,?) ON CONFLICT(demo_key) DO UPDATE SET object_key=excluded.object_key,title=excluded.title,version=excluded.version',MORRIGAN_DEMO_KEY,base+'project.json',novel.title,version).run();
     await q('INSERT INTO account_audit (id,actor,target,action,detail,created_at) VALUES (?,?,?,?,?,?)',crypto.randomUUID(),account.id,MORRIGAN_DEMO_KEY,'demo.publish',JSON.stringify({version,chapterCount}),Date.now()).run();
@@ -212,7 +211,6 @@ export async function demoLibraryApi({request,env,account,prefix,revision,readSn
     novels:[...snapshot.novels.map(n=>n.id===previous?.id?{...n,archived:true}:n),novel],
     collections:snapshot.collections.map(c=>previous&&c.projectIds.includes(previous.id)?{...c,projectIds:[...c.projectIds,novel.id]}:c),
   };
-  if(new Blob([JSON.stringify(updated)]).size>20*1024*1024)return json({...result(),demoUnavailable:'The updated demo cannot fit within this library’s save limit.'});
   await copyDemoFiles(env.BUCKET,catalog.object_key.slice(0,-'project.json'.length)+'files/',prefix+'files/'+novel.id+'/');
   const saved=await writeSnapshot(updated,revision);
   if(!saved)return json({error:'Another window saved newer changes. Retry opening the library.',conflict:true},409);

@@ -276,7 +276,7 @@ export function GalleryCanvas({novel,folderId,openFolder,setDrag,inspector,edit}
         const image=await readHomepageImage(file);
         additions.push({kind:'image',id:uid(),name:file.name.slice(0,255),parentId:folderId,image});
       }
-      checkGalleryUploadSize(additions);
+      checkGalleryUploadSize(novel.id,additions);
       editGallery(novel.id,{type:'add',entries:additions});
     } catch(e) {setTransferError(e instanceof Error?e.message:'The images could not be added.');}
     finally {setUploading(false);}
@@ -288,7 +288,7 @@ export function GalleryCanvas({novel,folderId,openFolder,setDrag,inspector,edit}
     setUploading(true);setTransferError('');
     try{
       const image=await readGalleryReplacement(file);
-      checkGalleryUploadSize([{...item,image}],item);
+      checkGalleryUploadSize(novel.id,[{...item,image}],item);
       editGallery(novel.id,{type:'replace',id:item.id,previous:item.image,image});
     }catch(e){setTransferError(e instanceof Error?e.message:'The image could not be replaced.');}
     finally{setUploading(false);}

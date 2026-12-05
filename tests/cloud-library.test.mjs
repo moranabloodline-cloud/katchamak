@@ -4,7 +4,7 @@ import {migrateLibraryArtwork} from '../src/lib/kachamak/migrate-gallery-images.
 import {calendarPreset} from '../src/lib/kachamak/story-calendar.ts';
 import { Database } from 'bun:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
-import {librarySaveLimit} from '../src/lib/kachamak/cloud-library-limits.ts';
+import {libraryRequestLimit} from '../src/lib/kachamak/cloud-library-limits.ts';
 import {createLibraryNotePatch} from '../src/lib/kachamak/cloud-note-patch.mjs';
 import { gzipSync } from 'node:zlib';
 import { Window } from 'happy-dom';
@@ -15,10 +15,10 @@ globalThis.accountApi = accountApi;
 const sql = new Database(':memory:');
 for (const file of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort()) for (const statement of readFileSync('drizzle/'+file,'utf8').split('--> statement-breakpoint')) if (statement.trim()) sql.exec(statement);
 const DB = { prepare(query) { let values=[]; const statement={bind(...v){values=v;return statement;},async run(){const r=sql.query(query).run(...values);return {meta:{changes:r.changes}};},async first(){return sql.query(query).get(...values);},async all(){return {results:sql.query(query).all(...values)};}};return statement;} };
-const objects = new Map(); let failPut=false;
+const objects = new Map(); let failPut=false, failIndex=false;
 const BUCKET = {
  async put(key,data,options={}) {
-   if(failPut)throw new Error('simulated outage');
+   if(failPut || failIndex && key.endsWith('-index.json'))throw new Error('simulated outage');
    const prior=objects.get(key), condition=options.onlyIf;
    if ((condition?.etagDoesNotMatch==='*' && prior) ||
        (condition?.etagMatches && condition.etagMatches!==prior?.etag)) return null;
@@ -562,18 +562,19 @@ assert.equal(upgradedAccount.snapshot.novels[0].sections.binder[0].content,'<p>C
 await cloud.reloadWebLibrary();
 await cloud.saveWebLibrary();
 assert.equal((await (await call(b)).json()).revision,upgradedAccount.revision,'Reload never migrates the same artwork twice');
+const gzipAccount = 'gzip-legacy@test.local';
 const compressedFixture = structuredClone(snapshot);
 compressedFixture.novels[0].sections.binder[0].content = '<p>Rukopis: čćš žđ — 🌊</p>';
 const compressedBytes = gzipSync(JSON.stringify(compressedFixture));
-const beforeCompressedSave = await (await call(a)).json();
+const beforeCompressedSave = await (await call(gzipAccount)).json();
 const objectCountBeforeCompressedSave = objects.size;
 const postCompressed = (body, revision = String(beforeCompressedSave.revision)) => cloudLibraryApi(new Request('https://test.local/api/library', {
   method: 'POST',
   headers: {
     'Origin': 'https://test.local',
-    'oai-authenticated-user-id': a,
-    'oai-authenticated-user-email': a,
-    'X-Katchamak-Account': a,
+    'oai-authenticated-user-id': gzipAccount,
+    'oai-authenticated-user-email': gzipAccount,
+    'X-Katchamak-Account': gzipAccount,
     'X-Katchamak-Revision': revision,
     'Content-Type': 'application/vnd.katchamak.snapshot+gzip',
   },
@@ -582,20 +583,20 @@ const postCompressed = (body, revision = String(beforeCompressedSave.revision)) 
 assert.equal((await postCompressed(compressedBytes, '')).status, 400);
 assert.equal((await postCompressed(Buffer.from('not gzip'))).status, 400);
 assert.equal((await postCompressed(compressedBytes.subarray(0, -4))).status, 400);
-assert.equal((await postCompressed(gzipSync(' '.repeat(librarySaveLimit)))).status, 413);
+assert.equal((await postCompressed(gzipSync(' '.repeat(libraryRequestLimit)))).status, 413);
 assert.equal(objects.size, objectCountBeforeCompressedSave);
-assert.deepEqual(await (await call(a)).json(), beforeCompressedSave);
+assert.deepEqual(await (await call(gzipAccount)).json(), beforeCompressedSave);
 const compressedSave = await postCompressed(compressedBytes);
 assert.equal(compressedSave.status, 200);
 assert.equal((await compressedSave.json()).revision, beforeCompressedSave.revision + 1);
 assert.equal((await postCompressed(compressedBytes)).status, 409);
-assert.deepEqual((await (await call(a)).json()).snapshot, compressedFixture);
+assert.deepEqual((await (await call(gzipAccount)).json()).snapshot, compressedFixture);
 
-const savedKey = sql.query('SELECT snapshot_key FROM cloud_libraries WHERE account_id = ?').get(a).snapshot_key;
+const savedKey = sql.query('SELECT snapshot_key FROM cloud_libraries WHERE account_id = ?').get(gzipAccount).snapshot_key;
 assert.match(savedKey, /\.json\.gz$/);
 assert.deepEqual(objects.get(savedKey).data, compressedBytes);
 assert.equal(objects.get(savedKey).httpMetadata.contentEncoding, 'gzip');
-assert.equal((await (await call(a, '/api/library?revision=' + (beforeCompressedSave.revision + 1))).json()).unchanged, true);
+assert.equal((await (await call(gzipAccount, '/api/library?revision=' + (beforeCompressedSave.revision + 1))).json()).unchanged, true);
 
 console.log('Cloud storage passed: migrations, authenticated isolation, CSRF, nested library, Unicode manuscript roundtrip, attachments, failed-save recovery, two-view refresh, conflict preservation and gzip snapshots.');
 
@@ -688,39 +689,121 @@ try {
 console.log('Library overview passed: authenticated covers, single-project hydration, safe partial saves, concurrent edits, local recovery and received copies.');
 
 
-// Exercise the real account-library API against a synthetic library above the old ceiling.
+// Start with an existing library, migrate lazily, then grow beyond the old total limit.
 {
   const largeAccount = 'large-library@test.local';
+  const path = '/api/library';
   const largeNovel = structuredClone(novel);
   largeNovel.sections.binder[0].content = '<p>' + 'a'.repeat(22 * 1024 * 1024) + '</p>';
-  const largePlanningNote = {
-    id: 'large-library-report', title: 'Synthetic report', children: [], kind: 'doc',
-    content: '<p>Draft.</p>', synopsis: '<p>Preserved synopsis</p>', notes: '<p>Preserved prompt</p>',
-    status: '', label: '', createdAt: 1, updatedAt: 1,
+  const plan = {
+    id:'large-library-report', title:'Synthetic report', children:[], kind:'doc',
+    content:'<p>Draft.</p>', synopsis:'<p>Preserved synopsis</p>', notes:'<p>Preserved prompt</p>',
+    status:'', label:'', createdAt:1, updatedAt:1,
   };
-  largeNovel.sections.planning = [largePlanningNote];
-  const largeSnapshot = {novels: [largeNovel], collections: []};
-  assert.equal((await call(largeAccount, '/api/library', 'POST', {revision: 0, snapshot: largeSnapshot})).status, 200);
-  const revised = structuredClone(largeSnapshot);
-  revised.novels[0].sections.planning[0].content =
-    '<p>Saved in a large library <a href="#note/note-1" data-katchamak-note="note-1">Binder</a></p>' +
-    '<img src="data:image/png;base64,aGVsbG8=" alt="Test illustration">';
-  revised.novels[0].sections.planning[0].updatedAt = 2;
-  const notePatch = createLibraryNotePatch(largeSnapshot, revised);
-  assert.ok(notePatch);
-  const saveNote = () => cloudLibraryApi(new Request('https://test.local/api/library', {
-    method: 'POST',
-    headers: {
-      Origin: 'https://test.local', 'oai-authenticated-user-id': largeAccount,
-      'oai-authenticated-user-email': largeAccount, 'X-Katchamak-Account': largeAccount,
-      'Content-Type': 'application/vnd.katchamak.notes+json',
+  const reference = {...plan,id:'large-reference',title:'Large reference'};
+  largeNovel.sections.planning = [plan,reference];
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+gXukAAAAASUVORK5CYII=';
+  const initial = {novels:[largeNovel], collections:[{id:'large-collection',name:'Drafts',projectIds:[largeNovel.id],parentId:null}]};
+  const pointer = () => sql.query('SELECT snapshot_key FROM cloud_libraries WHERE account_id = ?').get(largeAccount).snapshot_key;
+  const index = () => JSON.parse(objects.get(pointer()).data);
+  const projectPath = id => path + '/projects/' + id;
+  const entry = id => index().projects.find(entry => entry.card.id === id);
+  const request = (format, data, revision, writeId = crypto.randomUUID()) => cloudLibraryApi(new Request('https://test.local'+path, {
+    method:'POST',
+    headers:{
+      Origin:'https://test.local', 'oai-authenticated-user-id':largeAccount,
+      'oai-authenticated-user-email':largeAccount, 'X-Katchamak-Account':largeAccount,
+      'Content-Type':'application/vnd.katchamak.'+format+'+json',
     },
-    body: JSON.stringify({revision: 1, writeId: crypto.randomUUID(), notePatch}),
+    body:JSON.stringify({revision,writeId,...data}),
   }), env);
-  assert.equal((await saveNote()).status, 200);
-  assert.equal((await saveNote()).status, 409);
-  const reopened = await (await call(largeAccount)).json();
-  assert.equal(reopened.revision, 2);
-  assert.deepEqual(reopened.snapshot, revised);
-  console.log('Large library passed: 22 MiB snapshot, note patch with image and Binder link, revision conflict and exact reload.');
+  assert.equal((await call(largeAccount,path,'POST',{revision:0,snapshot:initial})).status,200);
+  const legacyPointer = pointer();
+  const migrated = {
+    ...largeNovel,
+    sections:{...largeNovel.sections,planning:[{...plan,content:'<p>First edit of the legacy note.</p>'},reference]},
+  };
+  const migratedSnapshot = {...initial,novels:[migrated]};
+  assert.equal((await request('notes',{notePatch:createLibraryNotePatch(initial,migratedSnapshot)},1)).status,200);
+  assert.ok(objects.has(legacyPointer), 'Migration retains the original snapshot');
+  assert.deepEqual((await (await call(largeAccount,projectPath(largeNovel.id))).json()).project,migrated);
+  const imageFile = Buffer.from(png,'base64');
+  const upload = new FormData();
+  upload.set('file',new File([imageFile],'original.png',{type:'image/png'}));
+  upload.set('galleryOriginal','1');
+  const filesPath = path + '/files/' + largeNovel.id;
+  const original = await (await call(largeAccount,filesPath,'POST',upload)).json();
+
+  const second = newNovel('Unrelated large project','Fixture');
+  second.sections.binder = [{...largeNovel.sections.binder[0],content:'<p>'+'b'.repeat(18 * 1024 * 1024)+'</p>'}];
+  const structuralChange = {upsert:[second],remove:[],collections:initial.collections};
+  assert.equal((await request('projects',structuralChange,2)).status,200);
+  const firstBase = entry(largeNovel.id).base;
+  const secondBase = entry(second.id).base;
+  const before = {novels:[migrated,second],collections:initial.collections};
+  assert.ok(new Blob([JSON.stringify(before)]).size > libraryRequestLimit);
+
+  let saved = before;
+  let revision = 3;
+  for (let edit = 0; edit < 14; edit++) {
+    const nextPlan = {...plan,content:
+      '<p>Pass '+edit+' <a href="#note/note-1" data-katchamak-note="note-1">Binder</a></p>' +
+      '<img src="data:image/png;base64,'+png+'" alt="Test image">',updatedAt:edit+2};
+    const next = {...saved,novels:[{...largeNovel,sections:{...largeNovel.sections,planning:[nextPlan,reference]}},second]};
+    const notePatch = createLibraryNotePatch(saved,next);
+    assert.ok(notePatch);
+    const oldKeys = new Set(objects.keys());
+    const writeId = crypto.randomUUID();
+    const response = await request('notes',{notePatch},revision,writeId);
+    assert.deepEqual(await response.json().then(({revision,writeId})=>({revision,writeId})),{revision:revision+1,writeId});
+    const newKeys = [...objects.keys()].filter(key=>!oldKeys.has(key));
+    assert.ok(newKeys.every(key=>/-notes\.json$|-index\.json$/.test(key)), 'Note writes never upload a project or the library');
+    assert.equal(newKeys.length,edit===11 ? 3 : 2,'Ordinary edits upload a patch and index; compaction only folds prior note changes');
+    assert.equal(entry(largeNovel.id).base,firstBase);
+    assert.equal(entry(second.id).base,secondBase);
+    const confirmed = await (await call(largeAccount,path+'?revision='+revision+'&writeId='+writeId)).json();
+    assert.equal(confirmed.confirmedWrite,true,'Lost response can be confirmed after segmented save');
+    assert.equal((await request('notes',{notePatch},revision)).status,409);
+    saved = next;
+    revision++;
+  }
+
+  const reopen = await (await call(largeAccount,projectPath(largeNovel.id))).json();
+  assert.deepEqual(reopen.project,saved.novels[0],'Text, image, link, Synopsis, Notes and other project data survive');
+  assert.deepEqual((await (await call(largeAccount,projectPath(second.id))).json()).project,second);
+  assert.deepEqual((await (await call(largeAccount,path)).json()).snapshot,saved,'Full legacy read includes both large projects');
+  const overview = await (await call(largeAccount,path+'?overview=1')).json();
+  assert.deepEqual(overview.snapshot.novels,[]);
+  assert.deepEqual(overview.projectIndex.map(card=>card.id),[largeNovel.id,second.id]);
+  const originalDownload = await call(largeAccount,filesPath+'/'+original.id);
+  assert.equal(originalDownload.headers.get('Content-Type'),'image/png');
+  assert.deepEqual(Buffer.from(await originalDownload.arrayBuffer()),imageFile);
+  assert.equal((await call(third,filesPath+'/'+original.id)).status,404);
+
+  const valid = structuredClone(saved);
+  valid.novels[0].sections.planning[0].content += '<p>Failed write fixture.</p>';
+  const notePatch = createLibraryNotePatch(saved,valid);
+  const stable = pointer();
+  const stableObjects = objects.size;
+  failIndex = true;
+  try { assert.equal((await request('notes',{notePatch},revision)).status,503); }
+  finally { failIndex = false; }
+  assert.equal(pointer(),stable,'A storage error leaves the last confirmed revision intact');
+  assert.equal(objects.size,stableObjects,'A failure before publication discards the staged note write');
+  const invalid = {...notePatch,notes:[{...notePatch.notes[0],noteId:'missing-note'}]};
+  assert.equal((await request('notes',{notePatch:invalid},revision)).status,422);
+  assert.equal(pointer(),stable);
+  assert.deepEqual((await (await call(largeAccount,projectPath(largeNovel.id))).json()).project,saved.novels[0]);
+
+  const grown = structuredClone(saved);
+  grown.novels[0].sections.planning[1].content = '<p>' + 'z'.repeat(11 * 1024 * 1024) + '</p>';
+  assert.ok(new Blob([JSON.stringify(grown.novels[0])]).size > libraryRequestLimit);
+  assert.equal((await request('notes',{notePatch:createLibraryNotePatch(saved,grown)},revision)).status,200);
+  const final = structuredClone(grown);
+  final.novels[0].sections.planning[0].content += '<p>Edit after single project exceeded old limit.</p>';
+  assert.equal((await request('notes',{notePatch:createLibraryNotePatch(grown,final)},revision+1)).status,200);
+  assert.equal(entry(largeNovel.id).base,firstBase);
+  assert.equal(entry(second.id).base,secondBase);
+  assert.deepEqual((await (await call(largeAccount,projectPath(largeNovel.id))).json()).project,final.novels[0]);
+  console.log('Segmented library passed: 51 MiB library, 33 MiB project, 16 note edits, attachments, links, metadata, revision guard and recovery.');
 }

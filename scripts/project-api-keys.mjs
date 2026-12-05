@@ -1,5 +1,6 @@
 import { paragraphs } from './note-paragraphs.mjs';
 import { projectCloudApi } from './project-cloud-runtime.mjs';
+import { openStoredLibrary, savedLibraryKey } from './library-storage.mjs';
 
 const privateHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
 const productionOrigin = 'https://app.draftopus.com';
@@ -69,7 +70,14 @@ async function legacyProject(env, owner, projectId) {
   if (!row?.snapshot_key) return null;
   const prefix = 'accounts/' + await digest(encode(owner)) + '/library/';
   const key = row.snapshot_key;
-  if (!key.startsWith(prefix) || !/^[\w.-]+\.json(?:\.gz)?$/.test(key.slice(prefix.length))) throw new ProjectFault(unavailableReason);
+  if (!savedLibraryKey(key, prefix)) throw new ProjectFault(unavailableReason);
+  if (key.endsWith('-index.json')) {
+    const novel = await openStoredLibrary(env.BUCKET, prefix, key).loadProject(projectId);
+    if (novel && new Blob([JSON.stringify(novel)]).size > maxProjectBytes) {
+      throw new ProjectFault('This project exceeds the project API size limit.', 413);
+    }
+    return novel;
+  }
   const object = await env.BUCKET?.get(key);
   if (!object?.body) throw new ProjectFault(unavailableReason);
   const stream = key.endsWith('.gz') ? object.body.pipeThrough(new DecompressionStream('gzip')) : object.body;

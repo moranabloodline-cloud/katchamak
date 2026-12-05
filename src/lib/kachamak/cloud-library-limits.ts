@@ -1,3 +1,3 @@
-// Bound decoded JSON because the Sites Worker still reads the library snapshot in memory.
-export const librarySaveLimitMiB = 32;
-export const librarySaveLimit = librarySaveLimitMiB * 1024 * 1024;
+// Bound incoming JSON per request. Stored libraries span independent objects.
+export const libraryRequestLimitMiB = 32;
+export const libraryRequestLimit = libraryRequestLimitMiB * 1024 * 1024;
