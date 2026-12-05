@@ -107,7 +107,7 @@
   .detailMain { min-height:0; }
   .activity { border-left:0; border-top:1px solid var(--border); }
 }
-@media (width < 48rem) {
+@media (max-width: 47.999rem) {
   .keyboardDialog {
     top: calc(var(--workspace-phone-top, 0px) + var(--workspace-phone-height, 100dvh) / 2);
     max-height: calc(var(--workspace-phone-height, 100dvh) - 1rem);

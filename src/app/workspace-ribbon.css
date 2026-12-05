@@ -141,7 +141,7 @@ html[data-theme="light"] .workspace-status-modes button[aria-pressed="true"] { c
   }
 }
 
-@media (width < 48rem) {
+@media (max-width: 47.999rem) {
   [data-workspace] {
     position: fixed;
     inset-inline: 0;

@@ -164,7 +164,7 @@ export function SplitEditors({ section }: { section: SectionKey }) {
             active ? "opacity-100" : "opacity-0"
           }`}
         />
-        <div className="flex min-h-0 flex-1 flex-col" style={{ zoom }}>
+        <div className="flex min-h-0 flex-1 flex-col" style={{ zoom, "--workspace-canvas-zoom": zoom } as CSSProperties}>
           {hit && !hit.node.kanban ? (
             <EditorPage key={hit.node.id} node={hit.node} section={hit.section} />
           ) : (

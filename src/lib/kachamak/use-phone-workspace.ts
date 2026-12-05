@@ -2,7 +2,8 @@
 
 import {useSyncExternalStore} from 'react';
 
-const phoneQuery = '(width < 48rem)';
+// Use the legacy media-query syntax on iOS Safari versions that predate media ranges.
+const phoneQuery = '(max-width: 47.999rem)';
 
 function subscribe(onChange: () => void) {
   const media = window.matchMedia(phoneQuery);

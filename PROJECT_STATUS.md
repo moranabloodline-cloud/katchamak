@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-05 — Binder na pravom iPhoneu.** Safari 17 je u izdanju 648 pri fokusu uvećavao editor sa manjom veličinom teksta i sklanjao Save van ekrana. Veličina elementa koji prima fokus sada sprečava automatsko uvećanje, dok telo beleške koristi izabranu tipografiju. Mobilni prikaz koristi upit koji podržavaju i starije verzije Safarija.
+
 > **2026-12-05 — Visina Kanban dijaloga u WebKitu.** Položaj i maksimalna visina se prilagođavaju odmah kad tastatura promeni vidljivi deo ekrana.
 
 > **2026-12-05 — Mobilna tastatura u radnom prostoru.** Radna površina i Kanban dijalozi prate vidljivi deo ekrana. Donje komande ostaju dostupne, a telo kartice se skroluje ispod zaglavlja.
@@ -1061,6 +1063,11 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
 
 - WebKit je pri otvaranju tastature tokom postojećeg prelaza od 200 ms animirao položaj i maksimalnu visinu dijaloga. Mobilni prelaz sada obuhvata samo providnost. Cancel i Add card odmah su u raspoloživom prostoru.
 - Provera koristi objavljene resurse bez keša u desktop WebKitu, simuliranu tastaturu i izolovane podatke. Položaj komandi proverava se tokom smanjenja vidljive visine.
+
+### 2026-12-05 — Fokus editora u iPhone Safariju
+
+- Na izolovanom projektu iPhone 15 sa Safarijem 17 reprodukovao je sklanjanje dugmeta Save pri otvaranju tastature. Ispravka je na iPhoneu 12 zadržala Save iznad tastature, a probni unos je ostao sačuvan posle ponovnog učitavanja.
+- Na iPhoneu 15 Plus sa Safarijem 17 komande Cancel i Add card bile su dostupne tokom unosa naslova i opisa. Provereno je dodavanje kartice i zatvaranje obrasca preko Cancel.
 
 ### 2026-12-05 — Kucanje u Binderu i Kanbanu na telefonu
 

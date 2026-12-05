@@ -582,6 +582,20 @@ html[data-theme="light"] .kachamak-editor { --editor-web-link: #1d4ed8; }
   font-family: inherit !important;
   font-size: inherit !important;
 }
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 47.999rem) {
+    /* iOS uses the editing host's rendered font size to decide whether to zoom on focus. */
+    [data-document-page] .kachamak-editor[contenteditable="true"] {
+      font-size: max(var(--note-body-size), calc(16px / var(--workspace-canvas-zoom, 1)));
+    }
+    [data-document-page] .kachamak-editor[contenteditable="true"] > :is(p,div,ul,ol,li,table,blockquote,span,font,a,strong,b,em,i,u,s):not([data-editor-typography],[data-draftopus-size],[data-draftopus-paste="source"]) {
+      font-size: var(--note-body-size) !important;
+    }
+    [data-document-page] .kachamak-editor[contenteditable="true"] > :is(hr,pre,figure) {
+      font-size: var(--note-body-size);
+    }
+  }
+}
 .note-prose .kachamak-editor a[href^="#note/"] {
   text-decoration: underline dotted var(--note-link-line) 1px !important;
   text-underline-offset: .13em;
