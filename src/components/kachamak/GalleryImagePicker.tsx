@@ -1,6 +1,6 @@
 'use client';
 
-import {useState, type ReactNode} from 'react';
+import {useEffect, useState, type ReactNode} from 'react';
 import {ChevronRight, Folder, Images, Search} from 'lucide-react';
 import {Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger} from '@/components/ui/dialog';
 import {galleryPath, type GalleryEntry} from '@/lib/kachamak/gallery';
@@ -8,24 +8,36 @@ import {galleryImageRef} from '@/lib/kachamak/project-image';
 import type {Novel} from '@/lib/kachamak/types';
 
 type Props = {
-  novel?:Novel; books?:Novel[]; children?:ReactNode; open?:boolean; onOpenChange?:(open:boolean)=>void;
+  novel?:Novel; books?:Pick<Novel,'id'|'title'|'gallery'>[]; loadBook?:(id:string)=>Promise<Novel>;
+  children?:ReactNode; open?:boolean; onOpenChange?:(open:boolean)=>void;
   onPick:(ref:string,item:Extract<GalleryEntry,{kind:'image'}>)=>void;
 };
-export function GalleryImagePicker({novel,books,children,open,onOpenChange,onPick}:Props) {
+export function GalleryImagePicker({novel,books,loadBook,children,open,onOpenChange,onPick}:Props) {
   const [localOpen,setLocalOpen]=useState(false);
   const show=(value:boolean)=>{setLocalOpen(value);onOpenChange?.(value);};
   return <Dialog open={open??localOpen} onOpenChange={show}>
     {children&&<DialogTrigger asChild>{children}</DialogTrigger>}
     {(open??localOpen)&&<DialogContent aria-describedby={undefined} className="flex max-h-[85dvh] flex-col sm:max-w-2xl">
       <DialogHeader><DialogTitle>Choose from Gallery</DialogTitle></DialogHeader>
-      <GalleryBrowser key={novel?.id??'library'} novel={novel} books={books} onPick={(ref,item)=>{onPick(ref,item);show(false);}}/>
+      <GalleryBrowser key={novel?.id??'library'} novel={novel} books={books} loadBook={loadBook} onPick={(ref,item)=>{onPick(ref,item);show(false);}}/>
     </DialogContent>}
   </Dialog>;
 }
 
-function GalleryBrowser({novel,books,onPick}:Pick<Props,'novel'|'books'|'onPick'>) {
+function GalleryBrowser({novel,books,loadBook,onPick}:Pick<Props,'novel'|'books'|'loadBook'|'onPick'>) {
   const [bookId,setBookId]=useState(books?.[0]?.id);
-  const book=novel??books?.find(entry=>entry.id===bookId);
+  const [loaded,setLoaded]=useState<Novel>();
+  const [failed,setFailed]=useState<string>();
+  const requested = !novel && loadBook ? bookId : undefined;
+  useEffect(() => {
+    if (!requested || !loadBook) return;
+    let current = true;
+    void loadBook(requested).then(book => {
+      if (current) { setLoaded(book); setFailed(undefined); }
+    }, () => { if (current) setFailed(requested); });
+    return () => { current = false; };
+  },[requested,loadBook]);
+  const book=novel??(loaded?.id===bookId ? loaded : books?.find(entry=>entry.id===bookId));
   const [folder,setFolder]=useState<string|null>(null),[query,setQuery]=useState('');
   const entries=book?.gallery??[];
   const path=galleryPath(entries,folder);
@@ -54,7 +66,9 @@ function GalleryBrowser({novel,books,onPick}:Pick<Props,'novel'|'books'|'onPick'
           <span className="flex aspect-[3/2] items-center justify-center bg-muted/30">{item.kind==='folder'?<Folder className="size-8 text-amber-300"/>:<img src={item.image} alt="" loading="lazy" className="size-full object-contain"/>}</span>
           <span className="block truncate px-2 py-1.5 text-sm" title={item.name}>{item.name}</span>
         </button></li>)}</ul>:<p className="py-8 text-center text-sm text-muted-foreground">
-        {search?'No matching items.':!entries.length?'Upload images in the book’s Gallery first.':'This folder is empty.'}
+        {requested && failed === requested ? 'Could not load the gallery. Choose the project again.':
+          requested && loaded?.id !== requested ? 'Loading gallery…':
+          search?'No matching items.':!entries.length?'Upload images in the book’s Gallery first.':'This folder is empty.'}
       </p>}
     </div>
   </>;

@@ -1,12 +1,16 @@
 import {demoLibraryApi} from './demo-projects.mjs';
 import {validCloudLibrary} from '../src/lib/kachamak/cloud-write-validation.mjs';
 import {applyLibraryNotePatch, validLibraryNotePatch} from '../src/lib/kachamak/cloud-note-patch.mjs';
+import {libraryProjectCard} from '../src/lib/kachamak/library-projects.ts';
+import {projectImageSrc} from '../src/lib/kachamak/project-image.ts';
 import { measuredQuery } from './request-trace.mjs';
 export {validCloudLibrary} from '../src/lib/kachamak/cloud-write-validation.mjs';
 
 const librarySaveLimit = 20 * 1024 * 1024;
 const libraryGzipType = 'application/vnd.katchamak.snapshot+gzip';
 const libraryNotePatchType = 'application/vnd.katchamak.notes+json';
+const libraryChangesType = 'application/vnd.katchamak.projects+json';
+const libraryProjectId = /^[a-zA-Z0-9_-]{1,128}$/;
 const validNoteWriteId = value => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value);
 class LibrarySizeError extends Error {}
 
@@ -47,6 +51,38 @@ async function libraryHash(value) {
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value)))].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+function libraryCover(novel) {
+  const src = novel && projectImageSrc(novel.gallery, novel.cover?.image);
+  return typeof src === 'string' && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(src) ? src : '';
+}
+
+function projectOverview(data, requested) {
+  if (!data.snapshot) return data;
+  const {novels, collections, editorAppearance, view, navigation, location} = data.snapshot;
+  const include = new Set(requested);
+  if (data.demoReplacement && include.has(data.demoReplacement.from)) {
+    include.delete(data.demoReplacement.from);
+    include.add(data.demoReplacement.to);
+  }
+  return {
+    ...data,
+    projectIndex: novels.map(novel => libraryProjectCard(novel,
+      libraryCover(novel) ? '/api/library/covers/' + encodeURIComponent(novel.id) + '?v=' + data.revision : '')),
+    snapshot: {novels:novels.filter(novel => include.has(novel.id)),collections,editorAppearance,view,navigation,location},
+  };
+}
+
+async function pendingProjectCopies(bucket, folder) {
+  const pending = [];
+  let cursor;
+  do {
+    const page = await bucket.list({prefix:folder, include:['customMetadata'], cursor});
+    for (const entry of page.objects) if (entry.customMetadata?.state === 'pending') pending.push(entry.key.slice(folder.length));
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  return pending;
+}
+
 async function projectCopies({ request, url, env, account, prefix, q, json }) {
   const folder = prefix + 'project-copies/';
   const id = url.searchParams.get('id');
@@ -57,14 +93,7 @@ async function projectCopies({ request, url, env, account, prefix, q, json }) {
       const copy = await bucket.get(folder + id);
       return json({novel: copy?.customMetadata?.state === 'pending' ? JSON.parse(await copy.text()) : null});
     }
-    const pending = [];
-    let cursor;
-    do {
-      const page = await bucket.list({prefix:folder, include:['customMetadata'], cursor});
-      for (const entry of page.objects) if (entry.customMetadata?.state === 'pending') pending.push(entry.key.slice(folder.length));
-      cursor = page.truncated ? page.cursor : undefined;
-    } while (cursor);
-    return json({pending});
+    return json({pending:await pendingProjectCopies(bucket, folder)});
   }
   if (request.method !== 'POST') return json({error:'Method not allowed.'},405);
   if (id) {
@@ -114,6 +143,7 @@ export async function cloudLibraryApi(request, env, measure, principal) {
     const account = await gate.json();
     if (principal?.independent && !account.license.active) return json({ error: 'An active Draftopus license is required for the writing workspace.' }, 403);
     const copiesRequest = url.pathname === '/api/library/project-copies';
+    const receiveCopies = copiesRequest && request.method === 'POST' && url.searchParams.get('receive') === '1';
     if (!copiesRequest && account.libraryPersistence === 'local' && !['GET','HEAD'].includes(request.method)) {
       return json({error:'This library saves on your device. Select a project in Cloud storage to synchronize it.'}, 403);
     }
@@ -127,7 +157,8 @@ export async function cloudLibraryApi(request, env, measure, principal) {
     if (copiesRequest) {
       if (expected !== id || request.method !== 'GET' && request.headers.get('Origin') !== url.origin)
         return json({error:'Invalid project copy request.'},403);
-      return await projectCopies({request,url,env,account,prefix,q,json});
+      if (!receiveCopies) return await projectCopies({request,url,env,account,prefix,q,json});
+      if (account.libraryPersistence === 'local') return json({error:'Receive copies on your device.'},403);
     }
     const record = await q('SELECT * FROM cloud_libraries WHERE account_id = ?', id).first();
     const revision = record?.revision ?? 0;
@@ -143,6 +174,10 @@ export async function cloudLibraryApi(request, env, measure, principal) {
       }
       return JSON.parse(await object.text());
     };
+    const overview = url.searchParams.get('overview') === '1';
+    const requestedProjects = url.searchParams.get('projects')?.split(',') ?? [];
+    if (overview && !requestedProjects.every(projectId => libraryProjectId.test(projectId))) return json({error:'Invalid project ID.'},400);
+    const libraryJson = (value, status = 200) => json(overview && status === 200 ? projectOverview(value, requestedProjects) : value, status);
     if (request.method !== 'GET') {
       if (request.headers.get('Origin') !== url.origin) return json({ error: 'Invalid request origin.' }, 403);
     }
@@ -159,7 +194,47 @@ export async function cloudLibraryApi(request, env, measure, principal) {
       if (result.meta.changes !== 1) { await env.BUCKET.delete(key); return null; }
       return {revision:baseRevision+1,updatedAt,...(writeId ? {writeId} : {})};
     };
-    if(url.pathname==='/api/library/demo'||url.pathname.startsWith('/api/library/demo/'))return await demoLibraryApi({request,env,account,prefix,revision,readSnapshot,writeSnapshot,json,q});
+    if (receiveCopies) {
+      const folder = prefix + 'project-copies/';
+      const [snapshot, pending] = await Promise.all([readSnapshot(), pendingProjectCopies(env.BUCKET, folder)]);
+      const novels = snapshot.novels.slice();
+      const receipts = [];
+      for (const projectId of pending) {
+        if (!/^[a-f0-9]{64}$/.test(projectId)) continue;
+        const copy = await env.BUCKET.get(folder + projectId);
+        if (copy?.customMetadata?.state !== 'pending') continue;
+        if (!novels.some(novel => novel.id === projectId)) {
+          const novel = JSON.parse(await copy.text());
+          if (novel?.id !== projectId || !validCloudLibrary({novels:[novel],collections:[]})) continue;
+          novels.push(novel);
+        }
+        receipts.push([projectId, copy.etag]);
+      }
+      let state = {revision};
+      const next = {...snapshot, novels};
+      if (novels.length !== snapshot.novels.length) {
+        const raw = new Blob([JSON.stringify(next)]);
+        if (raw.size + 128 > librarySaveLimit) return json({error:'There is not enough space to receive these project copies.'},413);
+        state = await writeSnapshot(next, revision, await compressLibrarySnapshot(raw));
+        if (!state) return json({error:'A newer library revision is available.',conflict:true},409);
+      }
+      await Promise.allSettled(receipts.map(([projectId, etag]) =>
+        env.BUCKET.put(folder + projectId, '', {onlyIf:{etagMatches:etag},customMetadata:{state:'delivered'}})));
+      return libraryJson({...state,snapshot:next});
+    }
+    if(url.pathname==='/api/library/demo'||url.pathname.startsWith('/api/library/demo/'))return await demoLibraryApi({request,env,account,prefix,revision,readSnapshot,writeSnapshot,json:libraryJson,q});
+    const projectResource = url.pathname.match(/^\/api\/library\/(projects|covers)\/([a-zA-Z0-9_-]{1,128})$/);
+    if (projectResource && request.method === 'GET') {
+      const [,resource,projectId] = projectResource;
+      const project = (await readSnapshot()).novels.find(novel => novel.id === projectId);
+      if (resource === 'projects') return json({revision, project:project ?? null});
+      const src = libraryCover(project);
+      if (!src) return json({error:'Cover not found.'},404);
+      const comma = src.indexOf(',');
+      return new Response(Uint8Array.from(atob(src.slice(comma + 1)), character => character.charCodeAt(0)), {
+        headers: {'Content-Type':src.slice(5,src.indexOf(';')), 'Cache-Control':'private, no-store', 'X-Content-Type-Options':'nosniff'},
+      });
+    }
     if (url.pathname === '/api/library') {
       if (request.method === 'GET') {
         const knownRevision = url.searchParams.get('revision');
@@ -169,12 +244,13 @@ export async function cloudLibraryApi(request, env, measure, principal) {
           return json({ ...state, confirmedWrite: true });
         }
         if (knownRevision === String(revision)) return json({ ...state, unchanged: true });
-        return json({ ...state, snapshot: await readSnapshot() });
+        return libraryJson({ ...state, snapshot: await readSnapshot() });
       }
       if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
       const contentType = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
       const noteSave = contentType === libraryNotePatchType;
-      if (contentType !== 'application/json' && contentType !== libraryGzipType && !noteSave) return json({ error: 'Unsupported library encoding.' }, 415);
+      const projectSave = contentType === libraryChangesType;
+      if (contentType !== 'application/json' && contentType !== libraryGzipType && !noteSave && !projectSave) return json({ error: 'Unsupported library encoding.' }, 415);
       const invalidLibrary = () => json({ error: 'Invalid library. Existing data was preserved.' }, 400);
       const libraryTooLarge = () => json({ error: 'Library exceeds the 20 MB save limit. Export a backup before making further edits.' }, 413);
       let wireBytes;
@@ -204,12 +280,31 @@ export async function cloudLibraryApi(request, env, measure, principal) {
         return json({ error: 'Invalid library data.' }, 400);
       }
       if (!Number.isSafeInteger(body?.revision) || body.revision < 0) return invalidLibrary();
-      if (noteSave ? !validNoteWriteId(body.writeId) || !validLibraryNotePatch(body.notePatch) : !validCloudLibrary(body.snapshot)) return invalidLibrary();
+      if (noteSave || projectSave) {
+        if (!validNoteWriteId(body.writeId) || noteSave && !validLibraryNotePatch(body.notePatch)) return invalidLibrary();
+      } else if (!validCloudLibrary(body.snapshot)) return invalidLibrary();
       if (body.revision !== revision) return json({ error: 'A newer library revision is available.', conflict: true }, 409);
       let value = body.snapshot;
-      if (noteSave) {
-        value = applyLibraryNotePatch(await readSnapshot(), body.notePatch);
-        if (!value) return json({ error: 'These note changes require a full library save.', notePatchUnsupported: true }, 422);
+      if (noteSave || projectSave) {
+        const base = await readSnapshot();
+        if (noteSave) {
+          value = applyLibraryNotePatch(base, body.notePatch);
+          if (!value) return json({ error: 'These note changes require a project save.', notePatchUnsupported: true }, 422);
+        } else {
+          const {upsert, remove, collections, editorAppearance} = body;
+          if (!Array.isArray(upsert) || !Array.isArray(remove) || !Array.isArray(collections) ||
+              !validCloudLibrary({novels:upsert,collections:[]}) ||
+              !remove.every(projectId => typeof projectId === 'string' && libraryProjectId.test(projectId))) return invalidLibrary();
+          const deleted = new Set(remove);
+          const changes = new Map(upsert.map(novel => [novel.id, novel]));
+          if (deleted.size !== remove.length || remove.some(projectId => changes.has(projectId) || !base.novels.some(novel => novel.id === projectId))) return invalidLibrary();
+          const novels = [];
+          for (const novel of base.novels) {
+            if (!deleted.has(novel.id)) novels.push(changes.get(novel.id) ?? novel);
+            changes.delete(novel.id);
+          }
+          value = {...base,novels:[...novels,...changes.values()],collections,editorAppearance};
+        }
         for (const field of ['view', 'navigation', 'location']) {
           if (Object.hasOwn(body, field)) value[field] = body[field];
         }
@@ -221,7 +316,7 @@ export async function cloudLibraryApi(request, env, measure, principal) {
         compressed = await compressLibrarySnapshot(raw);
         value = serialized;
       }
-      const saved = await writeSnapshot(value, body.revision, compressed, noteSave ? body.writeId : undefined);
+      const saved = await writeSnapshot(value, body.revision, compressed, noteSave || projectSave ? body.writeId : undefined);
       return saved?json(saved):json({error:'A newer library revision is available.',conflict:true},409);
     }
     const match = url.pathname.match(/^\/api\/library\/files\/([a-zA-Z0-9_-]{1,128})(?:\/([a-zA-Z0-9_-]{1,128}))?$/);

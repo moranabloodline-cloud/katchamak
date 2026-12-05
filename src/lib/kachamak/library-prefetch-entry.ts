@@ -1,4 +1,5 @@
 import type { LibraryPrefetch } from './library-prefetch';
+import { libraryStartupPath } from './library-projects';
 import { requestJson } from './request-json';
 
 const owner = document.currentScript?.getAttribute('data-library-owner');
@@ -7,7 +8,7 @@ if (owner && !window.draftopusLibraryPrefetch) {
   const prefetch: LibraryPrefetch = {
     owner,
     cancel: () => controller.abort(),
-    result: requestJson('/api/library/demo/install', {
+    result: requestJson(libraryStartupPath('/api/library/demo/install', location.hash), {
       method: 'POST',
       headers: {'X-Katchamak-Account': owner},
       signal: controller.signal,

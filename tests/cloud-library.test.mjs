@@ -99,6 +99,7 @@ assert.equal((await call(b,'/api/library','POST',{revision:1,snapshot},'https://
 const dom=new Window({url:'https://test.local'});globalThis.window=dom;globalThis.document=dom.document;let browserStorageWrites=0;
 globalThis.localStorage={getItem(){throw new DOMException('Storage denied','SecurityError');},setItem(){browserStorageWrites++;throw new DOMException('Storage full','QuotaExceededError');},removeItem(){throw new DOMException('Storage denied','SecurityError');}};
 let browserUser=a,browserDemoRequests=0;
+const overviewUser='overview@test.local';
 globalThis.fetch=async(path,init={})=>{
  if(path==='/api/library/demo/install')browserDemoRequests++;
  const headers=new Headers(init.headers);
@@ -107,7 +108,12 @@ globalThis.fetch=async(path,init={})=>{
  if(!headers.has('X-Katchamak-Account'))headers.set('X-Katchamak-Account',browserUser);
  if(init.method&&init.method!=='GET')headers.set('Origin','https://test.local');
  const request=new Request('https://test.local'+path,{...init,headers});
- return path==='/api/account'?accountApi(request,env):cloudLibraryApi(request,env);
+ if(path!=='/api/account')return cloudLibraryApi(request,env);
+ const response=await accountApi(request,env);
+ if(!response.ok||browserUser===overviewUser)return response;
+ const legacyProfile=await response.json();
+ delete legacyProfile.libraryOverview;
+ return Response.json(legacyProfile);
 };
 const cloud=await import('../src/lib/kachamak/cloud-library.ts');
 const {normalizeNovelSections,useKachamak}=await import('../src/lib/kachamak/store.ts');
@@ -608,3 +614,73 @@ delete invalidBannerLibrary.novels[0].sections.binder[0].hiddenDetailBlocks;
 for(const [key,values] of [['collapsedDetailBlocks',[['unknown'],['image','image'],'image',null]],['detailBlockOrder',[[],['image'],['image','image','codex'],['image','aliases','unknown'],'image',null]]])for(const value of values){
  const invalid=structuredClone(invalidBannerLibrary);invalid.novels[0].sections.binder[0][key]=value;assert.equal(validCloudLibrary(invalid),false,'Server validates Details layout keys');
 }
+
+// A cold library receives presentation data only. Scoped saves preserve unopened books.
+const opened = structuredClone(novel), unopened = structuredClone(novel);
+opened.id = 'overview-opened'; opened.title = 'Opened project';
+unopened.id = 'overview-unopened'; unopened.title = 'Unopened project';
+unopened.sections.binder[0].content = '<p>Keep this private until opened</p>';
+const overviewCollection={id:'overview-collection',name:'Books',projectIds:[opened.id,unopened.id],parentId:null};
+const initialOverview={novels:[opened,unopened],collections:[overviewCollection]};
+assert.equal((await call(overviewUser,'/api/library','POST',{revision:0,snapshot:initialOverview})).status,200);
+const preview=await (await call(overviewUser,'/api/library?overview=1')).json();
+assert.deepEqual(preview.snapshot,{novels:[],collections:[overviewCollection]});
+assert.deepEqual(preview.projectIndex.map(card=>[card.id,card.words]),[[opened.id,3],[unopened.id,5]]);
+assert.doesNotMatch(JSON.stringify(preview),/Keep this private|data:image|sections|gallery/);
+const coverResponse=await call(overviewUser, preview.projectIndex[0].coverImage);
+assert.equal(coverResponse.headers.get('Content-Type'),'image/png');
+assert.equal(await coverResponse.text(),'hello');
+assert.equal((await call(null,preview.projectIndex[0].coverImage)).status,401);
+assert.equal((await call(b,preview.projectIndex[0].coverImage)).status,404);
+assert.deepEqual((await (await call(overviewUser,'/api/library?overview=1&projects='+opened.id)).json()).snapshot.novels,[opened]);
+assert.deepEqual((await (await call(overviewUser,'/api/library/projects/'+opened.id)).json()).project,opened);
+
+browserUser=overviewUser;
+window.history.replaceState(null,'','/#library');
+cloud.useWebLibrary.setState({ready:false});
+const fetchBeforeOverview=globalThis.fetch, overviewReads=[], overviewWrites=[];
+globalThis.fetch=(path,init)=>{
+  if (!init?.method || init.method==='GET') overviewReads.push(path);
+  if (path==='/api/library' && init?.method==='POST') overviewWrites.push(new Headers(init.headers).get('Content-Type'));
+  return fetchBeforeOverview(path,init);
+};
+try {
+  await cloud.initializeWebLibrary();
+  assert.deepEqual(useKachamak.getState().novels,[]);
+  assert.deepEqual(cloud.useWebLibrary.getState().deferredProjects.map(project=>project.id),[opened.id,unopened.id]);
+  await cloud.createWebCollection('New overview collection',null);
+  assert.deepEqual((await (await call(overviewUser)).json()).snapshot.novels,initialOverview.novels);
+  await cloud.openWebProject(opened.id);
+  assert.deepEqual(useKachamak.getState().novels.map(novel=>novel.id),[opened.id]);
+  assert.equal(useKachamak.getState().activeNovelId,opened.id);
+  await cloud.saveWebLibrary();
+  const concurrent = await (await call(overviewUser)).json();
+  useKachamak.getState().updateNode('binder','note-1',{content:'<p>Opened and saved separately</p>'});
+  await cloud.checkpointLocalDraft();
+  const checkpoint = (await draftStorage.list(overviewUser)).find(draft=>draft.snapshot.includes('Opened and saved separately'));
+  assert.ok(checkpoint);
+  assert.deepEqual(JSON.parse(checkpoint.snapshot).novels.map(novel=>novel.id),[opened.id]);
+  assert.deepEqual(JSON.parse(checkpoint.snapshot).collections[0].projectIds,[opened.id]);
+  concurrent.snapshot.novels[1].sections.binder[0].content='<p>Other window saved the unopened project</p>';
+  assert.equal((await call(overviewUser,'/api/library','POST',concurrent)).status,200);
+  await cloud.saveWebLibrary();
+  const final = (await (await call(overviewUser)).json()).snapshot;
+  assert.equal(final.novels[0].sections.binder[0].content,'<p>Opened and saved separately</p>');
+  assert.deepEqual(final.novels[1],concurrent.snapshot.novels[1]);
+  assert.ok(overviewWrites.includes('application/vnd.katchamak.projects+json'));
+  assert.ok(overviewReads.includes('/api/library/projects/'+opened.id));
+  assert.ok(!overviewReads.includes('/api/library') && !overviewReads.includes('/api/library/projects/'+unopened.id));
+
+  const copy = await (await call(a,copiesPath,'POST',{email:overviewUser,novel})).json();
+  assert.equal(copy.status,'pending');
+  cloud.useWebLibrary.setState({ready:false});
+  window.history.replaceState(null,'','/');
+  await cloud.initializeWebLibrary();
+  const received = cloud.useWebLibrary.getState().deferredProjects.find(card=>card.title===novel.title);
+  assert.ok(received);
+  assert.deepEqual(useKachamak.getState().novels,[]);
+  assert.deepEqual((await (await call(overviewUser,copiesPath)).json()).pending,[]);
+  assert.equal((await call(overviewUser,received.coverImage)).status,200);
+  assert.equal((await cloud.loadWebProject(received.id)).sections.binder[0].content,novel.sections.binder[0].content);
+} finally { globalThis.fetch=fetchBeforeOverview; }
+console.log('Library overview passed: authenticated covers, single-project hydration, safe partial saves, concurrent edits, local recovery and received copies.');

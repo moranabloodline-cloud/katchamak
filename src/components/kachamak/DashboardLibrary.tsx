@@ -1,13 +1,11 @@
 "use client";
 
-import {projectImageSrc} from '@/lib/kachamak/project-image';
 import { createContext, createElement, useContext, useEffect, useRef, useState, type CSSProperties, type DragEvent, type HTMLAttributes, type ReactNode } from "react";
 import { Archive, ArrowUpDown, BookOpen, ChevronDown, ChevronRight, Download, FolderOpen, Layers, LayoutGrid, List, MoreVertical, Plus, Search } from "lucide-react";
-import {saveWebLibrary} from "@/lib/kachamak/cloud-library";
-import {useKachamak, exportNovelJson } from "@/lib/kachamak/store";
+import {exportWebProjectBackup, loadWebProject, saveWebLibrary} from "@/lib/kachamak/cloud-library";
+import {useKachamak} from "@/lib/kachamak/store";
 import { PROJECT_BACKUP_ATTACHMENT_NOTICE } from "@/lib/kachamak/project-settings";
-import type { Novel } from "@/lib/kachamak/types";
-import { novelWords } from "@/lib/kachamak/utils";
+import type { LibraryProjectCard } from "@/lib/kachamak/library-projects";
 import { canMoveCollection, useCollections, type Collection } from "@/lib/kachamak/collections-store";
 import { useLibraryPreferences } from "@/lib/kachamak/library-preferences";
 import {compareLibraryProjects,groupLibraryProjects} from '@/lib/kachamak/library-order';
@@ -62,8 +60,8 @@ function collectionPath(collections: Collection[], id: string | null): Collectio
   return result;
 }
 
-function Cover({ novel, small = false }: { novel: Novel; small?: boolean }) {
-  const image = projectImageSrc(novel.gallery, novel.cover?.image);
+function Cover({ novel, small = false }: { novel: LibraryProjectCard; small?: boolean }) {
+  const image = novel.coverImage;
   const Icon = iconByName(novel.icon);
   const coverIconSize = small ? "size-4" : "size-12";
   return <span data-project-cover aria-hidden="true" className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-r-md shadow-[4px_5px_14px_#0007] ${small ? "h-12 w-8 text-xl" : "aspect-[2/3] w-full text-5xl"}`} style={image ? undefined : { background: novel.cover?.bg || "linear-gradient(135deg,#30291f,#171717)" }}>
@@ -96,15 +94,16 @@ function LibraryIconButton({ appearance, label, className, onChange, children }:
 }
 
 interface Props {
-  novels: Novel[];
+  novels: LibraryProjectCard[];
   onOpenProject: (id: string) => void;
+  openingId: string | null;
   onCreateCollection: () => void;
   onCreateProject: () => void;
   onImport: () => void;
   onRenameCollection: (collection: Collection) => void;
   onDeleteCollection: (id: string) => void;
-  onDeleteProject: (novel: Novel) => void;
-  onSendProjectCopy?: (novel: Novel) => void;
+  onDeleteProject: (novel: LibraryProjectCard) => void;
+  onSendProjectCopy?: (novel: LibraryProjectCard) => void;
   children: ReactNode;
 }
 
@@ -194,12 +193,19 @@ export function DashboardLibrary(props: Props) {
     {destinationMenu({ kind: "collection", id: c.id, sourceId: c.parentId })}
     <DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => props.onDeleteCollection(c.id)}>Delete collection</DropdownMenuItem>
   </DropdownMenuContent></LibraryItemMenu>;
-  const projectMenu = (n: Novel, sourceId: string | null) => <LibraryItemMenu><DropdownMenuTrigger asChild><button aria-label={`Options for project ${n.title}`} className={`${itemActions} shrink-0 rounded p-1.5 text-muted-foreground hover:bg-white/10`}><MoreVertical className="h-4 w-4" /></button></DropdownMenuTrigger><DropdownMenuContent align="end" className="max-h-96 max-w-80 overflow-y-auto">
-    <DropdownMenuItem onSelect={() => props.onOpenProject(n.id)}>Open project</DropdownMenuItem>
+  const projectMenu = (n: LibraryProjectCard, sourceId: string | null) => <LibraryItemMenu><DropdownMenuTrigger asChild><button aria-label={`Options for project ${n.title}`} className={`${itemActions} shrink-0 rounded p-1.5 text-muted-foreground hover:bg-white/10`}><MoreVertical className="h-4 w-4" /></button></DropdownMenuTrigger><DropdownMenuContent align="end" className="max-h-96 max-w-80 overflow-y-auto">
+    <DropdownMenuItem disabled={props.openingId !== null} onSelect={() => props.onOpenProject(n.id)}>Open project</DropdownMenuItem>
     {props.onSendProjectCopy && <DropdownMenuItem onSelect={() => props.onSendProjectCopy?.(n)}>Send project copy</DropdownMenuItem>}
-    <DropdownMenuItem aria-label="Export backup" aria-describedby={`backup-attachments-${n.id}`} textValue="Export backup" onSelect={() => { exportNovelJson(n); toast.success("Backup downloaded."); }} className="flex-col items-start gap-1"><span>Export backup</span><span id={`backup-attachments-${n.id}`} className="text-xs leading-normal text-muted-foreground">{PROJECT_BACKUP_ATTACHMENT_NOTICE}</span></DropdownMenuItem>
+    <DropdownMenuItem aria-label="Export backup" aria-describedby={`backup-attachments-${n.id}`} textValue="Export backup" onSelect={() => void exportWebProjectBackup(n.id).then(() => toast.success("Backup downloaded."), error => toast.error(String(error)))} className="flex-col items-start gap-1"><span>Export backup</span><span id={`backup-attachments-${n.id}`} className="text-xs leading-normal text-muted-foreground">{PROJECT_BACKUP_ATTACHMENT_NOTICE}</span></DropdownMenuItem>
     {destinationMenu({ kind: "project", id: n.id, sourceId })}
-    <DropdownMenuItem onSelect={async()=>{useKachamak.getState().updateNovelSettings(n.id,{archived:!n.archived});try{await saveWebLibrary();toast.success(n.archived?'Project restored.':'Project archived.');}catch(error){toast.error(String(error));}}}>{n.archived?'Restore from archive':'Archive project'}</DropdownMenuItem>
+    <DropdownMenuItem onSelect={async()=>{
+      try {
+        const current = await loadWebProject(n.id);
+        useKachamak.getState().updateNovelSettings(n.id,{archived:!current.archived});
+        await saveWebLibrary();
+        toast.success(current.archived?'Project restored.':'Project archived.');
+      } catch(error) { toast.error(String(error)); }
+    }}>{n.archived?'Restore from archive':'Archive project'}</DropdownMenuItem>
     <DropdownMenuItem variant="destructive" onSelect={() => props.onDeleteProject(n)}>Delete project</DropdownMenuItem>
     <DropdownMenuSeparator />
     {collections.map((c) => <DropdownMenuCheckboxItem key={c.id} checked={c.projectIds.includes(n.id)} onSelect={(e) => e.preventDefault()} onCheckedChange={(checked) => setMembership(c.id, n.id, checked === true)}><span className="truncate">{collectionPath(collections, c.id).map((p) => p.name).join(" / ")}</span></DropdownMenuCheckboxItem>)}
@@ -211,10 +217,12 @@ export function DashboardLibrary(props: Props) {
       className={`${collection.color ? "" : "text-[#cba457]"} ${className}`} onChange={(patch) => updateCollectionAppearance(collection.id, patch)}>
       <CollectionIcon name={collection.name} icon={collection.icon} open={currentlyOpen} className={iconSize} />
     </LibraryIconButton>;
-  const projectIconButton = (novel: Novel, className: string) => {
+  const projectIconButton = (novel: LibraryProjectCard, className: string) => {
     const Icon = iconByName(novel.icon) ?? BookOpen;
     return <LibraryIconButton appearance={novel} label={`Change icon and colour for project ${novel.title}`}
-      className={`${novel.color ? "" : "text-[#bfae8c]"} ${className}`} onChange={(patch) => updateNovelAppearance(novel.id, patch)}>
+      className={`${novel.color ? "" : "text-[#bfae8c]"} ${className}`} onChange={(patch) => {
+        void loadWebProject(novel.id).then(() => updateNovelAppearance(novel.id, patch), error => toast.error(String(error)));
+      }}>
       {createElement(Icon, { className: "size-4" })}
     </LibraryIconButton>;
   };
@@ -230,7 +238,7 @@ export function DashboardLibrary(props: Props) {
     </div>)}
     {projectsAt(parentId).map((n) => <LibraryItem key={n.id} {...dragProps({ kind: "project", id: n.id, sourceId: parentId })} data-tree-project={n.id} className="group/library-item flex h-9 items-center rounded-md pr-1 text-sm text-[#bcb8b0] hover:bg-white/5" style={{ paddingLeft: 30 + depth * 16, minWidth: 150 + depth * 16 }}>
       {projectIconButton(n, "mr-1 size-6")}
-      <button type="button" onClick={() => props.onOpenProject(n.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left" title={n.title}><span className="truncate">{n.title}</span>{n.demo&&<span className="shrink-0 text-[10px] text-amber-300">Demo</span>}</button>{projectMenu(n, parentId)}
+      <button type="button" disabled={props.openingId !== null} onClick={() => props.onOpenProject(n.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left" title={n.title}><span className="truncate">{n.title}</span>{n.demo&&<span className="shrink-0 text-[10px] text-amber-300">Demo</span>}</button>{projectMenu(n, parentId)}
     </LibraryItem>)}
   </>;
 
@@ -293,19 +301,19 @@ export function DashboardLibrary(props: Props) {
           </LibraryItem>)}</div></section>}
           {projectGroups.map(([name, entries]) => entries.length > 0 && <section key={name || "projects"} aria-label={name || "Projects"} className="mb-6">{name && <h2 className="mb-3 border-b border-white/10 pb-2 text-sm text-[#d9c394]">{name}</h2>}
             <div className={layout === "grid" ? "grid items-start gap-x-5 gap-y-7" : "space-y-1"} style={layout === "grid" ? gridStyle : undefined}>{entries.map((n) => <LibraryItem as="article" key={n.id} {...dragProps({ kind: "project", id: n.id, sourceId: location })} data-library-project={n.id} className={`group group/library-item relative min-w-0 ${layout === "list" ? "flex items-center gap-2 rounded-md border border-white/[0.07] bg-white/[0.02] px-2 py-2 hover:bg-white/5" : ""}`}>
-              <button type="button" onClick={() => props.onOpenProject(n.id)} aria-label={`Open ${n.title}`} className={layout === "grid" ? "block w-full" : "shrink-0"}>
+              <button type="button" disabled={props.openingId !== null} onClick={() => props.onOpenProject(n.id)} aria-label={`Open ${n.title}`} className={layout === "grid" ? "block w-full" : "shrink-0"}>
                 <Cover novel={n} small={layout === "list"} />
               </button>
               <div className={`flex min-w-0 gap-1.5 ${layout === "grid" ? "mt-3 items-start pr-6" : "flex-1 items-center"}`}>
                 {projectIconButton(n, "size-6")}
-                <button type="button" onClick={() => props.onOpenProject(n.id)} className={layout === "grid" ? "min-w-0 flex-1 text-left" : "flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-left"}>
+                <button type="button" disabled={props.openingId !== null} onClick={() => props.onOpenProject(n.id)} className={layout === "grid" ? "min-w-0 flex-1 text-left" : "flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-left"}>
                   <span className={layout === "grid" ? "block" : "min-w-0 flex-1 basis-24"}>
                     <span className="block break-words font-serif text-base leading-snug text-[#eee7d8] group-hover:text-[#f5d99d]">{n.title}{n.demo && <span className="ml-2 inline-block rounded border border-amber-400/30 px-1.5 py-0.5 align-middle font-sans text-[10px] text-amber-300">Demo</span>}</span>
                     {n.series && <span className="mt-1 block text-xs text-muted-foreground">{n.series}{n.seriesIndex ? " · " + n.seriesIndex : ""}</span>}
                     {layout === "list" && <span className="text-xs text-muted-foreground">{n.author}</span>}
                   </span>
                   {layout === "list" && <span className="w-14 text-xs text-muted-foreground">Novel</span>}
-                  <span title="Manuscript words in Binder" className={layout === "grid" ? "mt-1.5 block text-xs leading-relaxed text-muted-foreground" : "w-24 text-xs text-muted-foreground"}>{novelWords(n).toLocaleString()} words</span>
+                  <span title="Manuscript words in Binder" className={layout === "grid" ? "mt-1.5 block text-xs leading-relaxed text-muted-foreground" : "w-24 text-xs text-muted-foreground"}>{n.words.toLocaleString()} words</span>
                   <span title={new Date(n.updatedAt).toLocaleString()} className={layout === "grid" ? "block text-xs leading-relaxed text-muted-foreground/70" : "w-24 text-xs text-muted-foreground/70"}>{layout === "grid" ? "Modified " : ""}{modified(n.updatedAt)}</span>
                 </button>
               </div>
@@ -314,7 +322,7 @@ export function DashboardLibrary(props: Props) {
           </section>)}
           {!folders.length && !projects.length && <div className="flex min-h-48 flex-col items-center justify-center gap-3 text-center text-muted-foreground"><FolderOpen className="h-10 w-10 text-[#8d7548]" /><p className="text-sm">{query ? "No matching collections or projects." : "This location is empty."}</p>{!query && <p className="max-w-64 text-xs leading-relaxed">Create a collection or project, or drag items here from the tree.</p>}</div>}
         </div>
-        <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-white/[0.07] px-4 py-2 text-xs text-muted-foreground"><span className="mr-auto hidden pointer-fine:inline">{layout === "grid" ? "Ctrl + scroll to resize covers" : "List view"}</span><LibrarySaveStatus /></footer>
+        <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-white/[0.07] px-4 py-2 text-xs text-muted-foreground"><span className="mr-auto hidden pointer-fine:inline">{layout === "grid" ? "Ctrl + scroll to resize covers" : "List view"}</span>{props.openingId ? <span role="status">Opening project…</span> : <LibrarySaveStatus />}</footer>
       </main>
     </div>
     {props.children}

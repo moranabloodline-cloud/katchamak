@@ -1,9 +1,9 @@
 'use client';
 import {useState} from 'react';
 import {useKachamak} from '@/lib/kachamak/store';
-import {publishedDemoStats,publishDemoProject} from '@/lib/kachamak/cloud-library';
+import {openWebProject,publishedDemoStats,publishDemoProject,useLibraryProjects} from '@/lib/kachamak/cloud-library';
 export function AdminDemoProject({onOpen}:{onOpen:()=>void}) {
-  const novels=useKachamak(s=>s.novels);
+  const novels=useLibraryProjects();
   const sources=novels.filter(n=>(!n.demo||n.demo.source)&&/morrigan/i.test(n.title));
   const [source,setSource]=useState(sources[0]?.id??''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
   const demo=novels.find(n=>n.demo?.source)||novels.find(n=>n.demo?.key==='morrigans-ocean'&&!n.archived);
@@ -32,7 +32,14 @@ export function AdminDemoProject({onOpen}:{onOpen:()=>void}) {
         if(!result.available)return 'No demo has been published.';
         return `${result.title} · ${result.canvasPageCount} populated Canvas pages · Published ${new Date(result.version!).toLocaleString()}`;
       })}>Check published demo</button>
-      {demo&&<button type="button" disabled={busy} className="rounded-lg border border-border px-3 py-2 text-xs hover:bg-muted" onClick={()=>{const state=useKachamak.getState();state.openNovel(demo.id);state.setTab('timeline');state.setView('timeline');onOpen();}}>Open demo Timeline</button>}
+      {demo&&<button type="button" disabled={busy} className="rounded-lg border border-border px-3 py-2 text-xs hover:bg-muted" onClick={()=>void run(async()=>{
+        await openWebProject(demo.id);
+        const state=useKachamak.getState();
+        state.setTab('timeline');
+        state.setView('timeline');
+        onOpen();
+        return '';
+      })}>Open demo Timeline</button>}
     </div>
     {message&&<p role="status" className="text-xs text-emerald-700 dark:text-emerald-300">{message}</p>}
     {error&&<p role="alert" className="text-xs text-red-700 dark:text-red-300">{error}</p>}

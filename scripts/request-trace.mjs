@@ -29,7 +29,8 @@ export async function traceApiRequest(request, run) {
   const dbMs = entries.filter(e => e.operation.startsWith('db.')).reduce((n, e) => n + e.totalMs, 0);
   const r2Ms = entries.filter(e => e.operation.startsWith('r2.')).reduce((n, e) => n + e.totalMs, 0);
   if (totalMs >= 1000 || response.status >= 500 || queryCount > 20 || entries.some(e => e.maxMs >= 500)) {
-    const route = new URL(request.url).pathname.replace(/(\/api\/library\/files)(\/.*)?$/, '$1/:attachment');
+    const route = new URL(request.url).pathname.replace(/(\/api\/library\/files)(\/.*)?$/, '$1/:attachment')
+      .replace(/(\/api\/library\/(?:projects|covers))\/.*$/, '$1/:project');
     console.warn('API request trace', { requestId, method: request.method, route, status: response.status, totalMs, queryCount, operations: entries });
   }
   const headers = new Headers(response.headers);

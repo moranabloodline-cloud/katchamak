@@ -1,13 +1,12 @@
 'use client';
 import {useState} from 'react';
-import {useKachamak} from '@/lib/kachamak/store';
-import {readCloudHistory,removeCloudVersionHistory,restoreCloudCopy,selectCloudProject,keepBothCloudVersions,useWebLibrary,exportCloudVersion,acknowledgeCloudNotice} from '@/lib/kachamak/cloud-library';
+import {readCloudHistory,removeCloudVersionHistory,restoreCloudCopy,selectCloudProject,keepBothCloudVersions,useLibraryProjects,useWebLibrary,exportCloudVersion,acknowledgeCloudNotice} from '@/lib/kachamak/cloud-library';
 import {formatCloudGb as gb,useProjectCloudView} from './use-project-cloud-view';
 
 const button='rounded-md border border-border px-2 py-1 text-xs hover:bg-muted disabled:opacity-50';
 type Version=Awaited<ReturnType<typeof readCloudHistory>>[number];
 export function ProjectCloudPanel({accountId}:{accountId:string}){
-  const books=useKachamak(s=>s.novels);
+  const books=useLibraryProjects();
   const onDevice=useWebLibrary(s=>s.onDevice);
   const {view,error:statusError,refresh}=useProjectCloudView(accountId,true);
   const [error,setError]=useState(''),[busy,setBusy]=useState(false);

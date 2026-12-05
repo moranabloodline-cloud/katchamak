@@ -4,6 +4,7 @@ import { readWorkspaceRoute, writeWorkspaceRoute } from './workspace-route';
 import {HOME_ROOT, planningCanvasNode} from './homepage';
 import {canvasLocation, migratePlanningCanvases, projectHomeNote} from './planning-canvas';
 import { create } from 'zustand';
+import { useMemo } from 'react';
 import { toast } from 'sonner';
 import { useKachamak, isUsableBackup, normalizeNovelSections, exportNovelJson } from './store';
 import { validCloudLibrary } from './cloud-write-validation.mjs';
@@ -22,6 +23,7 @@ import { useAccountPreferences } from './account-preferences';
 import {DEFAULT_EDITOR_APPEARANCE,validEditorAppearance,type EditorAppearance} from './page-format';
 import { requestJson, RequestTimeoutError, InvalidResponseError } from './request-json';
 import { takeLibraryPrefetch, type LibraryPrefetch } from './library-prefetch';
+import {libraryOverviewPath, libraryProjectCard, libraryStartupPath, type LibraryProjectCard} from './library-projects';
 import { draftStorage, lockLocalRecovery, recoveryStorageError, useLocalRecovery, type LocalDraft, type DraftSummary } from './local-recovery';
 import {runWorkspaceAction,setHistoryOwner,historyStoreChanged,flushBookHistories,discardBookHistory} from './workspace-history';
 import { cloneWorkspaceTab } from './clone-workspace-tab';
@@ -34,7 +36,13 @@ type Navigation = Pick<ReturnType<typeof useKachamak.getState>, 'activeNovelId' 
 type LibraryLocation = { selectedCollection: string | null; expanded: string[] };
 type LibraryContent = { novels: Novel[]; collections: Collection[]; editorAppearance?: EditorAppearance };
 type Snapshot = LibraryContent & { view?: ViewMode; navigation?: Navigation; location?: LibraryLocation };
-export const useWebLibrary = create<{ email: string; admin?:boolean; onDevice:boolean; ready: boolean; busy: boolean; pending: boolean; retrying: boolean; error: string | null; conflict: boolean; needsReview: boolean }>(() => ({ email: '', onDevice:false, ready: false, busy: false, pending: false, retrying: false, error: null, conflict: false, needsReview: false }));
+export const useWebLibrary = create<{ email: string; admin?:boolean; onDevice:boolean; ready: boolean; busy: boolean; pending: boolean; retrying: boolean; error: string | null; conflict: boolean; needsReview: boolean; deferredProjects: LibraryProjectCard[] | null }>(() => ({ email: '', onDevice:false, ready: false, busy: false, pending: false, retrying: false, error: null, conflict: false, needsReview: false, deferredProjects:null }));
+
+export function useLibraryProjects() {
+  const novels = useKachamak(state => state.novels);
+  const deferred = useWebLibrary(state => state.deferredProjects);
+  return useMemo(() => [...novels.map(novel => libraryProjectCard(novel)), ...(deferred ?? [])], [novels, deferred]);
+}
 let revision = 0, saved = '', applying = false, subscribed = false;
 let initializing: Promise<void> | null = null, running: Promise<void> | null = null, refreshing: Promise<void> | null = null;
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -117,7 +125,15 @@ function scheduleSaveRetry() {
   useWebLibrary.setState({ retrying: true });
 }
 // Recovery protects project/collection data, not transient navigation or account preferences.
-const projectPayload = (value: string) => { const data = JSON.parse(value); return JSON.stringify({ novels: data.novels, collections: data.collections }); };
+const projectPayload = (value: string) => {
+  const data = JSON.parse(value) as LibraryContent;
+  if (useWebLibrary.getState().deferredProjects === null) return JSON.stringify({novels:data.novels,collections:data.collections});
+  const ids = new Set(data.novels.map(novel => novel.id));
+  // A draft exports complete opened projects. Membership for unopened projects
+  // stays in the account library and is never copied into a recovery snapshot.
+  const collections = data.collections.map(collection => ({...collection, projectIds:collection.projectIds.filter(id => ids.has(id))}));
+  return JSON.stringify({novels:data.novels,collections});
+};
 let recoveryBase = '', recoveryBasePayload = '';
 async function fingerprint(serialized: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(serialized));
@@ -230,11 +246,13 @@ class UnsupportedLibraryEncodingError extends Error {}
 class UnsupportedNotePatchError extends Error {}
 const GZIP_LIBRARY_TYPE = 'application/vnd.katchamak.snapshot+gzip';
 const NOTE_PATCH_TYPE = 'application/vnd.katchamak.notes+json';
+const PROJECT_CHANGES_TYPE = 'application/vnd.katchamak.projects+json';
 async function serverApi(path: string, init?: RequestInit, prefetch?: LibraryPrefetch['result']) {
   const epoch = accountEpoch;
   const headers=new Headers(init?.headers);
   if(path.startsWith('/api/library')&&accountId)headers.set('X-Katchamak-Account',accountId);
-  const result = await (prefetch ?? requestJson(path, { ...init, headers }, path.includes('/demo/') || init?.body instanceof FormData ? 60000 : 30000)).catch(error => {
+  const largeTransfer = path.includes('/demo/') || path.startsWith('/api/library/projects/') || init?.body instanceof FormData;
+  const result = await (prefetch ?? requestJson(path, { ...init, headers }, largeTransfer ? 60000 : 30000)).catch(error => {
     const invalidLibraryResponse = error instanceof InvalidResponseError && path.split('?')[0] === '/api/library';
     if (!init?.signal?.aborted && (error instanceof RequestTimeoutError || error instanceof TypeError || invalidLibraryResponse)) {
       throw new TemporaryCloudError(error.message);
@@ -329,12 +347,44 @@ function writeLibraryNotePatch(notePatch: LibraryNotePatch, writeId: string, bas
     body: JSON.stringify({ revision: baseRevision, writeId, notePatch, ...snapshotNavigation() }),
   });
 }
-type LibraryResponse = { revision: number; snapshot: Snapshot; demoReplacement?: {from:string;to:string}; demoUnavailable?: string };
+function writeLibraryProjectChanges(value: string, writeId: string, baseRevision: number) {
+  const next = JSON.parse(value) as LibraryContent;
+  const before = new Map((JSON.parse(saved) as LibraryContent).novels.map(novel => [novel.id,novel]));
+  const current = new Set(next.novels.map(novel => novel.id));
+  const upsert = next.novels.filter(novel => !sameLibraryValue(before.get(novel.id),novel));
+  const remove = [...before.keys()].filter(id => !current.has(id));
+  return serverApi('/api/library', {
+    method: 'POST',
+    headers: { 'Content-Type': PROJECT_CHANGES_TYPE },
+    body: JSON.stringify({revision:baseRevision,writeId,upsert,remove,collections:next.collections,editorAppearance:next.editorAppearance,...snapshotNavigation()}),
+  });
+}
+type LibraryResponse = { revision: number; snapshot: Snapshot; projectIndex?: LibraryProjectCard[]; demoReplacement?: {from:string;to:string}; demoUnavailable?: string };
+
+function loadedLibraryPath(path: string) {
+  if (useWebLibrary.getState().deferredProjects === null) return path;
+  const base = saved ? (JSON.parse(saved) as LibraryContent).novels : [];
+  return libraryOverviewPath(path, [...new Set([...base,...useKachamak.getState().novels].map(novel => novel.id))]);
+}
+
+function initialLibraryPath(path: string) {
+  return libraryStartupPath(path, typeof window === 'undefined' ? '' : window.location.hash);
+}
 
 const projectCopiesPath = '/api/library/project-copies';
 
 async function receiveProjectCopies(initial: LibraryResponse, pending: unknown): Promise<LibraryResponse> {
   if (!Array.isArray(pending) || !pending.length) return initial;
+  if (initial.projectIndex !== undefined) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const path = libraryOverviewPath(projectCopiesPath+'?receive=1', initial.snapshot.novels.map(novel => novel.id));
+        return {...initial,...await serverApi(path,{method:'POST'})};
+      } catch (error) {
+        if (!(error instanceof LibraryConflictError) || attempt >= 2) throw error;
+      }
+    }
+  }
   const copies: Novel[] = [];
   for (const id of pending) {
     if (typeof id !== 'string' || !/^[a-f0-9]{64}$/.test(id)) continue;
@@ -373,26 +423,37 @@ export async function sendProjectCopy(projectId: string, email: string) {
   const files = await projectAttachments(projectId);
   sameOwner(owner);
   if (files.length) throw new Error('Project copies include Gallery images. Download the separate Project files and use a JSON backup for this project.');
-  const novel = useKachamak.getState().novels.find(item => item.id === projectId);
-  if (!novel) throw new Error('This project is no longer in your library.');
+  const novel = await loadWebProject(projectId);
   return serverApi(projectCopiesPath, {
     method:'POST', headers:{'Content-Type':'application/json'},
     body:JSON.stringify({email,novel}),
   }) as Promise<{status:'pending'|'delivered';email:string}>;
 }
 
-async function openLibraryWithDemo(prefetch?: LibraryPrefetch['result']): Promise<LibraryResponse> {
+async function openLibraryWithDemo(prefetch?: LibraryPrefetch['result'], useOverview = false): Promise<LibraryResponse> {
+  const path = useOverview ? initialLibraryPath : (value: string) => value;
   try {
-    return await serverApi('/api/library/demo/install',{method:'POST'},prefetch);
+    return await serverApi(path('/api/library/demo/install'),{method:'POST'},prefetch);
   } catch (error) {
     if (!(error instanceof LibraryConflictError || error instanceof TemporaryCloudError)) throw error;
-    return api('/api/library');
+    return api(path('/api/library'));
   }
 }
 
 function prepareStoredLibrary(data: LibraryResponse) {
   if (!Number.isSafeInteger(data.revision) || data.revision < 0 || !Array.isArray(data.snapshot?.novels) || !data.snapshot.novels.every(isUsableBackup) || !Array.isArray(data.snapshot.collections)) throw new Error('The saved library could not be read.');
   if (data.snapshot.editorAppearance!==undefined && !validEditorAppearance(data.snapshot.editorAppearance)) throw new Error('The saved page format could not be read.');
+  if (data.projectIndex !== undefined) {
+    const cards = data.projectIndex;
+    if (!Array.isArray(cards) || cards.some(card => !card || typeof card.id !== 'string' || typeof card.title !== 'string' ||
+        typeof card.author !== 'string' || !Number.isSafeInteger(card.words) || card.words < 0 ||
+        card.coverImage && (typeof card.coverImage !== 'string' || !card.coverImage.startsWith('/api/library/covers/'))))
+      throw new Error('The library overview could not be read.');
+    const ids = new Set(cards.map(card => card.id));
+    if (ids.size !== cards.length || data.snapshot.novels.some(novel => !ids.has(novel.id)) ||
+        data.snapshot.collections.some(collection => !Array.isArray(collection?.projectIds) || collection.projectIds.some(id => !ids.has(id))))
+      throw new Error('The library overview did not match the saved projects.');
+  }
   const serverBaseline = serializeLibrary(data.snapshot);
   data.snapshot.novels.forEach(normalizeNovelSections);
   const { font, size, spacing, page, spellCheck } = data.snapshot.editorAppearance ?? DEFAULT_EDITOR_APPEARANCE;
@@ -456,6 +517,8 @@ function apply(data: LibraryResponse, resolved?: {stored: ReturnType<typeof prep
     useLibraryPreferences.setState({selectedCollection: location.selectedCollection && exists(location.selectedCollection) ? location.selectedCollection : null, expanded: Array.isArray(location.expanded) ? location.expanded.filter(exists) : []});
   }
   const next = resolved?.value ?? data.snapshot;
+  const loaded = new Set([...data.snapshot.novels,...next.novels].map(novel => novel.id));
+  const deferredProjects = data.projectIndex?.filter(card => !loaded.has(card.id)) ?? null;
   applying = true;
   try { useKachamak.setState({ ...restoredView,...restoredAppearance, novels: next.novels, activeNovelId: next.novels.some(n => n.id === active) ? active : null, ...navigation }); useCollections.setState({ collections: next.collections }); }
   finally { applying = false; }
@@ -463,7 +526,7 @@ function apply(data: LibraryResponse, resolved?: {stored: ReturnType<typeof prep
   revision = data.revision;
   saved = resolved ? serializeLibrary(stored.value) : snapshot();
   exactServerBaseline = stored.serverBaseline === saved;
-  useWebLibrary.setState({ ready: true, busy: false, pending: snapshot()!==saved, error: null, conflict: false, needsReview: false });
+  useWebLibrary.setState({ ready: true, busy: false, pending: snapshot()!==saved, error: null, conflict: false, needsReview: false, deferredProjects });
   // Retain the acknowledged snapshot as the CAS baseline. This change then uses
   // the same autosave, offline draft and retry path as edits in the workspace.
   const acknowledgedNovels = migrateLibraryArtwork(data.snapshot.novels);
@@ -538,7 +601,7 @@ export async function initializeWebLibrary() {
         if(!validCloudLibrary(previous.snapshot))throw new Error('Your previous library could not be verified. Retry to open it on this device.');
         confirmed=await initializeDevice(accountId,previous.snapshot);
       }
-    } else confirmed=await openLibraryWithDemo(matchingPrefetch?.result);
+    } else confirmed=await openLibraryWithDemo(matchingPrefetch?.result, account.libraryOverview === 1);
     try {
       const inbox = await copyInbox;
       if (receivingOwner !== accountId || receivingEpoch !== accountEpoch) throw new Error('The account session changed. Please sign in again.');
@@ -581,7 +644,10 @@ export async function initializeWebLibrary() {
     writeWorkspaceRoute();
     if (confirmed.demoUnavailable) toast.info(confirmed.demoUnavailable);
     await localDrafts;
-    if (useLocalRecovery.getState().drafts.some(d => d.retryClone)) await loadLocalDrafts(confirmed);
+    if (useLocalRecovery.getState().drafts.some(d => d.retryClone)) {
+      // A deferred destination cannot verify a clone receipt until it is read.
+      await loadLocalDrafts(confirmed.projectIndex ? undefined : confirmed);
+    }
   })().catch(async error => {
     // If the account was verified, make its recovery actions available on
     // the library error screen even when the network fails before IndexedDB.
@@ -608,7 +674,7 @@ export async function flushWebLibrary() {
     if (unconfirmedWrite) {
       const attempt = unconfirmedWrite;
       const expectedWriteId = 'writeId' in attempt ? attempt.writeId : null;
-      const remote = await api('/api/library?revision=' + revision + (expectedWriteId ? '&writeId=' + expectedWriteId : ''));
+      const remote = await api(loadedLibraryPath('/api/library?revision=' + revision + (expectedWriteId ? '&writeId=' + expectedWriteId : '')));
       const confirmedPatch = expectedWriteId !== null && remote.revision === revision + 1 && remote.writeId === expectedWriteId;
       if (!Number.isSafeInteger(remote.revision) || remote.revision < revision ||
           (remote.confirmedWrite === true ? !confirmedPatch
@@ -653,6 +719,11 @@ export async function flushWebLibrary() {
             if (!(error instanceof UnsupportedNotePatchError)) throw error;
             receipt = undefined;
           }
+        }
+        if (!receipt && useWebLibrary.getState().deferredProjects !== null) {
+          const writeId = crypto.randomUUID();
+          receipt = { writeId };
+          data = await writeLibraryProjectChanges(value, writeId, baseRevision);
         }
         if (!receipt) {
           const payload = snapshotWithNavigation(value);
@@ -712,8 +783,11 @@ export function saveWorkspaceClone(source: Novel, sourceTab: WorkspaceTabKey, de
   void checkpointLocalDraft(clean ? {key, base: destination} : undefined);
   return {count: result.count, saving: flushWebLibrary()};
 }
-function validReconciledLibrary(value: LibraryContent, local: LibraryContent, stored: LibraryContent) {
-  if (!validCloudLibrary(value)) return false;
+function validReconciledLibrary(value: LibraryContent, local: LibraryContent, stored: LibraryContent, index?: LibraryProjectCard[]) {
+  const loaded = new Set(stored.novels.map(novel => novel.id));
+  const deferred = new Set(index?.filter(card => !loaded.has(card.id)).map(card => card.id));
+  const collections = value.collections.map(collection => ({...collection,projectIds:collection.projectIds.filter(id => !deferred.has(id))}));
+  if (!validCloudLibrary({...value,collections})) return false;
   return value.novels.every(book => {
     if (local.novels.includes(book) || stored.novels.includes(book)) return true;
     const alsoInTree = (node:NoteNode):boolean =>
@@ -724,7 +798,7 @@ function validReconciledLibrary(value: LibraryContent, local: LibraryContent, st
 
 async function reconcileRevision(keepDraft = false) {
   const owner = accountId, epoch = accountEpoch, expected = revision;
-  const remote: LibraryResponse = await api('/api/library');
+  const remote: LibraryResponse = await api(loadedLibraryPath('/api/library'));
   if (remote.revision < expected) throw new TemporaryCloudError('The server returned an older library revision. Your edits are still open.');
   const stored = prepareStoredLibrary(remote);
   const value = snapshot(), checkpoint = activeDraft;
@@ -757,7 +831,7 @@ async function reconcileRevision(keepDraft = false) {
 
   const result = mergeLibraryVersions(before, mine, stored.value);
   const alreadySaved = sameLibraryValue(result.value, stored.value);
-  const valid = alreadySaved || validReconciledLibrary(result.value, local, stored.value);
+  const valid = alreadySaved || validReconciledLibrary(result.value, local, stored.value, remote.projectIndex);
   const needsReview = result.needsReview || !valid || unverifiedClone;
   if (needsReview && !keepDraft)
     requireSaveReview('Some edits could not be combined with the saved library. Your edits are still open.');
@@ -801,7 +875,7 @@ export async function refreshWebLibrary() {
   const before = snapshot();
   const controller = new AbortController(); refreshController = controller;
   refreshing = (async () => {
-    const data = await api('/api/library?revision='+revision, { signal: controller.signal });
+    const data = await api(loadedLibraryPath('/api/library?revision='+revision), { signal: controller.signal });
     if(!Number.isSafeInteger(data.revision)||data.revision<0)throw new Error('The saved library could not be read.');
     if(data.unchanged===true){if(data.revision!==revision)throw new Error('The saved library revision could not be verified.');return;}
     if (snapshot() === before && !useWebLibrary.getState().pending && data.revision !== revision) apply(data);
@@ -837,6 +911,9 @@ function readDraft(draft: LocalDraft): Snapshot {
 export async function exportPendingBackups() {
   await verifyRecoveryOwner(true);
   for (const novel of useKachamak.getState().novels) exportNovelJson(novel);
+}
+export async function exportWebProjectBackup(projectId: string) {
+  exportNovelJson(await loadWebProject(projectId));
 }
 export async function exportLocalDraft(summary: DraftSummary) {
   const draft = await selectedDraft(summary), value = readDraft(draft);
@@ -897,10 +974,12 @@ export async function recoverLocalDraft(summary: DraftSummary) {
         && collections.every(c => JSON.stringify(groups.get(c.id)) === JSON.stringify(c));
     };
     const copyIds = new Set([...ids.values(), ...folders.values(), root]);
-    if (current.novels.some(n => copyIds.has(n.id)) || current.collections.some(c => copyIds.has(c.id))) {
+    if (current.novels.some(n => copyIds.has(n.id)) || useWebLibrary.getState().deferredProjects?.some(n => copyIds.has(n.id)) ||
+        current.collections.some(c => copyIds.has(c.id))) {
       // A retry may be using a stale window. Confirm the copies on the server
       // before releasing their source, even if this window has no edits to save.
-      if (!matches(current) || !matches((await api('/api/library')).snapshot)) {
+      if (!matches((await api('/api/library')).snapshot) ||
+          current.novels.some(n => copyIds.has(n.id) && !novels.some(copy => copy.id===n.id && sameLibraryValue(copy,n)))) {
         throw new Error('Previously recovered copies have changed. Your draft is still available to export.');
       }
     } else {
@@ -922,7 +1001,7 @@ export async function reloadWebLibrary(discard = false) {
   const pausedRetry = saveRetry !== null;
   if (pausedRetry) clearSaveRetry();
   try {
-    const data = await api('/api/library');
+    const data = await api(loadedLibraryPath('/api/library'));
     // Discard applies only to edits present at the click, never to text typed while waiting.
     if (snapshot() !== before || data.revision < revision) throw new Error('The library changed while reloading. Your current edits were kept. Save them before retrying.');
     apply(data);
@@ -979,6 +1058,55 @@ function signedOwner() {
   return accountId;
 }
 function sameOwner(owner:string) { if(signedOwner()!==owner)throw new Error('Your signed-in account changed.'); }
+export async function loadWebProject(id: string): Promise<Novel> {
+  const owner = signedOwner(), epoch = accountEpoch;
+  const current = () => useKachamak.getState().novels.find(novel => novel.id === id);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (running) await running;
+    sameOwner(owner);
+    if (epoch !== accountEpoch) throw new Error('Your signed-in account changed. Reopen the project.');
+    const cached = current();
+    if (cached) return cached;
+    if (!useWebLibrary.getState().deferredProjects?.some(project => project.id === id)) throw new Error('This project is no longer in your library.');
+    const data = await serverApi('/api/library/projects/'+encodeURIComponent(id));
+    if (running) await running;
+    sameOwner(owner);
+    if (epoch !== accountEpoch) throw new Error('Your signed-in account changed. Reopen the project.');
+    if (!Number.isSafeInteger(data.revision)) throw new Error('The project revision could not be read.');
+    if (data.revision !== revision) {
+      if (data.revision > revision) {
+        if (useWebLibrary.getState().pending) await flushWebLibrary();
+        await refreshWebLibrary();
+      }
+      continue;
+    }
+    const alreadyLoaded = current();
+    if (alreadyLoaded) return alreadyLoaded;
+    if (!isUsableBackup(data.project) || data.project.id !== id) throw new Error('The saved project could not be read. Please retry.');
+    const fromServer = JSON.stringify(data.project);
+    normalizeNovelSections(data.project);
+    const baseline = JSON.parse(saved) as LibraryContent;
+    saved = serializeLibrary({...baseline,novels:[...baseline.novels,data.project]});
+    exactServerBaseline = exactServerBaseline && fromServer === JSON.stringify(data.project);
+    applying = true;
+    try {
+      useKachamak.setState(state => ({novels:[...state.novels,data.project]}));
+      useWebLibrary.setState(state => ({deferredProjects:state.deferredProjects?.filter(project => project.id !== id) ?? null}));
+    } finally { applying = false; }
+    snapshotDirty = true;
+    const project = migrateBookArtwork(data.project);
+    if (project !== data.project) useKachamak.setState(state => ({novels:state.novels.map(novel => novel.id===id ? project : novel)}));
+    return project;
+  }
+  throw new Error('The library changed while opening this project. Please retry.');
+}
+
+export async function openWebProject(id: string) {
+  const owner = signedOwner();
+  await loadWebProject(id);
+  sameOwner(owner);
+  useKachamak.getState().openNovel(id);
+}
 async function copyLegacyFiles(owner:string,id:string) {
   const path=filesPath(id);
   const {files}=await serverApi(path);
@@ -1035,7 +1163,10 @@ async function mirrorLegacySyncProjects(owner:string,novels:Novel[]) {
   for(const job of await syncJobs(owner)){
     if(!job.enabled)continue;
     const novel=novels.find(n=>n.id===job.projectId);
-    if(!novel){await disableSync(owner,job.projectId);continue;}
+    if(!novel){
+      if (!useWebLibrary.getState().deferredProjects?.some(project => project.id === job.projectId)) await disableSync(owner,job.projectId);
+      continue;
+    }
     const hash=await fingerprint(JSON.stringify(novel));
     if(hash===job.localFingerprint)continue;
     await updateJob(owner,novel.id,j=>j?.enabled?{...j,novel,title:novel.title,writeId:crypto.randomUUID(),localFingerprint:hash}:j);
@@ -1054,7 +1185,7 @@ export async function selectCloudProject(id:string,enable:boolean){
   if(enable){
     const status=await cloudStatus(owner);if(!status.canWrite)throw new Error('An active Draftopus Cloud subscription is required to synchronize.');
     await flushWebLibrary();await ensureFiles(owner,id);sameOwner(owner);
-    const novel=useKachamak.getState().novels.find(n=>n.id===id);if(!novel)throw new Error('Open an existing local project.');
+    const novel=await loadWebProject(id);
     const tombstone=status.projects.find(p=>p.projectId===id&&p.deleted);
     await enableSync(owner,novel,tombstone?.revision,deviceMode?undefined:await fingerprint(JSON.stringify(novel)));
     hasSyncJobs=true;await runProjectSync(true);
@@ -1172,6 +1303,7 @@ registerFolderStorage(() => useWebLibrary.getState().ready && !useWebLibrary.get
 
 export async function removeWebProject(id:string) {
   await flushWebLibrary();
+  await loadWebProject(id);
   const state=useKachamak.getState(),novel=state.novels.find(n=>n.id===id);if(!novel)throw new Error('Project not found.');
   const backup=structuredClone(novel),memberships=useCollections.getState().collections.filter(c=>c.projectIds.includes(id)).map(c=>c.id);
   const navigation={activeNovelId:state.activeNovelId,activeHomePageId:state.activeHomePageId,activeTab:state.activeTab,selectedNodeId:state.selectedNodeId,paneAId:state.paneAId,paneBId:state.paneBId,activePane:state.activePane};
@@ -1189,7 +1321,7 @@ export async function publishDemoProject(projectId:string) {
   await saveWebLibrary();
   const result=await api('/api/library/demo/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId})});
   await saveWebLibrary();
-  const before=snapshot(),data=await api('/api/library/demo/install',{method:'POST'});
+  const before=snapshot(),data=await api(loadedLibraryPath('/api/library/demo/install'),{method:'POST'});
   if(snapshot()===before)apply(data);
   return result as {title:string;chapterCount:number;canvasPageCount:number;version:number};
 }

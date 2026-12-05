@@ -1,5 +1,6 @@
 'use client';
 import {GalleryImagePicker} from './GalleryImagePicker';
+import {loadWebProject,useLibraryProjects} from '@/lib/kachamak/cloud-library';
 import {galleryAvatar} from '@/lib/kachamak/project-settings';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import {LockKeyhole, LogOut, Monitor, Pencil, Trash2, UserRound} from 'lucide-react';
@@ -45,9 +46,9 @@ export function WebAccountDialog({open,onOpenChange,trigger}:{open:boolean;onOpe
   const main=useRef<HTMLElement>(null);
   const [name,setName]=useState(''),[avatar,setAvatar]=useState(''),[prefs,setPrefs]=useState<Record<string,boolean>>({});
   const [accountAttempt,setAccountAttempt]=useState(0);
-  const books=useKachamak(s=>s.novels);
+  const books=useLibraryProjects();
   const activeBook=useKachamak(s=>s.activeNovelId);
-  const novel=books.find(book=>book.id===activeBook);
+  const novel=useKachamak(s=>s.novels.find(book=>book.id===activeBook));
   const setAuthor=useKachamak(s=>s.setDefaultAuthor);
   const run=async(fn:()=>Promise<void>)=>{setBusy(true);setError('');try{await fn();}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
   useEffect(() => {
@@ -130,7 +131,7 @@ export function WebAccountDialog({open,onOpenChange,trigger}:{open:boolean;onOpe
                 <p className="mt-0.5 text-xs text-muted-foreground">Manage your profile and author identity.</p>
                 <form className="mt-3 rounded-xl border border-border bg-card/60 p-3 text-xs" onSubmit={event=>{event.preventDefault();void saveSettings('profile');}}>
                   <div className="flex items-center gap-1 border-b border-border pb-3">
-                    <GalleryImagePicker novel={novel} books={books} onPick={(_,item)=>void run(async()=>setAvatar(await galleryAvatar(item.image)))}>
+                    <GalleryImagePicker novel={novel} books={books} loadBook={loadWebProject} onPick={(_,item)=>void run(async()=>setAvatar(await galleryAvatar(item.image)))}>
                       <button type="button" disabled={locked} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md text-left hover:bg-muted/70 disabled:opacity-50" aria-label="Choose avatar from Gallery">
                         {avatar?<img src={avatar} alt="" className="size-10 shrink-0 rounded-full object-cover"/>:
                           <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-muted"><UserRound size={17}/></span>}

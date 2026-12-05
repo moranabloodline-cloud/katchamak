@@ -105,6 +105,7 @@ export async function accountApi(request, env, measure, principal, readOnlyProfi
     const paidLifetime = hasHistoricalPurchase(identityPurchase) || newPurchase?.entitled;
     const effectiveLicense = admin || paidLifetime ? { plan: 'lifetime', active: true } : license ? { ...license, active } : { plan: 'none', active: false };
     const account = { id, email, role: admin ? 'admin' : 'member', displayName: user.display_name, avatar: user.avatar, preferences: JSON.parse(user.preferences), librarySaveEncoding: 'gzip', libraryNotePatch: 1, libraryPersistence:principal?.independent?'local':'legacy', applicationAccess: Boolean(effectiveLicense.active || legacyGrant), license: effectiveLicense, ...(principal?.independent ? { signOutUrl: '/auth/logout' } : {}) };
+    if (account.libraryPersistence === 'legacy') account.libraryOverview = 1;
     if (principal?.independent && !protectedMember(env,id,email) && accountDeletionEnabled(env)) account.accountDeletionAvailable=true;
     if (principal?.independent && principal.canChangePassword === true) account.canChangePassword=true;
     if (url.searchParams.get('include') === 'membership') {

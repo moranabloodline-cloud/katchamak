@@ -62,7 +62,7 @@ export async function requestJson(path: string, init: RequestInit = {}, timeoutM
     });
     return await Promise.race([cancelled, (async () => {
       const route = path.split('?')[0];
-      const snapshot = route === '/api/library' || route === '/api/library/demo/install';
+      const snapshot = route === '/api/library' || route === '/api/library/demo/install' || route.startsWith('/api/library/projects/');
       const body = init.body;
       response = snapshot && typeof XMLHttpRequest !== 'undefined' && (body == null || typeof body === 'string' || body instanceof Blob)
         ? await transferSnapshot(path, init, body ?? null, controller.signal, progress)
@@ -87,7 +87,8 @@ export async function requestJson(path: string, init: RequestInit = {}, timeoutM
     const durationMs = Math.round(performance.now() - started);
     if (durationMs >= 3000 || controller.signal.reason instanceof RequestTimeoutError) {
       // Never log query strings, account IDs, headers or request/response contents.
-      const route = path.split('?')[0].replace(/(\/api\/library\/files)(\/.*)?$/, '$1/:attachment');
+      const route = path.split('?')[0].replace(/(\/api\/library\/files)(\/.*)?$/, '$1/:attachment')
+        .replace(/(\/api\/library\/(?:projects|covers))\/.*$/, '$1/:project');
       console.warn(`Slow API request: ${init.method ?? 'GET'} ${route} in ${durationMs}ms`, { status: response?.status, requestId: response?.headers.get('X-Katchamak-Request') ?? undefined, timedOut: controller.signal.reason instanceof RequestTimeoutError });
     }
   }

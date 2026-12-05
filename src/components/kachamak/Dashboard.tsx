@@ -1,10 +1,10 @@
 "use client";
 
 /** Project dialogs reuse the existing manuscript actions; the library owns navigation. */
-import { createWebCollection, createWebProject, importWebProject, removeWebProject, sendProjectCopy, useWebLibrary } from "@/lib/kachamak/cloud-library";
+import { createWebCollection, createWebProject, importWebProject, openWebProject, removeWebProject, sendProjectCopy, useLibraryProjects, useWebLibrary } from "@/lib/kachamak/cloud-library";
 import { useRef, useState } from "react";
 import { useKachamak } from "@/lib/kachamak/store";
-import type { Novel } from "@/lib/kachamak/types";
+import type { LibraryProjectCard } from "@/lib/kachamak/library-projects";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,8 +15,17 @@ import { DashboardLibrary } from "./DashboardLibrary";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 export function Dashboard() {
-  const novels = useKachamak((s) => s.novels);
-  const openNovel = useKachamak((s) => s.openNovel);
+  const novels = useLibraryProjects();
+  const [openingId,setOpeningId] = useState<string | null>(null);
+  const opening = useRef(false);
+  async function openProject(id: string) {
+    if (opening.current) return;
+    opening.current = true;
+    setOpeningId(id);
+    try { await openWebProject(id); }
+    catch (error) { toast.error(error instanceof Error ? error.message : String(error)); }
+    finally { opening.current = false; setOpeningId(null); }
+  }
   const defaultAuthor = useKachamak((s) => s.defaultAuthor);
   const collections = useCollections((s) => s.collections);
   const renameCollection = useCollections((s) => s.renameCollection);
@@ -31,10 +40,10 @@ export function Dashboard() {
   const selectedCollection = collections.some((c) => c.id === storedCollection) ? storedCollection : null;
   const setSelectedCollection = useLibraryPreferences((s) => s.setLocation);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
-  const [pendingProjectDelete, setPendingProjectDelete] = useState<Novel | null>(null);
+  const [pendingProjectDelete, setPendingProjectDelete] = useState<LibraryProjectCard | null>(null);
   const [deletingProject, setDeletingProject] = useState(false);
   const canSendCopy = useWebLibrary(state => state.ready && state.admin === true);
-  const [copy, setCopy] = useState<Novel | null>(null);
+  const [copy, setCopy] = useState<LibraryProjectCard | null>(null);
   const [recipient, setRecipient] = useState("");
   const [sendingCopy, setSendingCopy] = useState(false);
   const [copyError, setCopyError] = useState("");
@@ -44,7 +53,8 @@ export function Dashboard() {
   return (
     <DashboardLibrary
       novels={novels}
-      onOpenProject={openNovel}
+      onOpenProject={id => void openProject(id)}
+      openingId={openingId}
       onCreateCollection={openNewCollection}
       onCreateProject={() => { setNewTitle(""); setNewAuthor(defaultAuthor); setCreateOpen(true); }}
       onImport={() => fileRef.current?.click()}
@@ -167,7 +177,8 @@ export function Dashboard() {
                 toast.success("Project deleted from your account library.");
               } catch (error) {
                 toast.error(String(error));
-                if (!useKachamak.getState().novels.some((novel) => novel.id === pendingProjectDelete.id)) setPendingProjectDelete(null);
+                if (!useKachamak.getState().novels.some(novel => novel.id === pendingProjectDelete.id) &&
+                    !useWebLibrary.getState().deferredProjects?.some(novel => novel.id === pendingProjectDelete.id)) setPendingProjectDelete(null);
               } finally {
                 setDeletingProject(false);
               }
