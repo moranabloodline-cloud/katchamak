@@ -9,7 +9,7 @@ import {findNodeInNovel} from '@/lib/kachamak/utils';
 import {indexNotes,searchNotes} from '@/lib/kachamak/knowledge';
 import {iconByName,noteIconKey} from '@/lib/kachamak/icons';
 
-function NoteBackButton() {
+function NoteBackButton({onNavigate}:{onNavigate?:()=>void}) {
   const active=useKachamak(s=>s.activeNovelId);
   const trail=useNoteTrail();
   const previous=trail.projectId===active?trail.entries.at(-1):null;
@@ -19,7 +19,8 @@ function NoteBackButton() {
     return novel ? findNodeInNovel(novel,previous.selectedNodeId)?.node.title : null;
   });
   if(!previous)return null;
-  return <button type="button" aria-label="Back to previous note" title={name?'Back to '+name:'Back to previous view'} onClick={returnToPreviousNote} className="mr-2 shrink-0 rounded p-1 text-sky-400 hover:bg-white/10"><ArrowLeft className="h-4 w-4"/></button>;
+  return <button type="button" aria-label="Back to previous note" title={name?'Back to '+name:'Back to previous view'} onClick={()=>{if(returnToPreviousNote())onNavigate?.();}}
+    className="mr-2 shrink-0 rounded p-1 text-sky-400 hover:bg-white/10 max-md:mr-0 max-md:grid max-md:size-11 max-md:place-items-center"><ArrowLeft className="h-4 w-4"/></button>;
 }
 
 export function activeWritingEditor() {
@@ -28,7 +29,7 @@ export function activeWritingEditor() {
   return document.querySelector<HTMLElement>(`${scope} .kachamak-editor[contenteditable="true"]`);
 }
 
-function ProjectSearch() {
+function ProjectSearch({onNavigate}:{onNavigate?:()=>void}) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const expanded=open && !!q.trim();
@@ -86,8 +87,9 @@ function ProjectSearch() {
       setQ("");
       setHighlight(0);
       setOpen(false);
+      if(opened)onNavigate?.();
     });
-    if(keyboard)returnToText();
+    if(keyboard&&!onNavigate)returnToText();
     else if(document.activeElement===input.current)input.current?.blur();
   };
 
@@ -121,7 +123,7 @@ function ProjectSearch() {
         }}
         placeholder="Search"
         aria-label="Search"
-        className="block h-full w-full bg-transparent pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-amber-500/50"
+        className="block h-full w-full bg-transparent pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-amber-500/50 max-md:text-base"
       />
       {expanded && (
         <div id={listId} role="listbox" aria-label="Search results" className="absolute inset-x-3 top-full z-50 mt-1 max-h-80 overflow-y-auto kachamak-scroll rounded-lg border border-white/10 bg-[#161616] p-1.5 shadow-2xl">
@@ -138,7 +140,7 @@ function ProjectSearch() {
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => go(r)}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-white/10 data-[highlighted=true]:bg-white/10"
+                className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-white/10 data-[highlighted=true]:bg-white/10 max-md:min-h-11"
               >
                 {Icon ? (
                   <Icon
@@ -164,6 +166,8 @@ function ProjectSearch() {
   );
 }
 
-export function WorkspaceNavigation({actions}:{actions?:ReactNode}={}) {
-  return <div className="flex h-10 min-w-0 shrink-0 items-center gap-1.5 border-b border-border bg-muted/70"><ProjectSearch/><NoteBackButton/>{actions}</div>;
+export function WorkspaceNavigation({actions,onNavigate}:{actions?:ReactNode; onNavigate?:()=>void}={}) {
+  return <div className="flex h-10 min-w-0 shrink-0 items-center gap-1.5 border-b border-border bg-muted/70 max-md:h-11">
+    <ProjectSearch onNavigate={onNavigate}/><NoteBackButton onNavigate={onNavigate}/>{actions}
+  </div>;
 }

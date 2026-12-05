@@ -56,6 +56,7 @@ html[data-theme="light"] [data-workspace] {
 }
 html[data-theme="light"] .workspace-tab-icon { color: var(--workspace-tab-light); }
 .workspace-actions {
+  width: var(--workspace-actions-width);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 2.5rem));
   align-items: center;
@@ -63,6 +64,7 @@ html[data-theme="light"] .workspace-tab-icon { color: var(--workspace-tab-light)
   column-gap: clamp(2px, calc(5% - 9px), 6px);
   padding-inline: 6px;
 }
+.workspace-brand-zone { width: var(--workspace-brand-width); }
 .workspace-action {
   display: grid;
   width: 100%;
@@ -113,13 +115,15 @@ html[data-theme="light"] .workspace-status-modes button:hover { color: var(--for
 html[data-theme="light"] .workspace-status-modes button[aria-pressed="true"] { color: #85601d; }
 
 /* Keep a usable work area when the requested sidebar widths fill the window. */
-[data-workspace]:has(.workspace-status-bar) { --workspace-status-min-width: 24rem; }
-.workspace-note-panels:has(> main > .workspace-status-bar) > main {
-  min-width: min(100%, var(--workspace-status-min-width));
+@media (min-width: 48rem) {
+  [data-workspace]:has(.workspace-status-bar) { --workspace-status-min-width: 24rem; }
+  .workspace-note-panels:has(> main .workspace-status-bar) > main {
+    min-width: min(100%, var(--workspace-status-min-width));
+  }
+  .workspace-note-panels:has(> main .workspace-status-bar) > aside { flex-shrink: 1; }
+  .workspace-note-panels:has(> main .workspace-status-bar) > aside:first-child { min-width: 15rem; }
+  .workspace-note-panels:has(> main .workspace-status-bar) > aside:last-child { min-width: 11.875rem; }
 }
-.workspace-note-panels:has(> main > .workspace-status-bar) > aside { flex-shrink: 1; }
-.workspace-note-panels:has(> main > .workspace-status-bar) > aside:first-child { min-width: 15rem; }
-.workspace-note-panels:has(> main > .workspace-status-bar) > aside:last-child { min-width: 11.875rem; }
 
 @media (min-width: 80rem) {
   [data-workspace]:has(.workspace-status-bar) > header > .workspace-ribbon {
@@ -135,6 +139,16 @@ html[data-theme="light"] .workspace-status-modes button[aria-pressed="true"] { c
     height: 3.75rem;
     border-top: 1px solid var(--border);
   }
+}
+
+@media (width < 48rem) {
+  .workspace-brand-zone { width: 3rem; }
+  .workspace-brand-zone > button { min-height: 2.75rem; justify-content: center; }
+  .workspace-actions { display: flex; width: auto; padding-inline: .25rem; gap: 0; }
+  .workspace-actions .workspace-action { width: 2.75rem; height: 2.75rem; }
+  .workspace-ribbon, .workspace-actions .workspace-desktop-trash { display: none; }
+  .workspace-status-bar { height: 1.75rem; overflow: hidden; }
+  .workspace-status-track { grid-template-columns: minmax(max-content,1fr) max-content minmax(0,1fr); }
 }
 
 [data-demo-locked],

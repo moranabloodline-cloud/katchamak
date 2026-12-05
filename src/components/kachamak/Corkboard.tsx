@@ -6,12 +6,14 @@ import type { NoteNode, SectionKey } from "@/lib/kachamak/types";
 import { useKachamak } from "@/lib/kachamak/store";
 import { findNode, stripHtml } from "@/lib/kachamak/utils";
 import { iconForNote } from "@/lib/kachamak/icons";
+import { usePhoneWorkspace } from "@/lib/kachamak/use-phone-workspace";
 
 /* ---------- classic Scrivener index card: icon + title + synopsis ---------- */
 
 function IndexCard({
   node,
   draggable,
+  openOnTap,
   onDragStartCard,
   onDragOverCard,
   onDropOnCard,
@@ -20,6 +22,7 @@ function IndexCard({
 }: {
   node: NoteNode;
   draggable: boolean;
+  openOnTap: boolean;
   onDragStartCard?: (id: string) => void;
   onDragOverCard?: (id: string, zone: DropZone) => void;
   onDropOnCard?: (targetId: string, zone: DropZone) => void;
@@ -56,7 +59,7 @@ function IndexCard({
         e.dataTransfer.effectAllowed = "move";
         onDragStartCard?.(node.id);
       }}
-      onClick={() => select(node.id)}
+      onClick={() => openOnTap ? open() : select(node.id)}
       onDoubleClick={open}
       onKeyDown={(e) => {
         if (e.key === "Enter") open();
@@ -73,7 +76,7 @@ function IndexCard({
         e.stopPropagation();
         onDropOnCard(node.id, zoneForEvent(e));
       }}
-      className={`relative flex h-60 w-60 shrink-0 cursor-pointer flex-col rounded-[3px] border border-t-2 bg-card text-card-foreground text-left transition-shadow ${
+      className={`relative flex h-60 w-60 max-w-full shrink-0 cursor-pointer flex-col rounded-[3px] border border-t-2 bg-card text-card-foreground text-left transition-shadow max-md:w-full ${
         selected
           ? "border-[#ad7e2e] shadow-[0_0_0_2px_rgba(173,126,46,0.45),0_4px_10px_rgba(0,0,0,0.45)]"
           : "border-border shadow-[0_3px_8px_rgba(0,0,0,0.4)] hover:shadow-[0_5px_12px_rgba(0,0,0,0.5)]"
@@ -110,6 +113,7 @@ function IndexCard({
 type DropZone = "before" | "onto" | "after";
 
 export function Corkboard({ section, rootId }: { section: SectionKey; rootId?: string }) {
+  const phone = usePhoneWorkspace();
   const novels = useKachamak((s) => s.novels);
   const activeNovelId = useKachamak((s) => s.activeNovelId);
   const selectedNodeId = useKachamak((s) => s.selectedNodeId);
@@ -174,12 +178,13 @@ export function Corkboard({ section, rootId }: { section: SectionKey; rootId?: s
         moveNodeTo(section, srcId, section, reorderParentId, list.length - 1);
       }}
     >
-      <div className="flex flex-wrap items-start gap-4 p-6">
+      <div className="flex flex-wrap items-start gap-4 p-3 md:p-6">
         {cards.map((c) => (
           <IndexCard
             key={c.id}
             node={c}
             draggable={canReorder}
+            openOnTap={phone}
             onDragStartCard={(id) => (dragSrcId.current = id)}
             onDragOverCard={(id, zone) => setDrop({ id, side: zone })}
             onDropOnCard={onCardDrop}
@@ -191,7 +196,7 @@ export function Corkboard({ section, rootId }: { section: SectionKey; rootId?: s
         <button
           type="button"
           onClick={() => addNode(section, newNoteParentId, "doc")}
-          className="flex h-60 w-60 shrink-0 flex-col items-center justify-center gap-2 rounded-[3px] border-2 border-dashed border-border text-muted-foreground transition-colors hover:border-amber-500/50 hover:text-foreground cursor-pointer"
+          className="flex h-60 w-60 max-w-full shrink-0 flex-col items-center justify-center gap-2 rounded-[3px] border-2 border-dashed border-border text-muted-foreground transition-colors hover:border-amber-500/50 hover:text-foreground cursor-pointer max-md:h-20 max-md:w-full"
         >
           <span className="text-lg leading-none">+</span>
           <span className="text-xs">New note</span>

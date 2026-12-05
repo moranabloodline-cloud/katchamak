@@ -18,13 +18,12 @@ const slash = <span aria-hidden="true">/</span>;
 
 interface Props {
   split: boolean;
-  leadingAction?: ReactNode;
   metrics?: ReactNode;
   viewModes: ReactNode;
   trailingAction?: ReactNode;
 }
 
-export function WorkspaceStatusBar({ split, leadingAction, metrics, viewModes, trailingAction }: Props) {
+export function WorkspaceStatusBar({ split, metrics, viewModes, trailingAction }: Props) {
   const barRef = useRef<HTMLDivElement>(null);
   const zoomRef = useRef<HTMLDivElement>(null);
   const metricsRef = useRef<HTMLDivElement>(null);
@@ -68,7 +67,6 @@ export function WorkspaceStatusBar({ split, leadingAction, metrics, viewModes, t
     <div ref={barRef} data-workspace-chrome className="@container workspace-status-bar h-10 shrink-0 border-t border-amber-500/25">
       <div className="workspace-status-track">
         <div ref={zoomRef} className="flex w-max items-center pl-2">
-          {leadingAction}
           <div role="group" aria-label="Panel zoom" className="flex items-center gap-1 whitespace-nowrap text-xs text-muted-foreground tabular-nums">
             <ZoomReading panel="left" label="Left panel" />
             {slash}
@@ -86,7 +84,7 @@ export function WorkspaceStatusBar({ split, leadingAction, metrics, viewModes, t
         <div ref={metricsRef} className="flex w-max items-center gap-2">
           {metrics}
         </div>
-        <div className="flex h-full min-w-0 items-center justify-end">
+        <div className="flex h-full min-w-0 items-center justify-end max-md:hidden">
           <div role="toolbar" aria-label="View mode" className="workspace-status-modes min-w-0 overflow-x-auto">
             <div ref={modesRef} className="flex h-full w-max items-center gap-0.5 px-1 @[440px]:px-2">
               {viewModes}

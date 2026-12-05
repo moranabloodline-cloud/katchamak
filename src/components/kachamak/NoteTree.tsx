@@ -2,7 +2,7 @@
 
 import {usePanelZoom} from './CtrlZoom';
 import {addFinanceNote} from './Finance';
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   Hourglass,
   House,
@@ -15,6 +15,7 @@ import {
   Landmark,
   Library,
   MoreVertical,
+  Plus,
   BookText,
 } from "lucide-react";
 import type { NoteNode, SectionKey } from "@/lib/kachamak/types";
@@ -96,6 +97,7 @@ type DropMode = "before" | "after" | "onto";
 
 interface TreeDnd {
   onActivate?:()=>void;
+  onOpenNote?:()=>void;
   rootId?:string;
   selection:ReturnType<typeof useTreeSelection>;
   drop: { id: string; mode: DropMode } | null;
@@ -239,7 +241,7 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
     <button ref={iconRef} type="button" aria-label="Change icon" title="Change icon"
       aria-haspopup="dialog" aria-expanded={pickerOpen}
       onClick={e => { e.stopPropagation(); if (!pickerOpen) setPickerOpen(true); }}
-      className="shrink-0 rounded p-0.5 transition-colors hover:bg-white/10">
+      className="shrink-0 rounded p-0.5 transition-colors hover:bg-white/10 max-md:grid max-md:min-h-9 max-md:min-w-8 max-md:place-items-center">
       {rowIcon(node, open)}
     </button>
   );
@@ -252,7 +254,7 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
         e.stopPropagation();
         setMenuOpen(true);
       }}
-      className="p-0.5 rounded transition-colors hover:bg-white/10 text-muted-foreground hover:text-foreground">
+      className="p-0.5 rounded transition-colors hover:bg-white/10 text-muted-foreground hover:text-foreground max-md:grid max-md:min-h-9 max-md:min-w-9 max-md:place-items-center">
       <MoreVertical className="h-3.5 w-3.5" />
     </button>
   );
@@ -462,8 +464,10 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
         tabIndex={0}
         onClick={e=>{
           if (renaming || !e.currentTarget.contains(e.target as Node)) return;
-          if (!dnd.selection.click(node.id,e)) select(node.id);
+          const openNote = !dnd.selection.click(node.id,e);
+          if (openNote) select(node.id);
           e.currentTarget.focus();
+          if (openNote) dnd.onOpenNote?.();
         }}
         onContextMenu={(e) => {
           e.stopPropagation();
@@ -495,7 +499,10 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
             }
             return;
           }
-          if (e.key === "Enter") select(node.id);
+          if (e.key === "Enter") {
+            select(node.id);
+            dnd.onOpenNote?.();
+          }
           /* Delete key deletes the selected note (goes to Trash) */
           if (e.key === "Delete" && selected && !renaming && (!dnd.selection.marked || (dnd.selection.marked.size===1 && dnd.selection.marked.has(node.id)))) {
             e.stopPropagation();
@@ -509,7 +516,7 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
         onDragOver={(e) => dnd.onDragOverRow(e, node.id)}
         onDragLeave={(e) => dnd.onDragLeaveRow(e, node.id)}
         onDrop={(e) => dnd.onDropRow(e, node.id)}
-        className={`group flex items-center gap-1.5 rounded-md px-2 py-1.5 cursor-pointer text-sm transition-colors select-none ${
+        className={`group flex items-center gap-1.5 rounded-md px-2 py-1.5 pl-[var(--note-tree-indent)] cursor-pointer text-sm transition-colors select-none max-md:min-h-11 max-md:gap-0.5 max-md:pl-[min(var(--note-tree-indent),3.5rem)] ${
           node.hidden ? "opacity-50" : ""
         } ${
           selected
@@ -526,7 +533,7 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
         } ${
           dropHere === "after" ? "shadow-[inset_0_-2px_0_0_#ad7e2e]" : ""
         }`}
-        style={{ paddingLeft: `${depth * 14 + 8}px` }}
+        style={{ "--note-tree-indent": `${depth * 14 + 8}px` } as CSSProperties}
       >
         <button
           type="button"
@@ -535,7 +542,7 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
             e.stopPropagation();
             setCollapsed(open);
           }}
-          className={`shrink-0 ${hasChildren ? "visible" : "invisible"}`}
+          className={`shrink-0 max-md:grid max-md:min-h-9 max-md:min-w-8 max-md:place-items-center ${hasChildren ? "visible" : "invisible"}`}
         >
           {open ? (
             <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
@@ -564,7 +571,7 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
               if (e.key === "Enter") commitRename();
               if (e.key === "Escape") setRenamingNode(null);
             }}
-            className="flex-1 min-w-0 bg-black/40 border border-orange-500/50 rounded px-1 text-sm outline-none"
+            className="flex-1 min-w-0 bg-black/40 border border-orange-500/50 rounded px-1 text-sm outline-none max-md:text-base"
           />
         ) : (
           <>
@@ -578,7 +585,7 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
         <span
           className={`${
             menuOpen || contextOpen || pickerOpen ? "flex" : "hidden group-hover:flex group-focus-within:flex"
-          } shrink-0 items-center`}
+          } shrink-0 items-center max-md:flex`}
         >
           {menuOpen ? <DropdownMenu open onOpenChange={setMenuOpen}>
             <DropdownMenuTrigger asChild>{actionsButton}</DropdownMenuTrigger>
@@ -684,7 +691,7 @@ function findTitle(roots: NoteNode[], id: string): string | null {
   return null;
 }
 
-export const NoteTree = memo(function NoteTree({ section, rootId, reveal, onDismissReveal, onActivate }: { onActivate?:()=>void;section: SectionKey; rootId?: string; reveal?: { id: string }; onDismissReveal?: () => void }) {
+export const NoteTree = memo(function NoteTree({ section, rootId, reveal, onDismissReveal, onActivate, onOpenNote }: { onActivate?:()=>void; onOpenNote?:()=>void; section: SectionKey; rootId?: string; reveal?: { id: string }; onDismissReveal?: () => void }) {
   const activeNovelId = useKachamak((s) => s.activeNovelId);
   const addNode = useKachamak((s) => s.addNode);
   const selectedNodeId = useKachamak((s) => s.selectedNodeId);
@@ -710,7 +717,11 @@ export const NoteTree = memo(function NoteTree({ section, rootId, reveal, onDism
   const openCanvasDialog = (options: CanvasCreation) => {if (activeNovelId) setCanvasTarget({bookId:activeNovelId, options});};
   const openProjectHome = () => {
     const state = useKachamak.getState();
-    if (!activeNovelId || state.activeNovelId !== activeNovelId || state.openProjectHome(activeNovelId)) return;
+    if (!activeNovelId || state.activeNovelId !== activeNovelId) return;
+    if (state.openProjectHome(activeNovelId)) {
+      onOpenNote?.();
+      return;
+    }
     if (!isDemoWorkspace()) openCanvasDialog({parentId:null,projectHome:true});
   };
   const treeRef = useRef<HTMLDivElement>(null);
@@ -752,6 +763,7 @@ export const NoteTree = memo(function NoteTree({ section, rootId, reveal, onDism
   };
   const treeDnd:TreeDnd={
     onActivate,
+    onOpenNote,
     drop,selection,rootId,
     onDragStart:(event,id)=>{
       const parents=noteParents(roots);
@@ -811,15 +823,28 @@ export const NoteTree = memo(function NoteTree({ section, rootId, reveal, onDism
 
   const capLabel =
     scopedRoot?.title ?? TABS.find((t) => t.key === section)?.label ?? section.charAt(0).toUpperCase() + section.slice(1);
+  const canAdd = !scopedRoot || canCreateChild(section, scopedRoot);
 
   return (
     <div className="flex h-full flex-col">
       {/* traka 2 (levo) — border-b se nastavlja preko editor toolbar-a i Info/
           Details/Mentions reda: jedna linija od leve do desne ivice ekrana */}
-      <WorkspaceNavigation actions={section === 'planning' && <button type="button" aria-label="Project Home" title="Project Home"
-        className="mr-2 shrink-0 rounded p-1.5 text-amber-400 hover:bg-muted" onClick={openProjectHome}>
-        <House className="size-4" aria-hidden="true"/>
-      </button>}/>
+      <WorkspaceNavigation onNavigate={onOpenNote} actions={<>
+        {section === 'planning' && <button type="button" aria-label="Project Home" title="Project Home"
+          className="mr-2 shrink-0 rounded p-1.5 text-amber-400 hover:bg-muted max-md:mr-0 max-md:grid max-md:size-11 max-md:place-items-center" onClick={openProjectHome}>
+          <House className="size-4" aria-hidden="true"/>
+        </button>}
+        {onOpenNote && canAdd && !isDemoWorkspace() && <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" aria-label="Add to tree" className="grid size-11 shrink-0 place-items-center rounded text-amber-400 hover:bg-muted">
+              <Plus className="size-5" aria-hidden="true"/>
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto [&_[role=menuitem]]:min-h-11">
+            <CreateTreeItems Item={DropdownMenuItem} section={section} parent={scopedRoot} onTemplate={openTemplates} onCanvas={openCanvasDialog}/>
+          </DropdownMenuContent>
+        </DropdownMenu>}
+      </>}/>
 
       <ContextMenu>
       <ContextMenuTrigger asChild>
@@ -839,13 +864,14 @@ export const NoteTree = memo(function NoteTree({ section, rootId, reveal, onDism
         ))}
         {visibleRoots.length === 0 && (
           <p className="px-2 py-4 text-xs text-muted-foreground">
-            {section==='maps'?'Right-click to add a map or folder.':section==='publish'?'Right-click to add a style or folder.':section==='planning'?'Right-click to add a note, folder, canvas or board.':'Empty. Right-click here to create your first note.'}
+            {onOpenNote ? (canAdd && !isDemoWorkspace() ? 'Tap + to add an item.' : 'No items here yet.')
+              : section==='maps'?'Right-click to add a map or folder.':section==='publish'?'Right-click to add a style or folder.':section==='planning'?'Right-click to add a note, folder, canvas or board.':'Empty. Right-click here to create your first note.'}
           </p>
         )}
       </div>
       </ContextMenuTrigger>
       <ContextMenuContent aria-label="Tree actions" className="w-56 font-serif">
-        {(!scopedRoot || canCreateChild(section, scopedRoot)) &&
+        {canAdd &&
           <CreateTreeItems Item={ContextMenuItem} section={section} parent={scopedRoot} onTemplate={openTemplates} onCanvas={openCanvasDialog}/>}
         <ContextMenuSeparator className="bg-white/10" />
         <ContextMenuItem onSelect={() => rootId?useKachamak.getState().setSubtreeCollapsed(section,rootId,false):setAllNodesCollapsed(section,false)}>Expand all</ContextMenuItem>

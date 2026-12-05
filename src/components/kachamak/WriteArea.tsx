@@ -344,7 +344,7 @@ export function EditorPage({ node, section, continuous=false }: { node: NoteNode
 
   return (
     <div ref={continuous?undefined:workspaceScroll} className={continuous ? "min-h-0" : "min-h-0 flex-1 overflow-y-auto kachamak-scroll"} style={continuous?undefined:{scrollbarGutter:'stable'}}>
-      <div className="px-6 py-6">
+      <div className="px-3 py-4 md:p-6">
         {/* min(48rem, 100%) — stubac nikad ne buje iz panela ni pri uvećanom
             zoomu (100% je u koordinatama zoomovanog elementa) */}
         <PageSurface appearance={appearance}>

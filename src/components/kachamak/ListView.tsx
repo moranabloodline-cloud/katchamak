@@ -75,14 +75,14 @@ export function ListView({ section, rootId }: { section: SectionKey; rootId?: st
   };
 
   return (
-    <div className="p-6">
+    <div className="p-3 md:p-6">
       <div className="mb-4 flex items-center justify-between">
         <h3 className="text-sm font-semibold text-muted-foreground">
           {all.length} notes · {total.toLocaleString()} words
         </h3>
       </div>
-      <div className="w-fit max-w-full overflow-x-auto rounded-xl border border-white/10">
-        <table className="w-max table-auto whitespace-nowrap text-sm">
+      <div className="max-w-full overflow-x-auto rounded-xl border border-white/10 md:w-fit">
+        <table className="w-full table-auto text-sm max-md:[&_th]:px-2 max-md:[&_td]:px-2 md:w-max md:whitespace-nowrap">
           <thead>
             <tr className="border-b border-white/10 bg-white/[0.03] text-left text-xs uppercase tracking-wider text-muted-foreground">
               <th className="px-4 py-2.5 font-medium">Title</th>
@@ -140,10 +140,10 @@ export function ListView({ section, rootId }: { section: SectionKey; rootId?: st
                   <td className={`px-4 py-2.5 ${dropLine}`}>
                     <span className="flex items-center gap-2">
                       <Icon className="h-4 w-4 shrink-0" style={{ color: n.color || "var(--muted-foreground)" }} />
-                      <span className={parent ? "font-medium" : ""} style={{color:n.color || undefined}}>{n.title}</span>
+                      <span className={`min-w-0 [overflow-wrap:anywhere] ${parent ? "font-medium" : ""}`} style={{color:n.color || undefined}}>{n.title}</span>
                     </span>
                   </td>
-                  <td className={`px-4 py-2.5 text-muted-foreground ${dropLine}`}>
+                  <td className={`px-4 py-2.5 text-muted-foreground [overflow-wrap:anywhere] ${dropLine}`}>
                     {n.label || "—"}
                   </td>
                   <td className={`px-4 py-2.5 text-muted-foreground ${dropLine}`}>

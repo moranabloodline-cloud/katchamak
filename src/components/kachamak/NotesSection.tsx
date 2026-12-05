@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { ChevronLeft, ChevronRight, Info, PanelLeft, PanelRight, X } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { ChevronLeft, ChevronRight, Info, PanelRight, X } from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {DocumentTarget} from './DocumentTarget';
 import { WorkspaceStatusBar } from './WorkspaceStatusBar';
+import { WorkspacePhoneNavigation, type WorkspacePhonePanel, type WorkspaceViewOption } from './WorkspacePhoneNavigation';
+import { requestLinkReview } from './AutoLinkReview';
 import { WorkspaceScrollArea, WorkspaceScrollTop } from './WorkspaceScrollTop';
 import { WorkspaceWordCount } from './WorkspaceWordCount';
 import {FinanceWorkspace, FinanceEditor, FinanceSummary} from "./Finance";
@@ -38,6 +40,7 @@ import { CtrlZoom, usePanelZoom } from "./CtrlZoom";
 import { LibrarySaveStatus } from "./WebLibraryStorage";
 import { useWebLibrary } from "@/lib/kachamak/cloud-library";
 import { useKachamak } from "@/lib/kachamak/store";
+import { usePhoneWorkspace } from "@/lib/kachamak/use-phone-workspace";
 import type { NoteNode, SectionKey, ViewMode } from "@/lib/kachamak/types";
 import { findNodeInNovel } from "@/lib/kachamak/utils";
 import { selectedPlanningBoard } from "@/lib/kachamak/planning-kanban";
@@ -313,7 +316,13 @@ function NoteMetaBar({ section, node }: { section: SectionKey; node: NoteNode })
   );
 }
 
-export function NotesSection({ section, rootId, revealSearch, trash = false, gallery = false }: { section: SectionKey; rootId?: string; revealSearch?: boolean; trash?: boolean; gallery?: boolean }) {
+export function NotesSection({ section, rootId, revealSearch, focusMode = false, trash = false, gallery = false }: { section: SectionKey; rootId?: string; revealSearch?: boolean; focusMode?: boolean; trash?: boolean; gallery?: boolean }) {
+  const phone=usePhoneWorkspace();
+  const [phonePanel,setPhonePanel]=useState<WorkspacePhonePanel|null>(null);
+  const browseId=useId(), detailsId=useId();
+  const browseButton=useRef<HTMLButtonElement>(null), detailsButton=useRef<HTMLButtonElement>(null);
+  const phoneBrowse=phone && (revealSearch || (!focusMode&&phonePanel==='browse'));
+  const phoneDetails=phone && !revealSearch && !focusMode && phonePanel==='details';
   const novels = useKachamak((s) => s.novels);
   const activeNovelId = useKachamak((s) => s.activeNovelId);
   const storedView = useKachamak((s) => s.view);
@@ -349,6 +358,7 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   const [compactTimeline,setCompactTimeline]=useState(false);
   const showTimelineTools=()=>{
     setTimelineToolsActive(true);
+    if(phone){setPhonePanel('details');return;}
     setCompactTimeline(true);
     if(!inspectorOpen(useKachamak.getState()))useKachamak.getState().setRightPanelOpen(true);
   };
@@ -360,9 +370,18 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   const rightPanelOpen = useKachamak(inspectorOpen);
   const toggleLeftPanel = useKachamak((s) => s.toggleLeftPanel);
   const toggleRightPanel = useKachamak((s) => s.toggleRightPanel);
+  const showBrowse=()=>{
+    if(phone)setPhonePanel('browse');
+    else if(!leftPanelOpen)toggleLeftPanel();
+  };
   const showWorkspaceInspector=()=>{
+    if(phone){setPhonePanel('details');return;}
     setCompactCanvas(true);
     if(!rightPanelOpen)toggleRightPanel();
+  };
+  const finishToolPick=()=>{
+    if(phone)setPhonePanel(null);
+    else setCompactCanvas(false);
   };
   const leftPanelWidth = useKachamak((s) => s.leftPanelWidth);
   const rightPanelWidth = useKachamak(inspectorWidth);
@@ -381,6 +400,26 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   const mainRef = useRef<HTMLElement | null>(null);
   const canvasZoom=usePanelZoom("mid");
   const rightPanelRef = useRef<HTMLElement | null>(null);
+  useEffect(()=>{
+    if(!phone || focusMode || !phonePanel || revealSearch)return;
+    const panel=phonePanel==='browse'?leftPanelRef.current:rightPanelRef.current;
+    const trigger=phonePanel==='browse'?browseButton:detailsButton;
+    panel?.querySelector<HTMLElement>('[data-phone-panel-close]')?.focus({preventScroll:true});
+    const escape=(event:KeyboardEvent)=>{
+      if(event.key==='Escape'&&!event.defaultPrevented&&!document.querySelector('[role="dialog"],[role="alertdialog"],[role="menu"]'))
+        setPhonePanel(null);
+    };
+    document.addEventListener('keydown',escape);
+    return ()=>{
+      document.removeEventListener('keydown',escape);
+      if(document.activeElement===document.body || panel?.contains(document.activeElement)) {
+        requestAnimationFrame(()=>{
+          if(document.activeElement===document.body || panel?.contains(document.activeElement))
+            trigger.current?.focus({preventScroll:true});
+        });
+      }
+    };
+  },[phone,focusMode,phonePanel,revealSearch]);
 
   const novel = novels.find((n) => n.id === activeNovelId);
   /* selekcija preživi prelazak na drugi tab: nota se traži u celom romanu, ne
@@ -408,6 +447,7 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
     ? <FamilyTreeEditor key={selected.id} novel={novel} tree={selected}/> : undefined;
   const openFamilyInspector=()=>{
     if(novel && selected)changeNoteInspectorTab(novel,workspaceTab,selected.id,'family','show');
+    if(phone){setPhonePanel('details');return;}
     if(!rightPanelOpen)toggleRightPanel();
     setCompactFamily(true);
   };
@@ -418,23 +458,22 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
   const homeSelection = useKachamak(s=>s.activeHomePageId);
   const homePage = view==='homepage' && novel ? homepageEntry(novel,homeSelection) ?? homepageEntry(novel,HOME_ROOT) ?? novel.homePages?.[0] : undefined;
   const homeId = homePage?.id ?? HOME_ROOT;
-  const [mobilePages,setMobilePages]=useState(false);
+  const closeBrowse=useCallback(()=>setPhonePanel(panel=>panel==='browse'?null:panel),[]);
   const activatePublishNote = useCallback(() => {
     setPublishInspector('tools');
-    setMobilePages(false);
     if (!rightPanelOpen && window.matchMedia('(min-width:64rem)').matches) toggleRightPanel();
   }, [rightPanelOpen, toggleRightPanel]);
   const [previousWorkspace,setPreviousWorkspace]=useState({
-    activeNovelId,view,section,selectedNodeId,publish,maps,hasPrompt:!!promptBlocks
+    activeNovelId,view,section,workspaceTab,selectedNodeId,hasPrompt:!!promptBlocks
   });
   const projectChanged=activeNovelId!==previousWorkspace.activeNovelId;
   const viewChanged=view!==previousWorkspace.view;
   const sectionChanged=section!==previousWorkspace.section;
   const selectionChanged=selectedNodeId!==previousWorkspace.selectedNodeId;
-  const toolsChanged=publish!==previousWorkspace.publish||maps!==previousWorkspace.maps;
+  const tabChanged=workspaceTab!==previousWorkspace.workspaceTab;
   const promptChanged=!!promptBlocks!==previousWorkspace.hasPrompt;
-  if(projectChanged||viewChanged||sectionChanged||selectionChanged||toolsChanged||promptChanged){
-    setPreviousWorkspace({activeNovelId,view,section,selectedNodeId,publish,maps,hasPrompt:!!promptBlocks});
+  if(projectChanged||viewChanged||sectionChanged||tabChanged||selectionChanged||promptChanged){
+    setPreviousWorkspace({activeNovelId,view,section,workspaceTab,selectedNodeId,hasPrompt:!!promptBlocks});
     if(projectChanged||sectionChanged)setPublishInspector('tools');
     if(projectChanged || viewChanged){
       setGalleryEdit(null);
@@ -450,9 +489,9 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
     if(projectChanged){
       setClosedFolders(new Set());
     }
-    if(projectChanged||(viewChanged&&view!=='homepage')||
-      ((sectionChanged||selectionChanged||toolsChanged)&&(section==='planning'||publish||maps)))setMobilePages(false);
+    if(projectChanged||tabChanged||sectionChanged)setPhonePanel(null);
   }
+  if(phonePanel && (!phone || focusMode))setPhonePanel(null);
   const mapReady=maps&&selected?.kind!=='folder'&&!!projectImageSrc(novel?.gallery,selected?.image);
   const workspaceInspector=maps ? {
     label:'Maps inspector',
@@ -473,40 +512,61 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
       {key:'details',label:'Details',keepMounted:true,content:<div ref={setGalleryDetailsHost}/>},
     ],
   } as const : undefined;
+  const modes: WorkspaceViewOption[] = finance
+    ? [{key:'write',label:'Dashboard'},{key:'list',label:'List'}]
+    : section==='timeline' ? [{key:'timeline',label:'Timeline'},...VIEW_BTNS]
+    : section==='family' ? [{key:'family',label:'Tree'},...VIEW_BTNS] : VIEW_BTNS;
+  const mode = finance ? (view==='finance-list'?'list':'write') : storedView;
+  const standardView = !['trash','gallery','homepage','maps','publish','kanban','story-board'].includes(view);
+  const hasInspector = view!=='homepage' || !!homePage;
+  const browseLabel = gallery ? 'Browse gallery folders' : trash ? 'Browse Trash' : 'Browse notes';
+  const closePanel = () => setPhonePanel(null);
+  const phonePanelHeader = (title: string) => <div className="flex min-h-11 shrink-0 items-center justify-between border-b border-border pl-3 md:hidden">
+    <h2 className="text-sm font-semibold">{title}</h2>
+    <button type="button" aria-label={`Close ${title.toLowerCase()}`} data-phone-panel-close onClick={closePanel}
+      className="grid size-11 place-items-center text-muted-foreground hover:bg-muted"><X aria-hidden="true" className="size-5"/></button>
+  </div>;
 
   return (
+    <div className="flex min-h-0 flex-1 flex-col">
     <div className="workspace-note-panels relative flex min-h-0 flex-1">
-      {leftPanelOpen || revealSearch || mobilePages ? (
+      {leftPanelOpen || revealSearch || phoneBrowse ? (
         <>
           <aside
             data-workspace-chrome
-            data-search-shortcut={revealSearch || mobilePages || undefined}
+            data-search-shortcut={revealSearch || undefined}
+            data-workspace-tree
+            id={browseId}
+            aria-label={phoneBrowse ? browseLabel : undefined}
             ref={leftPanelRef}
-            style={{ width: leftPanelWidth }}
-            className={'hidden shrink-0 flex-col bg-black/20 md:flex '+(mobilePages?'max-md:bottom-0 max-md:max-h-[80dvh] max-md:top-auto max-md:border max-md:border-border max-md:shadow-xl':'')}
+            style={phone ? undefined : { width: leftPanelWidth }}
+            className={'hidden min-w-0 shrink-0 flex-col bg-black/20 md:flex '+(phoneBrowse?'max-md:absolute max-md:inset-0 max-md:z-40 max-md:flex max-md:bg-background':'')}
           >
-            {(section==='planning' || publish || maps) && mobilePages && <button type="button" className="self-end px-3 py-2 text-xs md:hidden" onClick={()=>setMobilePages(false)}>Close tree</button>}
+            {phoneBrowse && phonePanelHeader(gallery?'Folders':trash?'Trash sections':'Notes')}
             <CtrlZoom panel="left" targetRef={leftPanelRef} />
             <div className="min-h-0 flex-1">
-              {view==='gallery' && novel ? <GalleryTree key={novel.id} novel={novel} drag={galleryDrag} setDrag={setGalleryDrag} folderId={folderId} openFolder={openFolder} collapsed={closedFolders} setCollapsed={setClosedFolders} edit={setGalleryEdit}/> : view==='trash' && novel ? <TrashSections novel={novel} filterSection={next => setTrashSection(next ?? undefined)}/> :
-                <NoteTree onActivate={publish ? activatePublishNote : undefined} key={treeScopeKey} section={section} rootId={rootId} reveal={reveal} onDismissReveal={dismissTreeReveal} />}
+              {view==='gallery' && novel ? <GalleryTree key={novel.id} novel={novel} drag={galleryDrag} setDrag={setGalleryDrag} folderId={folderId}
+                openFolder={id=>{openFolder(id);closeBrowse();}} collapsed={closedFolders} setCollapsed={setClosedFolders} edit={setGalleryEdit}/> :
+                view==='trash' && novel ? <TrashSections novel={novel} filterSection={next=>{setTrashSection(next ?? undefined);closeBrowse();}}/> :
+                <NoteTree onActivate={publish ? activatePublishNote : undefined} onOpenNote={phone ? closeBrowse : undefined}
+                  key={treeScopeKey} section={section} rootId={rootId} reveal={reveal} onDismissReveal={dismissTreeReveal} />}
             </div>
             {/* dno levog panela: ⓘ levo (ostaje left align), Expand i
                 Collapse skroz desno u istom redu — po Nikoli */}
-            {!trash && <div className="flex h-10 shrink-0 items-center gap-1.5 border-t border-amber-500/25 px-2">
+            {!trash && <div className="flex h-11 shrink-0 items-center gap-1.5 border-t border-amber-500/25 px-2 md:h-10">
               <SaveInfoButton />
               <span className="ml-auto" />
               <button
                 type="button"
                 onClick={() => view==='gallery'?setClosedFolders(new Set()):setAllNodesCollapsed(section, false)}
-                className="shrink-0 rounded border border-white/15 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
+                className="min-h-9 shrink-0 rounded border border-white/15 px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground md:min-h-0 md:text-[11px]"
               >
                 Expand
               </button>
               <button
                 type="button"
                 onClick={() => { if(view==='gallery'){setClosedFolders(new Set(novel?.gallery?.filter(item=>item.kind==='folder').map(item=>item.id)));return;} setTreeReveal(undefined); setAllNodesCollapsed(section, true); }}
-                className="shrink-0 rounded border border-white/15 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground"
+                className="min-h-9 shrink-0 rounded border border-white/15 px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground md:min-h-0 md:text-[11px]"
               >
                 Collapse
               </button>
@@ -535,24 +595,25 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
         </div>
       )}
 
-      <main ref={mainRef} tabIndex={-1} style={{"--workspace-canvas-zoom":canvasZoom} as CSSProperties} className="relative flex min-w-0 flex-1 flex-col outline-none">
+      <main ref={mainRef} tabIndex={-1} inert={phoneBrowse} style={{"--workspace-canvas-zoom":canvasZoom} as CSSProperties} className="relative flex min-w-0 flex-1 flex-col outline-none">
         <WorkspaceScrollTop pane={view==="split"?activePane:undefined} workspace={mainRef}>
         <CtrlZoom panel="mid" targetRef={mainRef} />
         {!promptBlocks && <EditorToolbar node={typeof window !== 'undefined' && window.location.pathname !== '/demo' && (view==='write' || view==='split') ? selected : null} inspectorId={homePage?.id ?? selected?.id} board={kanban || view === 'story-board'} />}
+        <div className="contents" inert={phoneDetails}>
         {trash ? <TrashView key={activeNovelId} section={trashSection} clearSection={() => setTrashSection(undefined)}/> : view==='gallery' && novel ? <>
           <GalleryCanvas key={novel.id} novel={novel} setDrag={setGalleryDrag} folderId={folderId} openFolder={openFolder} edit={setGalleryEdit}
             inspector={{preview:galleryPreviewHost,details:galleryDetailsHost,show:showWorkspaceInspector}}/>
           {galleryEdit && <GalleryEditDialog key={novel.id} novel={novel} editing={galleryEdit} close={() => setGalleryEdit(null)}/>}
         </> : view==='homepage' && novel ? (homePage ? <ProjectHomepage key={novel.id+':'+homeId} novel={novel} pageId={homeId} toolsHost={canvasToolsHost}
-          onShowInspector={()=>{setCompactCanvas(true);if(!rightPanelOpen)toggleRightPanel();}} onToolPicked={()=>setCompactCanvas(false)} onShowPages={()=>{if(!leftPanelOpen)toggleLeftPanel();setMobilePages(true);}} /> : <div className="grid flex-1 content-center justify-items-center gap-3 p-6 text-center">
+          onShowInspector={showWorkspaceInspector} onToolPicked={finishToolPick} onShowPages={showBrowse} /> : <div className="grid flex-1 content-center justify-items-center gap-3 p-6 text-center">
           <p className="text-sm text-muted-foreground">Create a canvas from the Planning tree.</p>
-          <Button type="button" variant="outline" size="sm" onClick={()=>{if(!leftPanelOpen)toggleLeftPanel();setMobilePages(true);}}>Show Planning tree</Button>
-        </div>) : maps && novel ? <MapsWorkspace novel={novel} selected={selected} host={canvasToolsHost} featuresHost={mapFeaturesHost} showTree={()=>setMobilePages(true)} showTools={showWorkspaceInspector} onToolPicked={()=>setCompactCanvas(false)}/> : publish && novel ? <PublishWorkspace key={novel.id} novel={novel} selected={selected} rootId={rootId} zoom={canvasZoom} toolsHost={canvasToolsHost} inspector={publishInspector} onInspect={setPublishInspector} onShowTree={()=>setMobilePages(true)} onShowTools={()=>{setCompactCanvas(true);if(!rightPanelOpen)toggleRightPanel();}}/> : kanban && novel && board ? <KanbanWorkspace key={novel.id+':'+board.id} novel={novel} node={board} zoom={canvasZoom} onShowTree={()=>setMobilePages(true)} onShowInspector={showWorkspaceInspector} /> : view === 'story-board' && novel && storyBoard ? (
+          <Button type="button" variant="outline" size="sm" onClick={showBrowse}>Show Planning tree</Button>
+        </div>) : maps && novel ? <MapsWorkspace novel={novel} selected={selected} host={canvasToolsHost} featuresHost={mapFeaturesHost} showTree={showBrowse} showTools={showWorkspaceInspector} onToolPicked={finishToolPick}/> : publish && novel ? <PublishWorkspace key={novel.id} novel={novel} selected={selected} rootId={rootId} zoom={canvasZoom} toolsHost={canvasToolsHost} inspector={publishInspector} onInspect={setPublishInspector} onShowTree={showBrowse} onShowTools={showWorkspaceInspector}/> : kanban && novel && board ? <KanbanWorkspace key={novel.id+':'+board.id} novel={novel} node={board} zoom={canvasZoom} onShowTree={showBrowse} onShowInspector={showWorkspaceInspector} /> : view === 'story-board' && novel && storyBoard ? (
           <CanvasStoryBoard key={novel.id + ':' + storyBoard.id} novel={novel}
             page={{id: storyBoard.id, title: storyBoard.title, locked: isDemoWorkspace() || storyBoard.storyBoardPage.locked}}
             zoomId={storyBoard.storyBoardPage.legacyPageId} board={storyBoard.storyBoardPage.storyBoard}
             change={(previous, next) => useKachamak.getState().changePlanningStoryBoard(novel.id, storyBoard.id, {type: 'storyBoard', previous, next})}
-            openNote={openProjectNote} treeLabel="Planning" onShowPages={() => {if (!leftPanelOpen) toggleLeftPanel(); setMobilePages(true);}}
+            openNote={openProjectNote} treeLabel="Planning" onShowPages={showBrowse}
             toggleLock={isDemoWorkspace() ? undefined : () => useKachamak.getState().changePlanningStoryBoard(novel.id, storyBoard.id, {type: 'lock', locked: !storyBoard.storyBoardPage.locked})}/>
         ) : <>
         {promptBlocks && selected && novel ? <PromptWorkspace key={novel.id+':'+selected.id}
@@ -563,26 +624,30 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
           {view === "corkboard" && <Corkboard section={section} rootId={rootId} />}
           {view==='family' && novel && <FamilyTreeGraph key={treeScopeKey+':'+selected?.id} novel={novel} tree={selected}
             onCreate={()=>useKachamak.getState().addNode('family',rootId??null,'doc','New family tree')} onEdit={openFamilyInspector}/>}
-          {view === "timeline" && <TimelineView key={treeScopeKey} section={section} rootId={rootId} toolsHost={timelineToolsHost} toolsPanelOpen={rightPanelOpen} onShowTools={showTimelineTools} onRevealNote={id => setTreeReveal({ id, scope: treeScopeKey })} />}
+          {view === "timeline" && <TimelineView key={treeScopeKey} section={section} rootId={rootId} toolsHost={timelineToolsHost} toolsPanelOpen={phone ? phoneDetails : rightPanelOpen} onShowTools={showTimelineTools} onRevealNote={id=>{
+            setTreeReveal({id,scope:treeScopeKey});
+            if(phone)showBrowse();
+          }} />}
           {view === "list" && <ListView section={section} rootId={rootId} />}
           {(view === "write" || view === "split" || view === "continuous") && <DocumentOutline title={view === "continuous" && selectedSection !== section ? novel?.title ?? "Manuscript" : selected?.title ?? ""} scopeKey={`${activeNovelId}:${section}:${rootId ?? ""}:${selectedNodeId}:${view}`} pane={view === "split" ? activePane : undefined}>
             {view === "split" && <SplitEditors section={section} />}
-            {view === "write" && (selected ? <WriteArea key={selected.id} node={selected} section={selectedSection}/> : <div className="p-10 text-center text-sm text-muted-foreground">Select a note from the tree to start writing.</div>)}
+            {view === "write" && (selected ? <WriteArea key={selected.id} node={selected} section={selectedSection}/> : <div className="flex flex-col items-center gap-3 p-8 text-center text-sm text-muted-foreground">
+              <p>Select a note from the tree to start writing.</p>
+              {!focusMode&&<Button type="button" variant="outline" onClick={showBrowse} className="min-h-11 md:hidden">Choose a note</Button>}
+            </div>)}
             {view === "continuous" && <ContinuousWriteArea key={`${activeNovelId}:${section}:${rootId??""}`} section={section} rootId={rootId}/>}
           </DocumentOutline>}
         </WorkspaceScrollArea>}
 
         <WorkspaceStatusBar
           split={view === "split"}
-          leadingAction={section === 'planning' && <button type="button" title="Show Planning tree" aria-label="Show Planning tree"
-            className="shrink-0 p-2 text-muted-foreground hover:bg-muted md:hidden" onClick={()=>setMobilePages(true)}><PanelLeft className="size-4"/></button>}
           metrics={!finance && !promptBlocks && <>
             <div className="flex w-4 shrink-0 justify-center">
               <DocumentTarget node={selected} section={selectedSection}/>
             </div>
             <WorkspaceWordCount novel={novel} section={section} selectedSection={selectedSection} selected={selected} view={storedView} rootId={rootId}/>
           </>}
-          viewModes={(finance?[{key:'write' as const,label:'Dashboard'},{key:'list' as const,label:'List'}]:section==="timeline"&&view!=="timeline"?[{key:"timeline" as const,label:"Timeline"},...VIEW_BTNS]:section==="family"?[{key:"family" as const,label:"Tree"},...VIEW_BTNS]:VIEW_BTNS).map((b) => (
+          viewModes={(view==='timeline'?VIEW_BTNS:modes).map((b) => (
               <button
                 key={b.key}
                 type="button"
@@ -599,15 +664,16 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
           ))}
           trailingAction={noteInspector && <button type="button" aria-label="Show note inspector" title="Show note inspector"
             aria-expanded={rightPanelOpen && compactCanvas}
-            onClick={showWorkspaceInspector} className="shrink-0 rounded p-2 text-muted-foreground hover:bg-muted lg:hidden">
+            onClick={showWorkspaceInspector} className="hidden shrink-0 rounded p-2 text-muted-foreground hover:bg-muted md:block lg:hidden">
             <PanelRight className="size-4" aria-hidden="true"/>
           </button>}
         />
         </>}
+        </div>
         </WorkspaceScrollTop>
       </main>
 
-      {(view!=='homepage' || homePage) && (rightPanelOpen ? (
+      {hasInspector && (rightPanelOpen || phoneDetails ? (
         <>
           <Resizer
             key={JSON.stringify([activeNovelId, homePage?'homepage':kanban?'kanban':workspaceTab])}
@@ -615,10 +681,14 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
           />
           <aside
             data-workspace-chrome
+            id={detailsId}
+            aria-label={phoneDetails?'Note and workspace details':undefined}
             ref={rightPanelRef}
-            style={{width: `var(--inspector-drag-width, ${rightPanelWidth}px)`}}
-            className={(homePage || publish || kanban || view === 'story-board' || workspaceInspector || promptBlocks || noteInspector) && compactCanvas || view==='family' && compactFamily && familySettings || view==='timeline' && compactTimeline ? "absolute right-0 top-10 bottom-0 z-30 flex max-w-[95vw] flex-col border-l border-border bg-background lg:static lg:z-auto lg:shrink-0" : "hidden min-w-0 shrink-0 flex-col bg-black/20 lg:flex"}
+            style={phone ? undefined : {width: `var(--inspector-drag-width, ${rightPanelWidth}px)`}}
+            className={phoneDetails ? `absolute inset-x-0 bottom-0 z-40 flex min-w-0 flex-col border-t border-border bg-background ${promptBlocks?'top-0':'top-10'}`
+              : !phone && ((homePage || publish || kanban || view === 'story-board' || workspaceInspector || promptBlocks || noteInspector) && compactCanvas || view==='family' && compactFamily && familySettings || view==='timeline' && compactTimeline) ? "absolute right-0 top-10 bottom-0 z-30 flex max-w-[95vw] flex-col border-l border-border bg-background lg:static lg:z-auto lg:shrink-0" : "hidden min-w-0 shrink-0 flex-col bg-black/20 lg:flex"}
           >
+            {phoneDetails && phonePanelHeader('Details')}
             <CtrlZoom panel="right" targetRef={rightPanelRef} />
             {novel && <div className="min-h-0 flex-1">
               <RightPanel timelineTools={view==='timeline'?{host:setTimelineToolsHost, active:timelineToolsActive, setActive:setTimelineToolsActive}:undefined} workspaceInspector={workspaceInspector} publishTools={publish?{host:setCanvasToolsHost,tab:publishInspector,select:setPublishInspector}:undefined} canvas={homePage?{page:homePage,toolsRef:setCanvasToolsHost}:undefined} key={homePage?'canvas:'+novel.id+':'+homeId:novel.id}
@@ -626,6 +696,7 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
                 novel={novel} node={selected} section={selectedSection} board={kanban} familySettings={familySettings}
                 emptyInfo={trash ? <TrashInfo/> : undefined}
                 onHide={()=>{
+                  if(phone){closePanel();return;}
                   if((homePage || publish || workspaceInspector || promptBlocks || noteInspector) && !window.matchMedia('(min-width:64rem)').matches){setCompactCanvas(false);return;}
                   if(view==='timeline'&&!window.matchMedia('(min-width:64rem)').matches){setCompactTimeline(false);return;}
                   setCompactFamily(false);
@@ -659,6 +730,12 @@ export function NotesSection({ section, rootId, revealSearch, trash = false, gal
           </div>
         </div>
       ))}
+    </div>
+    {phone&&<WorkspacePhoneNavigation panel={phoneBrowse?'browse':phoneDetails?'details':null}
+      browse={{id:browseId,label:browseLabel,open:()=>phoneBrowse ? closePanel() : showBrowse()}} browseRef={browseButton}
+      details={hasInspector?{id:detailsId,open:()=>phoneDetails ? closePanel() : showWorkspaceInspector()}:undefined} detailsRef={detailsButton}
+      modes={standardView?modes:[]} mode={mode} onMode={next=>{closePanel();setView(next);}}
+      onSave={isDemoWorkspace()?undefined:()=>requestLinkReview()}/>}
     </div>
   );
 }

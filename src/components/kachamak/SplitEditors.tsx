@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { PenLine } from "lucide-react";
 import { EditorPage } from "./WriteArea";
 import { CtrlZoom, usePanelZoom } from "./CtrlZoom";
@@ -107,7 +107,7 @@ function SplitResizer({
       onPointerLeave={(e) => {
         if (!e.currentTarget.hasPointerCapture?.(e.pointerId)) endDrag(e);
       }}
-      className={`relative w-px shrink-0 touch-none cursor-col-resize bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 after:absolute after:inset-y-0 after:-left-1.5 after:-right-1.5 after:content-[''] after:hover:bg-orange-500/10 ${
+      className={`relative w-px shrink-0 touch-none cursor-col-resize bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 after:absolute after:inset-y-0 after:-left-1.5 after:-right-1.5 after:content-[''] after:hover:bg-orange-500/10 max-md:hidden ${
         dragging ? "bg-orange-500/70" : "hover:bg-orange-500/40"
       }`}
     />
@@ -154,9 +154,9 @@ export function SplitEditors({ section }: { section: SectionKey }) {
         onFocusCapture={() => {if(useKachamak.getState().activePane!==p)setActivePane(p);}}
         data-pane={p}
         className={`relative flex h-full min-w-0 flex-col ${
-          p === "a" ? "shrink-0" : "flex-1"
-        }`}
-        style={p === "a" ? { width: `${splitRatio * 100}%` } : undefined}
+          p === "a" ? "w-full shrink-0 md:w-[var(--split-width)]" : "flex-1"
+        } ${active ? "" : "max-md:hidden"}`}
+        style={p === "a" ? { "--split-width": `${splitRatio * 100}%` } as CSSProperties : undefined}
       >
         <div
           aria-hidden="true"
@@ -177,6 +177,14 @@ export function SplitEditors({ section }: { section: SectionKey }) {
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
+      <div role="group" aria-label="Split editor panels" className="grid shrink-0 grid-cols-2 gap-1 border-b border-border p-1 md:hidden">
+        {(["a", "b"] as const).map((p) => (
+          <button key={p} type="button" aria-pressed={activePane === p} onClick={() => setActivePane(p)}
+            className="min-h-11 rounded-md px-2 text-sm text-muted-foreground aria-pressed:bg-amber-400/15 aria-pressed:text-foreground">
+            {p === "a" ? "Left editor" : "Right editor"}
+          </button>
+        ))}
+      </div>
       {/* Ctrl+skrol nad pojedinačnom površinom menja SAMO njen zoom */}
       <CtrlZoom panel="paneA" targetRef={paneARef} />
       <CtrlZoom panel="paneB" targetRef={paneBRef} />

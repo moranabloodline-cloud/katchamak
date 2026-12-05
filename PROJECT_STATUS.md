@@ -2,6 +2,8 @@
 
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
+> **2026-12-05 — Mobilna navigacija u projektu.** Na užim ekranima zaglavlje ima izbor sekcije, a donja traka otvara stablo, prikaze i detalje. Split prikazuje aktivni editor u punoj širini. Stablo i pretraga otvaraju belešku jednim dodirom.
+
 > **2026-12-05 — Odvojeno učitavanje biblioteke i projekata.** Prijavljena Sites biblioteka prvo dobija nazive, kolekcije i broj reči. Korice se učitavaju kao zasebne slike. Sadržaj se preuzima za izabrani projekat. Direktne veze i dalje otvaraju odgovarajući projekat i belešku.
 
 > **2026-12-05 — Brže otvaranje prijavljene biblioteke.** Na prvoj strani za potvrđeni Sites nalog preuzimanje biblioteke počinje dok se učitava interfejs. Serverska provera naloga i izbor lokalnog oporavka i dalje prethode prikazu. Demo katalog i dodela čitaju se jednim upitom.
@@ -1050,6 +1052,11 @@ Tačke 1–8 završene (tačka 8 urađena i testirana 11.11. — detalji u Dnevn
   fajla (provereno nezavisnim testom — vidi Dnevnik).
 
 ## 7. Dnevnik izmena (najnovije prvo)
+
+### 2026-12-05 — Navigacija radnog prostora na telefonu
+
+- Izbor sekcije, uključujući Trash, dostupan je iz kompaktnog zaglavlja. Donja traka otvara stablo, režime prikaza, inspektor i ručno čuvanje. Stablo i inspektor otvaraju se preko radne površine uz zasebno skrolovanje.
+- Stablo ima dodirne komande za dodavanje i rad sa beleškama. Na telefonu se u Split režimu bira levi ili desni editor, a kartice u Grid prikazu otvaraju belešku jednim dodirom. Tabela i kontrole formata prilagođavaju se užem prostoru.
 
 ### 2026-12-05 — Pregled biblioteke pre radnog prostora
 
