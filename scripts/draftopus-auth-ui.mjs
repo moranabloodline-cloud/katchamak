@@ -74,7 +74,7 @@ function renderPage(title, content, status = 200, providerOrigin, recovery = fal
   });
 }
 
-export const readAuthDestination = value => ['demo', 'account', 'membership'].includes(value) ? value : '';
+export const readAuthDestination = value => ['demo', 'account', 'membership', 'website'].includes(value) ? value : '';
 
 const publicHomeStyles = `
   .public-home{display:block;place-items:normal;padding:0}
@@ -240,6 +240,7 @@ export function draftopusAuthPage({ mode, next, googleEnabled, providerOrigin, e
   const intro = offerName
     ? newAccount ? 'Create a free account to continue to checkout.' : 'Sign in with your Draftopus account to continue with your selected offer.'
     : newAccount ? 'Create a free account to explore the read-only demo. A lifetime license unlocks project editing.'
+      : destination === 'website' ? 'Sign in to view your account and license on the Draftopus website. Open the app whenever you choose.'
       : 'Open your account, writing workspace, and license.';
   return renderPage(title, `${offerSummary}<p class="muted">${intro}</p>
     ${error ? `<p class="message" role="alert">${escapeHtml(error)}</p>` : ''}
@@ -258,6 +259,7 @@ export function draftopusAuthPage({ mode, next, googleEnabled, providerOrigin, e
         : `<p>${newAccount ? `Already have an account? <a href="/auth/sign-in${query}">Sign in</a>`
           : `New to Draftopus? <a href="/auth/sign-up${query}">Create an account</a>`}</p>`}
       ${offerName && !newAccount ? `<p>If you only used a <a href="${originalWorkspace}">previous hosted workspace</a> or your sign-in still needs linking, <a href="/support">contact Draftopus support</a> and mention your offer and original workspace.</p>` : ''}
+      <p><a href="https://draftopus.com/account">Back to the website</a></p>
       <p><a href="https://draftopus.com/reader">Read an excerpt</a></p>
     </footer>`, status, googleEnabled ? providerOrigin : undefined);
 }

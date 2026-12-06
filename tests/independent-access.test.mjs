@@ -126,6 +126,16 @@ try {
       assert.equal(new Headers(init.headers).get('Authorization'), 'Bearer ' + session.access_token);
       return Response.json({ ...user, email_confirmed_at: new Date().toISOString() });
     };
+    const continued = await request('/auth/continue?next=website', {headers:{Cookie:cookie}});
+    assert.equal(continued.status,303);
+    assert.equal(continued.headers.get('Location'),'https://draftopus.com/account');
+    const website = await request('/api/website-account', {headers:{Cookie:cookie,Origin:'https://draftopus.com'}});
+    assert.equal(website.status,200);
+    const summary=await website.json();
+    assert.equal(summary.account.email,user.email);
+    assert.equal(summary.account.applicationAccess,hasLicense);
+    assert.equal(summary.account.license.active,hasLicense);
+    assert.equal(summary.account.id,undefined);
     const response = await request('/', { headers: { Cookie: cookie } });
     if (hasLicense) {
       assert.equal(response.status, 200);

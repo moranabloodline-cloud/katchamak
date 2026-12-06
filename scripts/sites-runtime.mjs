@@ -1,3 +1,4 @@
+import {websiteAccountApi} from "./website-account.mjs";
 import {draftopusAuthConfig, openDraftopusAuth, handleDraftopusAuth} from "./draftopus-auth-session.mjs";
 import {sendDraftopusAuthEmail} from "./draftopus-auth-email.mjs";
 import {draftopusAccountPage, draftopusAuthPage, draftopusPublicHome, draftopusSupport} from "./draftopus-auth-ui.mjs";
@@ -145,12 +146,28 @@ const sitesWorker = {
       googleEnabled: config.googleEnabled, providerOrigin: config.providerOrigin,
     });
 
+    if (url.pathname === "/api/website-account" || url.pathname.startsWith("/api/website-account/")) {
+      return websiteAccountApi(request, {
+        session: appOrigin ? session : null,
+        async readAccount() {
+          const user = await session.getVerifiedUser();
+          if (!user) return null;
+          const account = await independentDraftopusAccount(env.DB, config.providerOrigin, user, legacyEmails, accountDeletionEnabled(env));
+          return {user, account, ...(account ? await getProfile(account) : {})};
+        },
+        membership: principal => accountApi(new Request(new URL("/api/account?include=membership", url)), env, undefined, principal),
+        billing: (principal, action) => accountApi(new Request(new URL("/api/account/billing" + (action === "invoice" ? "?action=invoice" : ""), url),
+          action === "invoice" ? {} : {method:"POST",headers:{Origin:url.origin,"Content-Type":"application/json"},body:JSON.stringify({action:"portal"})}), env, undefined, principal),
+      });
+    }
+
     if (session && url.pathname.startsWith("/auth/")) {
       const pendingCheckout = pendingCheckoutFrom(request);
       const response = await handleDraftopusAuth(request, session, {
         checkoutOffer: pendingCheckout?.offer,
         async signedInDestination(next, user) {
           const account = await independentDraftopusAccount(env.DB, config.providerOrigin, user, legacyEmails, accountDeletionEnabled(env));
+          if (next === "website" && appOrigin) return toPage("https://draftopus.com/account");
           if (next === "membership" && pendingCheckout) return account ? pendingCheckout.path : checkoutSignInPage(pendingCheckout.offer);
           if (!account) return "/account";
           if (next === "demo") return "/demo";

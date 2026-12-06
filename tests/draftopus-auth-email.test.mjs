@@ -132,3 +132,13 @@ test('recovery sends the provider code only to the verified hook recipient', asy
   assert.match(mail.text, /app\.draftopus\.com\/auth\/reset-password/);
   assert.doesNotMatch(mail.text, /token=|other@example/);
 });
+
+
+test('website signup keeps the fixed website destination through email confirmation', async t => {
+  const mockedFetch = t.mock.method(globalThis, 'fetch', async () => Response.json({id:'fixture'}));
+  const response = await sendDraftopusAuthEmail(hook(signup({redirect:config.origin+'/auth/callback?next=website'})),env,config);
+  assert.equal(response.status,200);
+  const email=JSON.parse(mockedFetch.mock.calls[0].arguments[1].body);
+  const link=new URL(email.text.split('\n').find(line=>line.startsWith('https://')));
+  assert.equal(link.searchParams.get('redirect_to'),config.origin+'/auth/callback?next=website');
+});

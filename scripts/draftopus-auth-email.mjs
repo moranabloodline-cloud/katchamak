@@ -4,7 +4,7 @@ import { authDestinationQuery } from './draftopus-auth-ui.mjs';
 const endpoint = '/auth/email-hook';
 const providerEndpoint = 'https://api.resend.com/emails';
 const maxBodyBytes = 64 * 1024;
-const allowedDestinations = ['', 'demo', 'account', 'membership'];
+const allowedDestinations = ['', 'demo', 'account', 'membership', 'website'];
 
 function hookResponse(status, message, extraHeaders) {
   const body = message ? { error: { http_code: status, message } } : {};
