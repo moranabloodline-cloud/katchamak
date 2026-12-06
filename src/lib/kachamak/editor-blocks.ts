@@ -3,10 +3,54 @@ import {applySelectionSpacing} from './editor-spacing';
 import {editorForRange} from './editor-selection';
 export {editorForRange, paragraphSelector} from './editor-selection';
 
+const headingSelector = 'h1,h2,h3,h4,h5,h6';
+const blankLineMarkup = 'br,span,b,strong,i,em,u,s,font';
+
+/** Delete the empty block itself so the browser cannot merge the heading into it. */
+export function removeBlankLineBeforeHeading(editor: HTMLElement, direction: 'forward' | 'backward'): boolean {
+  const selection = editor.ownerDocument.getSelection();
+  if (!selection?.isCollapsed || !selection.rangeCount) return false;
+  const caret = selection.getRangeAt(0);
+  const element = caret.startContainer.nodeType === 1 ? caret.startContainer as Element : caret.startContainer.parentElement;
+  const backward = direction === 'backward';
+  const block = element?.closest(backward ? headingSelector : 'p,div');
+  if (!block || block === editor || !editor.contains(block) || element?.closest('[contenteditable="false"]')) return false;
+
+  const sibling = (node: Node, previous: boolean) => {
+    let next = previous ? node.previousSibling : node.nextSibling;
+    while (next?.nodeType === 8 || next?.nodeType === 3 && !next.textContent?.trim()) {
+      next = previous ? next.previousSibling : next.nextSibling;
+    }
+    return next?.nodeType === 1 ? next as Element : null;
+  };
+  const heading = backward ? block : sibling(block, false);
+  const blank = backward ? sibling(block, true) : block;
+  if (!heading?.matches(headingSelector) || !blank?.matches('p,div,br') ||
+      blank.hasAttribute('contenteditable') || blank.textContent?.trim() ||
+      blank.querySelector('[contenteditable], :not(' + blankLineMarkup + ')') ||
+      blank.querySelectorAll('br').length > 1) return false;
+
+  if (backward) {
+    const prefix = caret.cloneRange();
+    prefix.selectNodeContents(heading);
+    prefix.setEnd(caret.startContainer, caret.startOffset);
+    if (prefix.toString() || prefix.cloneContents().querySelector('br,img,svg,[contenteditable="false"]')) return false;
+  }
+
+  blank.remove();
+  if (!backward) {
+    caret.selectNodeContents(heading);
+    caret.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(caret);
+  }
+  return true;
+}
+
 export function selectionBlock(range:Range|null):string {
   const editor=editorForRange(range);if(!editor||!range)return 'normal';
   const node=range.startContainer.nodeType===1?range.startContainer as Element:range.startContainer.parentElement;
-  const block=node?.closest('h1,h2,h3,h4,h5,h6,blockquote');
+  const block=node?.closest(headingSelector+',blockquote');
   return block&&editor.contains(block)?(block.tagName==='BLOCKQUOTE'?'quote':block.tagName.toLowerCase()):'normal';
 }
 export function applyBlockStyle(range:Range|null,style:string) {

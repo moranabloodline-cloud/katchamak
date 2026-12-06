@@ -21,6 +21,37 @@ const paste=new dom.Event('paste',{bubbles:true,cancelable:true});Object.defineP
 await React.act(async()=>editor.dispatchEvent(paste));
 assert.ok(changed.includes('<b>Pasted</b>'));assert.equal(editor.querySelectorAll('p').length,3);
 assert.equal(editor.querySelector('p').style.color,'red');assert.equal(editor.querySelector('p').style.backgroundColor,'white');
+const headingDeletionCases = [
+  ['H2', 'deleteContentForward', '<p><br></p>'],
+  ['H1', 'deleteContentBackward', '<div><span>&nbsp;</span><br></div>'],
+  ['H6', 'deleteContentBackward', '<br>'],
+];
+for (const [level,inputType,blank] of headingDeletionCases) {
+  const html = blank + '<'+level+' style="color:#f0883e"><em><a href="/chapter">Heading</a></em></'+level+'><p>Body</p>';
+  await React.act(async()=>root.render(React.createElement(RichEditor,{key:level,html,onChange:value=>{changed=value;}})));
+  const input=box.querySelector('[contenteditable]'),heading=input.querySelector(level);
+  const styled=heading.outerHTML, selection=dom.getSelection();
+  const place=(node,offset=0)=>selection.collapse(node,offset);
+  const deletion=()=>new dom.InputEvent('beforeinput',{bubbles:true,cancelable:true,inputType});
+  place(inputType==='deleteContentForward'?input.firstChild:heading.querySelector('a').firstChild);
+  const event=deletion();
+  await React.act(async()=>input.dispatchEvent(event));
+  assert.equal(event.defaultPrevented,true);
+  assert.equal(changed,styled+'<p>Body</p>');
+  assert.equal(input.firstElementChild,heading,'Keep the actual heading element and its markup');
+  assert.ok(heading.contains(selection.anchorNode));
+  await React.act(async()=>input.dispatchEvent(new dom.KeyboardEvent('keydown',{bubbles:true,cancelable:true,key:'z',ctrlKey:true})));
+  assert.equal(input.children.length,3,'Undo restores the blank line');
+  await React.act(async()=>input.dispatchEvent(new dom.KeyboardEvent('keydown',{bubbles:true,cancelable:true,key:'y',ctrlKey:true})));
+  assert.equal(input.firstElementChild.outerHTML,styled,'Redo preserves heading level and styling');
+}
+await React.act(async()=>root.render(React.createElement(RichEditor,{key:'delete-content',html:'<p><img src="/photo.png"></p><h2>Heading</h2>',onChange:value=>{changed=value;}})));
+const withImage=box.querySelector('[contenteditable]');
+dom.getSelection().collapse(withImage.querySelector('h2').firstChild,0);
+const imageDelete=new dom.InputEvent('beforeinput',{bubbles:true,cancelable:true,inputType:'deleteContentBackward'});
+await React.act(async()=>withImage.dispatchEvent(imageDelete));
+assert.equal(imageDelete.defaultPrevented,false,'A paragraph containing an image is not an empty spacer');
+assert.ok(withImage.querySelector('img'));
 const {SECTION_KEYS}=await import('../src/lib/kachamak/types.ts');
 for(const section of SECTION_KEYS){
  await React.act(async()=>{useKachamak.setState({activeTab:section});root.render(React.createElement(RichEditor,{key:section,html:'<ul><li>Before</li><li>---</li><li>After</li></ul>',onChange:value=>{changed=value;}}));});

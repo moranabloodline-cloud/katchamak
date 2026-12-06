@@ -15,7 +15,7 @@ import {repairListWrappers,backspaceListMarker} from '@/lib/kachamak/editor-list
 import {normalizeEditorContent,onHistoryReset,withEditSource} from '@/lib/kachamak/workspace-history';
 import {EditorHistory} from '@/lib/kachamak/editor-history';
 import {insertTypedDivider} from '@/lib/kachamak/editor-divider';
-import {applyBlockStyle,applyEditorHistory} from '@/lib/kachamak/editor-blocks';
+import {applyBlockStyle,applyEditorHistory,removeBlankLineBeforeHeading} from '@/lib/kachamak/editor-blocks';
 import {openProjectNote} from '@/lib/kachamak/note-navigation';
 import {trimWordSelection} from '@/lib/kachamak/editor-selection';
 import {wrapRootParagraphs} from '@/lib/kachamak/editor-paragraphs';
@@ -239,7 +239,21 @@ export function RichEditor({
       editor.dispatchEvent(new Event('input',{bubbles:true}));document.dispatchEvent(new Event('selectionchange'));return true;
     };
     const command=(event:Event)=>{const detail=(event as CustomEvent<{direction:'undo'|'redo';applied:boolean}>).detail;if(detail?.direction==='undo'||detail?.direction==='redo')detail.applied=step(detail.direction);};
-    const before=(event:Event)=>{const input=event as InputEvent;if(input.inputType==='historyUndo'||input.inputType==='historyRedo'){if(input.cancelable){input.preventDefault();step(input.inputType==='historyUndo'?'undo':'redo');}}else history.current.before(editor);};
+    const before=(event:Event)=>{
+      const input=event as InputEvent;
+      const {inputType}=input;
+      if(inputType==='historyUndo'||inputType==='historyRedo'){
+        if(input.cancelable){input.preventDefault();step(inputType==='historyUndo'?'undo':'redo');}
+        return;
+      }
+      history.current.before(editor);
+      if(input.cancelable&&!input.isComposing&&(inputType==='deleteContentBackward'||inputType==='deleteContentForward')&&
+        removeBlankLineBeforeHeading(editor,inputType==='deleteContentBackward'?'backward':'forward')){
+        input.preventDefault();
+        editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType}));
+        editor.ownerDocument.dispatchEvent(new Event('selectionchange'));
+      }
+    };
     const clipboard=(event:Event)=>{
       const detail=(event as CustomEvent<EditorPasteRequest>).detail;
       if(detail&&focusEditorRange(editor,detail.range))void paste(editor,detail.mode,readEditorClipboard,true);
