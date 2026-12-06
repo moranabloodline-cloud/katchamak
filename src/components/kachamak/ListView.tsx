@@ -4,16 +4,8 @@ import { useRef, useState } from "react";
 import { FileText } from "lucide-react";
 import type { NoteNode, SectionKey } from "@/lib/kachamak/types";
 import { useKachamak } from "@/lib/kachamak/store";
-import { findNode, locateNode, nodeWords, ownWords } from "@/lib/kachamak/utils";
+import { findNode, forEachNode, locateNode, nodeWords, ownWords } from "@/lib/kachamak/utils";
 import { iconForNote } from "@/lib/kachamak/icons";
-
-function flatten(nodes: NoteNode[], out: NoteNode[] = []): NoteNode[] {
-  for (const n of nodes) {
-    out.push(n);
-    flatten(n.children, out);
-  }
-  return out;
-}
 
 /* DnD u listi — isto kao u stablu: gore = „pre“, sredina = „u“ (sub-strana),
    dole = „posle“; računa se nad stvarnim stablom sekcije */
@@ -30,7 +22,8 @@ export function ListView({ section, rootId }: { section: SectionKey; rootId?: st
   const scoped = rootId ? findNode(roots,rootId) : null;
   const scopeRoots = scoped ? [scoped] : roots;
   const selected = selectedNodeId ? findNode(scopeRoots, selectedNodeId) : null;
-  const all = flatten(selected ? [selected] : scopeRoots);
+  const all: NoteNode[] = [];
+  forEachNode(selected ? [selected] : scopeRoots, node => all.push(node));
 
   const total = all.reduce((a, n) => a + ownWords(n), 0);
 

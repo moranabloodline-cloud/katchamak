@@ -64,6 +64,19 @@ assert.equal(pickCount, 1, 'nested collections and projects do not ask again');
 const noteId = useKachamak.getState().addNode('binder', null, 'doc', 'Opening');
 useKachamak.getState().updateNode('binder', noteId, { content: '<h2>First scene</h2><p>A <strong>brave</strong> beginning.</p>' });
 useKachamak.getState().updateNovelAppearance(novelId, { icon: 'star', color: '#e3c567' });
+const appearanceBooks = useKachamak.getState().novels;
+for (const [id, patch] of [
+  [novelId, { icon: 'star', color: '#e3c567' }],
+  [novelId, { color: 'invalid' }],
+  ['missing', { icon: 'folder' }],
+]) {
+  useKachamak.getState().updateNovelAppearance(id, patch);
+  assert.equal(useKachamak.getState().novels, appearanceBooks, 'no-op appearance updates retain the project array');
+}
+useKachamak.getState().updateNovelAppearance(novelId, { color: undefined });
+assert.equal(useKachamak.getState().novels.find(n => n.id === novelId).icon, 'star', 'clearing color retains the icon');
+assert.equal(useKachamak.getState().novels.find(n => n.id === novelId).color, undefined);
+useKachamak.getState().updateNovelAppearance(novelId, { color: '#e3c567' });
 useCollections.getState().updateCollectionAppearance(nested, { icon: 'folder-open', color: '#a371f7' });
 await web.flushWebLibrary();
 async function findFile(dir, name) { for (const item of await fs.readdir(dir, { withFileTypes: true })) { if (item.name.startsWith('.')) continue; const p = path.join(dir, item.name); if (item.isDirectory()) { const found = await findFile(p, name); if (found) return found; } else if (name(item.name)) return p; } }

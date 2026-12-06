@@ -4,7 +4,7 @@ import { createSessionStorage, isWebSession } from "./session-storage";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { uid } from "./utils";
-import { validLibraryAppearance, type LibraryAppearance } from "./library-appearance";
+import { updateLibraryAppearance, type LibraryAppearance } from "./library-appearance";
 
 export interface Collection extends LibraryAppearance {
   id: string;
@@ -56,14 +56,8 @@ export const useCollections = create<CollectionsState>()(persist((set, get) => (
     set((state) => ({ collections: state.collections.map((c) => c.id === id ? { ...c, name: title, updatedAt: Date.now() } : c) }));
   },
   updateCollectionAppearance: (id, patch) => {
-    if (!validLibraryAppearance(patch)) return;
-    set((state) => {
-      const collection = state.collections.find((c) => c.id === id);
-      if (!collection) return state;
-      const next = { ...collection, ...patch };
-      if (next.icon === collection.icon && next.color === collection.color) return state;
-      return { collections: state.collections.map((c) => c === collection ? next : c) };
-    });
+    const collections = updateLibraryAppearance(get().collections, id, patch);
+    if (collections !== get().collections) set({ collections });
   },
   // Removing a folder promotes its contents; manuscripts are never deleted here.
   removeCollection: (id) => set((state) => {

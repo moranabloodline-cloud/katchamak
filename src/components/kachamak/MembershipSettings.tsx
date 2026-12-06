@@ -21,6 +21,12 @@ const activeBadge = 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
 const statuses = {active:'Active', expired:'Expired', refunded:'Refunded', revoked:'Revoked', none:'No license'};
 const dateLabel = (timestamp:number) => new Intl.DateTimeFormat(undefined,{dateStyle:'medium'}).format(timestamp);
 
+function MembershipDetailRows({details}:{details:string[][]}) {
+  return details.map(([label,value])=><div key={label} className="settings-content-row flex items-baseline justify-between gap-3 py-2 last:pb-0">
+    <dt className="text-muted-foreground">{label}</dt><dd className="min-w-0 break-words text-right font-medium">{value}</dd>
+  </div>);
+}
+
 type CloudMembership = {
   status: string;
   active: boolean;
@@ -75,9 +81,7 @@ function OwnerCloudCard({accountId,quotaBytes}:{accountId:string;quotaBytes:numb
     <p className="mt-1 text-muted-foreground">Permanent Cloud access through your owner account.</p>
     <CloudStorageUsage accountId={accountId}/>
     <dl className="mt-3 divide-y divide-border border-t border-border">
-      {details.map(([label,value])=><div key={label} className="settings-content-row flex items-baseline justify-between gap-3 py-2 last:pb-0">
-        <dt className="text-muted-foreground">{label}</dt><dd className="min-w-0 break-words text-right font-medium">{value}</dd>
-      </div>)}
+      <MembershipDetailRows details={details}/>
     </dl>
   </div>;
 }
@@ -226,9 +230,7 @@ function MembershipCards({record}:{record:Membership}) {
     {edition!=='none'&&<div className={card}>
       <h3 className="mb-1 font-semibold">License details</h3>
       <dl className="divide-y divide-border">
-        {details.map(([label,value])=><div key={label} className="settings-content-row flex items-baseline justify-between gap-3 py-2 last:pb-0">
-          <dt className="text-muted-foreground">{label}</dt><dd className="min-w-0 break-words text-right font-medium">{value}</dd>
-        </div>)}
+        <MembershipDetailRows details={details}/>
       </dl>
     </div>}
     {active&&<div className={card}>

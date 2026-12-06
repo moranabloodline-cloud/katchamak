@@ -41,6 +41,14 @@ actions.updateCollectionAppearance("existing-a", { color: "invalid" });
 collections = useCollections.getState().collections;
 assert.equal(collections.find((c) => c.id === "existing-a").icon, "folder");
 assert.equal(collections.find((c) => c.id === "existing-a").color, "#a371f7");
+for (const [id, patch] of [
+  ["existing-a", { icon: "folder", color: "#a371f7" }],
+  ["existing-a", { color: "invalid" }],
+  ["missing", { icon: "star" }],
+]) {
+  actions.updateCollectionAppearance(id, patch);
+  assert.equal(useCollections.getState().collections, collections, "no-op appearance updates retain the collection array");
+}
 assert.equal(collections.find((c) => c.id === chain[1]).parentId, "existing-a", "deleting a folder promotes its subfolders");
 assert.ok(collections.find((c) => c.id === "existing-a").projectIds.includes("second"), "deleting a folder promotes its projects");
 const expected = structuredClone(collections);

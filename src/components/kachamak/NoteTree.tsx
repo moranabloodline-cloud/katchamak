@@ -312,7 +312,7 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
       destParentId === null
         ? SECTION_LABELS.find((t) => t.key === destSection)?.label ?? destSection
         : novel
-          ? (findTitle(novel.sections[destSection], destParentId) ?? "note")
+          ? (findNode(novel.sections[destSection], destParentId)?.title ?? "note")
           : "note";
     moveNodeTo(section, node.id, destSection, destParentId);
     setMoveOpen(false);
@@ -680,16 +680,6 @@ function TreeRow({ node, section, depth, onExport, dnd, revealed, onDismissRevea
       </Dialog>}
     </div>
   );
-}
-
-/* find a node title by id (for the Move toast) */
-function findTitle(roots: NoteNode[], id: string): string | null {
-  for (const n of roots) {
-    if (n.id === id) return n.title;
-    const hit = findTitle(n.children, id);
-    if (hit) return hit;
-  }
-  return null;
 }
 
 export const NoteTree = memo(function NoteTree({ section, rootId, reveal, onDismissReveal, onActivate, onOpenNote }: { onActivate?:()=>void; onOpenNote?:()=>void; section: SectionKey; rootId?: string; reveal?: { id: string }; onDismissReveal?: () => void }) {

@@ -16,7 +16,7 @@ import type {
   ViewMode,
 } from "./types";
 import {novelSettingsPatch,type NovelSettingsPatch} from "./project-settings";
-import {validLibraryAppearance,type LibraryAppearance} from "./library-appearance";
+import {updateLibraryAppearance,type LibraryAppearance} from "./library-appearance";
 import {changeManuscript,type ManuscriptChange} from './publish-manuscript';
 import {baseStyle,validBookStyle} from './book-style';
 import {houseStyles,houseStyleCatalogVersion,previousHouseStyleNames,refreshHouseStyles} from './house-styles';
@@ -985,14 +985,8 @@ export const useKachamak = create<KachamakState>()(
         set(s=>({novels:s.novels.map(n=>n.id===id?touch({...n,...values}):n)}));return true;
       },
       updateNovelAppearance: (id, patch) => {
-        if (!validLibraryAppearance(patch)) return;
-        set((state) => {
-          const novel = state.novels.find((n) => n.id === id);
-          if (!novel) return state;
-          const next = { ...novel, ...patch };
-          if (next.icon === novel.icon && next.color === novel.color) return state;
-          return { novels: state.novels.map((n) => n === novel ? next : n) };
-        });
+        const novels = updateLibraryAppearance(get().novels, id, patch);
+        if (novels !== get().novels) set({ novels });
       },
 
       renameNovel: (title) =>

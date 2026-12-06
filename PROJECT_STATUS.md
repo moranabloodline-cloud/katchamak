@@ -1,5 +1,7 @@
 # Draftopus — status projekta
 
+> **2026-12-06 — Uklanjanje potvrđenog viška i dupliranja.** List i NoteTree koriste postojeće pomoćne funkcije za stablo; projekti i kolekcije dele ažuriranje ikonice/boje uz očuvan identitet neizmenjenih objekata; Membership deli prikaz redova detalja. Uklonjeni su nekorišćeni UI Separator i njegova direktna zavisnost. Build, puni/app TypeScript, ciljani lint i regresije prolaze. DOM pre/posle identičan u sintetičkom prikazu na 1440/390 px; screenshot provera blokirana nedostupnim Chromium-om. Bez promene šeme ili Cloud protokola.
+
 [README.md](README.md) opisuje važeći postupak rada i objave, [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md) aktuelne odluke, a [PADDLE-COMMERCE.md](PADDLE-COMMERCE.md) operativnu proveru naplate. Datirani zapisi dokumentuju stanje u trenutku izmene.
 
 > **2026-12-05 — Izolovani HTTPS AI staging.** Objavljen je zaseban testni sajt sa svojim D1/R2 skladištem i ličnom sintetičkom demo kopijom po testeru. Stvarni hosted OAuth/PKCE, SDK otkrivanje 17 alata, čitanje/upis, pre-edit recovery download i opoziv sa 401 su provereni. Ispravljeni su browser Origin/Referrer-Policy i Cloudflare D1 batch oblik, uz fokusirane regresije. Thomasu ne treba nova licenca ni Cloud kupovina; staging koristi posebnu ChatGPT prijavu i privremeni testni pristup. Produkcija 655 i njeno isključeno AI podešavanje ostaju netaknuti. [Staging adresa, dokazi i uputstvo](docs/ai-connectivity/STAGING.md).
@@ -2377,3 +2379,13 @@ Za objavu treba podesiti slanje verifikacionih mejlova, Google OAuth i tačne po
 - Stvarni hosted pregled je otkrio i potvrdio ispravke Origin politike i nativnih D1 objekata. SDK upis i recovery/opoziv sada rade. 15/15 fokusiranih testova i tracing prolaze; CI 551 zelen, privremeni posao za deblokadu reda uklonjen.
 - Dodati reproducibilni staging build, hosted verifier, mobilni viewport i direktni Connect Your AI/Publish linkovi. Dokumenti STAGING.md i THOMAS_TEST.md sadrže tačne granice i korake.
 - Bez kontakta sa Thomasom, marketplace prijave ili promene produkcije/licenci. Stvarni Grok Bot ostaje za proveru korisnika.
+
+## Dnevnik izmena — 06.12.2026, čišćenje dupliranja
+
+- Uklonjeni lokalni `flatten` iz ListView i `findTitle` iz NoteTree; koriste postojeće `forEachNode` i `findNode`.
+- Zajednički `updateLibraryAppearance` zadržava redosled, identitete neizmenjenih stavki, validaciju i eksplicitno uklanjanje boje preko `undefined`. Oba store-a izbegavaju upis za nevažeću, nepostojeću ili neizmenjenu stavku.
+- Jedna interna Membership komponenta iscrtava identične redove detalja za vlasnički Cloud pristup i licencu.
+- Uklonjeni neimportovani `src/components/ui/separator.tsx` i `@radix-ui/react-separator` iz manifest-a/lockfile-a; frozen lockfile provera prolazi bez ažuriranja drugih paketa.
+- Provere: build preko Bun-a; app i puni `tsc --noEmit`; lint izmenjenih fajlova; library, web-library, tree-safety, tree-multimove, note-tree-add, note-tree-keyboard i binder-split-count regresije. Dopunjene postojeće appearance provere za identitet niza, neispravan patch, nepostojeći ID i uklanjanje boje uz očuvanu ikonicu.
+- Sintetički DOM pre/posle za stvarne ListView i MembershipSettings komponente identičan na širinama 1440 i 390; izbor ugnežđene note zadržava isti opseg. Ovo nije screenshot poređenje: lokalni Chromium nema izvršni fajl, download vraća 403, a cloud browser ne može do lokalnog test servera. Vizuelna screenshot provera ostaje nepotvrđena.
+- Cloud koordinacija, postojeće migracije i namenski entry-point fajlovi ostaju zaštićeni od ovog čišćenja. Nema produkcijske objave niti izmene korisničkih projekata.
