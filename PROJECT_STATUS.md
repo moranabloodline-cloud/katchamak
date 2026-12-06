@@ -1,5 +1,7 @@
 # Draftopus — status projekta
 
+> **2026-12-06 — Jednostavna prijava na sajtu.** Website Sign in i Create account uvek prikazuju formular za email/lozinku i Continue with Google, i kada već postoji vlasnička sesija. Google traži izbor naloga. Uspešna prijava se vraća na sajt; aplikacija ostaje zasebna Open app akcija. Regresije, build i TypeScript prolaze.
+
 > **2026-12-06 — Povezivanje postojećih naloga.** Serverski potvrđen email može povezati samo jedan aktivan, jednoznačan i prethodno nepovezan legacy nalog. Originalni ID, licenca, Cloud i legacy način čuvanja ostaju isti. Suspendovani, obrisani, višeznačni i već povezani identiteti se odbijaju; promena se evidentira u auditu. Fokusirane regresije i build prolaze; ne menjaju se projekti ni licence.
 
 > **2026-12-06 — Nalog na prodajnom sajtu.** Prijava i registracija sa `next=website` vraćaju na `https://draftopus.com/account`. First-party API daje provereni profil, licencu i Cloud status; odjava, Paddle portal i račun koriste isti nalog. Tokeni i rukopisi se ne prosleđuju sajtu. Testirani su CORS, privatni odgovori, nalog sa/bez licence, povratak sa potvrde emaila i odjava. Aplikacija se otvara zasebnim klikom na Open app. Produkcijski adapter zadržava prethodno isključene AI funkcije; GitHub izvor sadrži i ranije staging izmene.

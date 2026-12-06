@@ -40,3 +40,18 @@ assert.equal(r.headers.get('Location'),'https://draftopus.com/account');
 const form=await draftopusAuthPage({mode:'sign-up',next:'website',googleEnabled:true}).text();
 for(const fragment of ['/auth/sign-up?next=website','/auth/google?next=website','/auth/sign-in?next=website'])assert.ok(form.includes(fragment));
 console.log('Website account: verified data, origin isolation, private caching, error states, billing, sign-out and fixed post-auth destination passed.');
+
+// Website entry always presents a real form, even for the signed-in owner.
+for (const mode of ['sign-in','sign-up']) {
+ const response=await handleDraftopusAuth(new Request('https://app.draftopus.com/auth/'+mode+'?next=website'),{...session,config:{...session.config,googleEnabled:true,providerOrigin:'https://test.supabase.co'}});
+ assert.equal(response.status,200);
+ const html=await response.text();
+ assert.match(html,/type="email"/);assert.match(html,/type="password"/);assert.match(html,/Continue with Google/);
+ assert.equal(response.headers.get('Location'),null);
+}
+let oauthOptions;
+const google=await handleDraftopusAuth(new Request('https://app.draftopus.com/auth/google?next=website',{method:'POST',headers:{Origin:'https://app.draftopus.com'}}),{...session,config:{...session.config,googleEnabled:true,providerOrigin:'https://test.supabase.co'},client:{auth:{signInWithOAuth:async options=>{oauthOptions=options;return {data:{url:'https://test.supabase.co/auth/v1/authorize?provider=google'}};}}}});
+assert.equal(google.status,303);
+assert.equal(oauthOptions.options.queryParams.prompt,'select_account');
+assert.equal(oauthOptions.options.redirectTo,'https://app.draftopus.com/auth/callback?next=website');
+console.log('Website Sign in and Create account always show the form; Google opens account selection and keeps the website destination.');

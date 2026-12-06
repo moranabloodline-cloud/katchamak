@@ -206,7 +206,7 @@ export async function handleDraftopusAuth(request, session, { signedInDestinatio
     return page('sign-in', 'This sign-in link could not be used. Start again in this browser.', 400);
   }
   if (request.method === 'GET') {
-    if (['sign-in', 'sign-up'].includes(mode) && await session.getVerifiedUser()) {
+    if (next !== 'website' && ['sign-in', 'sign-up'].includes(mode) && await session.getVerifiedUser()) {
       return redirect(mode === 'sign-up' && !next ? '/auth/continue?next=account' : onward);
     }
     return page(mode);
@@ -220,7 +220,7 @@ export async function handleDraftopusAuth(request, session, { signedInDestinatio
     try {
       const { data, error } = await client.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: callback, skipBrowserRedirect: true, ...(selectedOffer && { queryParams: { prompt: 'select_account' } }) },
+        options: { redirectTo: callback, skipBrowserRedirect: true, ...((selectedOffer || next === 'website') && { queryParams: { prompt: 'select_account' } }) },
       });
       const authorize = providerAuthorizeUrl(data?.url, config);
       return !error && authorize ? redirect(authorize) : busy('sign-in', error);
