@@ -83,7 +83,7 @@ export async function accountApi(request, env, measure, principal, readOnlyProfi
       return readPurchase();
     }
   };
-  const legacyGrant = principal && !principal.independent && !license && !user.license_plan &&
+  const legacyGrant = principal && (!principal.independent || principal.legacyLibrary) && !license && !user.license_plan &&
     Boolean(env.DRAFTOPUS_LEGACY_EMAILS) && user.status==='active';
   const hasHistoricalPurchase = p => p?.status==='paid' && /^paddle:txn_[a-z0-9]+$/i.test(p.payment_ref) && Boolean(p.license_id);
   if (route === '/api/account/billing') {
@@ -104,7 +104,7 @@ export async function accountApi(request, env, measure, principal, readOnlyProfi
     ]);
     const paidLifetime = hasHistoricalPurchase(identityPurchase) || newPurchase?.entitled;
     const effectiveLicense = admin || paidLifetime ? { plan: 'lifetime', active: true } : license ? { ...license, active } : { plan: 'none', active: false };
-    const account = { id, email, role: admin ? 'admin' : 'member', displayName: user.display_name, avatar: user.avatar, preferences: JSON.parse(user.preferences), librarySaveEncoding: 'gzip', libraryNotePatch: 1, libraryPersistence:principal?.independent?'local':'legacy', applicationAccess: Boolean(effectiveLicense.active || legacyGrant), license: effectiveLicense, ...(principal?.independent ? { signOutUrl: '/auth/logout' } : {}) };
+    const account = { id, email, role: admin ? 'admin' : 'member', displayName: user.display_name, avatar: user.avatar, preferences: JSON.parse(user.preferences), librarySaveEncoding: 'gzip', libraryNotePatch: 1, libraryPersistence:principal?.independent&&!principal.legacyLibrary?'local':'legacy', applicationAccess: Boolean(effectiveLicense.active || legacyGrant), license: effectiveLicense, ...(principal?.independent ? { signOutUrl: '/auth/logout' } : {}) };
     if (account.libraryPersistence === 'legacy') account.libraryOverview = 1;
     if (principal?.independent && !protectedMember(env,id,email) && accountDeletionEnabled(env)) account.accountDeletionAvailable=true;
     if (principal?.independent && principal.canChangePassword === true) account.canChangePassword=true;

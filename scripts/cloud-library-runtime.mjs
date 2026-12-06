@@ -148,7 +148,7 @@ export async function cloudLibraryApi(request, env, measure, principal, external
     const gate = await accountApi(new Request(new URL('/api/account', url), { headers: request.headers }), env, measure, principal);
     if (!gate.ok) return gate;
     const account = await gate.json();
-    if (principal?.independent && !account.license.active) return json({ error: 'An active Draftopus license is required for the writing workspace.' }, 403);
+    if (principal?.independent && !principal.legacyLibrary && !account.license.active) return json({ error: 'An active Draftopus license is required for the writing workspace.' }, 403);
     const copiesRequest = url.pathname === '/api/library/project-copies';
     const receiveCopies = copiesRequest && request.method === 'POST' && url.searchParams.get('receive') === '1';
     if (!copiesRequest && account.libraryPersistence === 'local' && !['GET','HEAD'].includes(request.method)) {

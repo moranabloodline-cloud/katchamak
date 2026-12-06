@@ -76,7 +76,7 @@ export function openDraftopusAuth(request, config) {
           !Number.isFinite(Date.parse(user.email_confirmed_at)) || typeof user.id !== 'string' || !user.id) return null;
       const email = normalizeEmail(user.email);
       const canChangePassword = user.identities?.some(identity => identity.provider === 'email') === true;
-      return email ? { id: user.id, email, canChangePassword } : null;
+      return email ? { id: user.id, email, canChangePassword, emailVerified: true } : null;
     } catch {
       return null;
     }

@@ -40,7 +40,7 @@ function bundledAsset(request, file, cacheControl) {
 }
 async function withLibraryPrefetch(response, request, url, account) {
   if (request.method !== "GET" || !["/", "/index.html"].includes(url.pathname) ||
-      account?.independent || !/^[a-z0-9@._:-]{1,256}$/i.test(account?.id ?? "")) return response;
+      account?.independent && !account.legacyLibrary || !/^[a-z0-9@._:-]{1,256}$/i.test(account?.id ?? "")) return response;
   const script = `<script data-library-owner="${account.id}">${LIBRARY_PREFETCH_SCRIPT}</script>`;
   const html = (await response.text()).replace("<head>", () => "<head>" + script);
   const headers = new Headers(response.headers);
@@ -152,7 +152,7 @@ const sitesWorker = {
         async readAccount() {
           const user = await session.getVerifiedUser();
           if (!user) return null;
-          const account = await independentDraftopusAccount(env.DB, config.providerOrigin, user, legacyEmails, accountDeletionEnabled(env));
+          const account = await independentDraftopusAccount(env.DB, config.providerOrigin, user, legacyEmails, accountDeletionEnabled(env), true);
           return {user, account, ...(account ? await getProfile(account) : {})};
         },
         membership: principal => accountApi(new Request(new URL("/api/account?include=membership", url)), env, undefined, principal),
@@ -166,7 +166,7 @@ const sitesWorker = {
       const response = await handleDraftopusAuth(request, session, {
         checkoutOffer: pendingCheckout?.offer,
         async signedInDestination(next, user) {
-          const account = await independentDraftopusAccount(env.DB, config.providerOrigin, user, legacyEmails, accountDeletionEnabled(env));
+          const account = await independentDraftopusAccount(env.DB, config.providerOrigin, user, legacyEmails, accountDeletionEnabled(env), next === "website");
           if (next === "website" && appOrigin) return toPage("https://draftopus.com/account");
           if (next === "membership" && pendingCheckout) return account ? pendingCheckout.path : checkoutSignInPage(pendingCheckout.offer);
           if (!account) return "/account";

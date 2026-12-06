@@ -1,5 +1,7 @@
 # Draftopus — status projekta
 
+> **2026-12-06 — Povezivanje postojećih naloga.** Serverski potvrđen email može povezati samo jedan aktivan, jednoznačan i prethodno nepovezan legacy nalog. Originalni ID, licenca, Cloud i legacy način čuvanja ostaju isti. Suspendovani, obrisani, višeznačni i već povezani identiteti se odbijaju; promena se evidentira u auditu. Fokusirane regresije i build prolaze; ne menjaju se projekti ni licence.
+
 > **2026-12-06 — Nalog na prodajnom sajtu.** Prijava i registracija sa `next=website` vraćaju na `https://draftopus.com/account`. First-party API daje provereni profil, licencu i Cloud status; odjava, Paddle portal i račun koriste isti nalog. Tokeni i rukopisi se ne prosleđuju sajtu. Testirani su CORS, privatni odgovori, nalog sa/bez licence, povratak sa potvrde emaila i odjava. Aplikacija se otvara zasebnim klikom na Open app. Produkcijski adapter zadržava prethodno isključene AI funkcije; GitHub izvor sadrži i ranije staging izmene.
 
 > **2026-12-06 — Uklanjanje potvrđenog viška i dupliranja.** List i NoteTree koriste postojeće pomoćne funkcije za stablo; projekti i kolekcije dele ažuriranje ikonice/boje uz očuvan identitet neizmenjenih objekata; Membership deli prikaz redova detalja. Uklonjeni su nekorišćeni UI Separator i njegova direktna zavisnost. Build, puni/app TypeScript, ciljani lint i regresije prolaze. DOM pre/posle identičan u sintetičkom prikazu na 1440/390 px; screenshot provera blokirana nedostupnim Chromium-om. Bez promene šeme ili Cloud protokola.
